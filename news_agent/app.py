@@ -30,9 +30,18 @@ def fetch(url: str) -> requests.Response:
 
 
 def discover(topic: str, limit: int = 12) -> list[str]:
-    feed = fetch(f"https://www.bing.com/news/search?q={quote(topic)}&format=rss")
-    root = ElementTree.fromstring(feed.content)
-    return [item.findtext("link") for item in root.findall("./channel/item")[:limit] if item.findtext("link")]
+    feeds = [f"https://www.bing.com/news/search?q={quote(topic)}&format=rss",
+             f"https://news.google.com/rss/search?q={quote(topic)}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"]
+    errors = []
+    for url in feeds:
+        try:
+            root = ElementTree.fromstring(fetch(url).content)
+            links = [item.findtext("link") for item in root.findall("./channel/item")[:limit] if item.findtext("link")]
+            if links:
+                return links
+        except (requests.RequestException, ElementTree.ParseError) as exc:
+            errors.append(str(exc))
+    raise RuntimeError("新闻 RSS 检索失败：" + "; ".join(errors))
 
 
 def read_source(url: str, number: int) -> dict:

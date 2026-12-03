@@ -86,7 +86,7 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
     video_inputs = []
     for index, (sentence, seconds) in enumerate(zip(sentences, timings), 1):
         image = work / f"card_{index:03d}.png"
-        labels = " / ".join(by_id[sid]["publisher"] for sid in sentence["source_ids"] if sid in by_id)
+        labels = " / ".join(f"{sid} {by_id[sid]['publisher']}" for sid in sentence["source_ids"] if sid in by_id)
         card(image, topic, sentence["text"], labels, checked, index, len(sentences))
         storyboard.append({**sentence, "start": round(position, 2), "end": round(position + seconds, 2),
                            "visual": "文字画面", "image": image.name})
