@@ -1,0 +1,220 @@
+"""News retrieval, claim verification, scripting, and video rendering."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import quote, urlparse
+from xml.etree import ElementTree
+
+import requests
+from bs4 import BeautifulSoup
+
+USER_AGENT = "news-agent/1.0 (research and attribution)"
+TIMEOUT = 20
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def fetch(url: str) -> requests.Response:
+    response = requests.get(url, timeout=TIMEOUT, headers={"User-Agent": USER_AGENT})
+    response.raise_for_status()
+    return response
+
+
+def discover(topic: str, limit: int = 12) -> list[str]:
+    feed = fetch(f"https://www.bing.com/news/search?q={quote(topic)}&format=rss")
+    root = ElementTree.fromstring(feed.content)
+    return [item.findtext("link") for item in root.findall("./channel/item")[:limit] if item.findtext("link")]
+
+
+def read_source(url: str, number: int) -> dict:
+    response = fetch(url)
+    soup = BeautifulSoup(response.content, "html.parser")
+    for tag in soup(["script", "style", "nav", "footer", "header", "aside"]):
+        tag.decompose()
+    title = (soup.title.get_text(" ", strip=True) if soup.title else url)[:200]
+    paragraphs = [p.get_text(" ", strip=True) for p in soup.select("article p, main p")]
+    if len(" ".join(paragraphs)) < 300:
+        paragraphs = [p.get_text(" ", strip=True) for p in soup.select("p")]
+    body = "\n".join(p for p in paragraphs if len(p) >= 25)[:12000]
+    if len(body) < 80:
+        raise ValueError("正文过短")
+    published = soup.find("meta", attrs={"property": "article:published_time"})
+    if not published:
+        published = soup.find("meta", attrs={"name": "date"})
+    canonical = soup.find("link", rel="canonical")
+    final_url = canonical.get("href") if canonical and canonical.get("href", "").startswith("http") else response.url
+    return {"id": f"S{number}", "title": title, "publisher": urlparse(final_url).netloc,
+            "url": final_url, "published": published.get("content", "") if published else "",
+            "retrieved": now(), "text": body}
+
+
+def model_json(system: str, payload: dict) -> dict:
+    key = os.environ.get("OPENAI_API_KEY")
+    model = os.environ.get("OPENAI_MODEL")
+    if not key or not model:
+        raise RuntimeError("请设置 OPENAI_API_KEY 和 OPENAI_MODEL")
+    url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
+    response = requests.post(url, headers={"Authorization": f"Bearer {key}"}, json={
+        "model": model, "temperature": 0, "response_format": {"type": "json_object"},
+        "messages": [{"role": "system", "content": system},
+                     {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]}, timeout=120)
+    response.raise_for_status()
+    content = response.json()["choices"][0]["message"]["content"]
+    return json.loads(content)
+
+
+def extract_claims(sources: list[dict]) -> list[dict]:
+    result = model_json("你是严格的新闻事实核查员。将资料拆成最多12条有报道价值、可单独核查的事实。"
+        "只返回JSON对象，格式为 {\"claims\":[{\"fact\":\"...\",\"key\":true,"
+        "\"evidence\":[{\"source_id\":\"S1\",\"quote\":\"来源中的逐字短摘录\",\"stance\":\"supports|contradicts\","
+        "\"origin\":\"该报道依赖的原始发布机构或原始采访，未知时填发布方\"}]}]}。"
+        "同一原始通报的转载应填相同origin。不得编造引文，不能确定则省略证据。", {"sources": sources})
+    return result.get("claims", [])
+
+
+def verify(claims: list[dict], sources: list[dict]) -> list[dict]:
+    by_id = {s["id"]: s for s in sources}
+    verified = []
+    for claim in claims:
+        evidence = []
+        for item in claim.get("evidence", []):
+            source = by_id.get(item.get("source_id"))
+            quote_text = item.get("quote", "").strip()
+            if not source or len(quote_text) < 4 or quote_text not in source["text"]:
+                continue
+            origin = item.get("origin", "").strip().casefold() or source["publisher"].casefold()
+            evidence.append({"source_id": source["id"], "quote": quote_text,
+                             "stance": item.get("stance"), "origin": origin})
+        supporting = {e["origin"] for e in evidence if e["stance"] == "supports"}
+        conflicts = [e for e in evidence if e["stance"] == "contradicts"]
+        approved = len(supporting) >= 2 and not conflicts
+        verified.append({"id": f"F{len(verified)+1}", "fact": claim.get("fact", ""),
+                         "key": bool(claim.get("key", True)), "evidence": evidence,
+                         "confidence": "high" if approved else "low",
+                         "status": "verified" if approved else "conflict" if conflicts else "unverified"})
+    return verified
+
+
+def write_report(path: Path, topic: str, checked: str, claims: list[dict], sources: list[dict], errors: list[str]) -> None:
+    by_id = {s["id"]: s for s in sources}
+    lines = [f"# 核查报告：{topic}", "", f"核查截止时间：{checked}", "", "## 事实与证据", ""]
+    for claim in claims:
+        lines += [f"### {claim['id']} {claim['fact']}", "", f"状态：{claim['status']}；可信度：{claim['confidence']}", ""]
+        for evidence in claim["evidence"]:
+            source = by_id[evidence["source_id"]]
+            lines.append(f"- {evidence['stance']} [{source['id']}] {source['title']} ({source['url']})；原始渠道：{evidence['origin']}；摘录：“{evidence['quote']}”")
+        lines.append("")
+    lines += ["## 冲突与未核实信息", ""]
+    lines += [f"- {c['id']} {c['fact']}（{c['status']}）" for c in claims if c["status"] != "verified"] or ["无。"]
+    lines += ["", "## 来源", ""]
+    for source in sources:
+        lines.append(f"- [{source['id']}] {source['title']}；{source['publisher']}；发布：{source['published'] or '未知'}；抓取：{source['retrieved']}；{source['url']}")
+    if errors:
+        lines += ["", "## 抓取失败", ""] + [f"- {error}" for error in errors]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[dict]:
+    result = model_json("你是客观中立的中文新闻编辑。按重要性排序，写适合配音的短句。"
+        "仅使用给出的事实，每句话只表达一个事实，不得添加解释、推断或新数字。"
+        "仅返回JSON对象 {\"sentences\":[{\"text\":\"完整一句话。\",\"fact_ids\":[\"F1\"]}]}。"
+        "句子数量须适配时长，每分钟约220字。", {"topic": topic, "style": style, "duration": duration, "facts": approved})
+    by_id = {claim["id"]: claim for claim in approved}
+    sentences = []
+    for item in result.get("sentences", []):
+        ids = item.get("fact_ids", [])
+        if len(ids) != 1 or ids[0] not in by_id:
+            continue
+        text = item.get("text", "").strip()
+        if text and len(text) <= 100:
+            source_ids = list(dict.fromkeys(e["source_id"] for e in by_id[ids[0]]["evidence"] if e["stance"] == "supports"))
+            sentences.append({"text": text, "fact_id": ids[0], "source_ids": source_ids})
+    return sentences
+
+
+def check_script(sentences: list[dict], approved: list[dict]) -> list[dict]:
+    facts = {item["id"]: item["fact"] for item in approved}
+    result = model_json("你是新闻事实核查员。逐句判断是否严格由指定事实支持，包括数字、日期和限定词。"
+        "只返回JSON对象 {\"decisions\":[{\"index\":0,\"supported\":true}]}。"
+        "只要有额外断言就判为false。", {"sentences": [{"index": i, "text": s["text"],
+        "fact": facts[s["fact_id"]]} for i, s in enumerate(sentences)]})
+    accepted = {item.get("index") for item in result.get("decisions", []) if item.get("supported") is True}
+    return [sentence for index, sentence in enumerate(sentences) if index in accepted]
+
+
+def write_script(path: Path, topic: str, checked: str, sentences: list[dict], sources: list[dict]) -> None:
+    lines = [f"# {topic}", "", f"核查截止时间：{checked}", ""]
+    for sentence in sentences:
+        lines.append(f"{sentence['text']} [{', '.join(sentence['source_ids'])}]")
+    lines += ["", "## 来源", ""]
+    lines += [f"- [{s['id']}] {s['title']}，{s['url']}" for s in sources]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def run(args: argparse.Namespace) -> int:
+    out = Path(args.output)
+    out.mkdir(parents=True, exist_ok=True)
+    checked = now()
+    urls = list(args.url or [])
+    if args.topic:
+        urls += discover(args.topic)
+    if args.file:
+        text = Path(args.file).read_text(encoding="utf-8")
+        urls += re.findall(r"https?://[^\s)]+", text)
+    sources, errors, seen = [], [], set()
+    for url in urls:
+        try:
+            source = read_source(url, len(sources) + 1)
+            if source["url"] not in seen:
+                sources.append(source)
+                seen.add(source["url"])
+        except (requests.RequestException, ValueError) as exc:
+            errors.append(f"{url}: {exc}")
+    if args.file:
+        sources.append({"id": f"S{len(sources)+1}", "title": Path(args.file).name,
+                        "publisher": "用户提供资料", "url": str(Path(args.file).resolve()),
+                        "published": "", "retrieved": checked, "text": text[:12000]})
+    topic = args.topic or (sources[0]["title"] if sources else "用户提供的资料")
+    claims = verify(extract_claims(sources), sources) if sources else []
+    (out / "evidence.json").write_text(json.dumps({"checked": checked, "sources": sources, "claims": claims}, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_report(out / "verification.md", topic, checked, claims, sources, errors)
+    approved = [c for c in claims if c["status"] == "verified"]
+    if not approved:
+        print("证据不足，已生成核查报告。", file=sys.stderr)
+        return 2
+    sentences = check_script(draft(topic, args.style, args.duration, approved), approved)
+    if not sentences:
+        print("没有可追溯的稿件句子，已生成核查报告。", file=sys.stderr)
+        return 2
+    write_script(out / "script.md", topic, checked, sentences, sources)
+    from .video import render
+    render(out, topic, checked, sentences, sources, args.duration, args.voice)
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="生成带证据的新闻视频")
+    parser.add_argument("topic", nargs="?")
+    parser.add_argument("--url", action="append")
+    parser.add_argument("--file")
+    parser.add_argument("--duration", type=int, default=90)
+    parser.add_argument("--style", choices=["flash", "analysis"], default="flash")
+    parser.add_argument("--voice", default="zh-CN-XiaoxiaoNeural")
+    parser.add_argument("--output", default="output/news")
+    args = parser.parse_args()
+    if not (args.topic or args.url or args.file) or not 60 <= args.duration <= 180:
+        parser.error("提供主题、--url 或 --file，时长须在 60–180 秒之间")
+    try:
+        return run(args)
+    except (requests.RequestException, OSError, RuntimeError, ValueError, KeyError) as exc:
+        print(f"生成失败：{exc}", file=sys.stderr)
+        return 1

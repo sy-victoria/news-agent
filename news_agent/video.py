@@ -1,0 +1,106 @@
+"""Render narrated source-labelled cards without synthetic news footage."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import edge_tts
+from PIL import Image, ImageDraw, ImageFont
+
+
+def command(*args: str) -> None:
+    subprocess.run(args, check=True, capture_output=True, text=True)
+
+
+def duration(path: Path) -> float:
+    result = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                             "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+                            check=True, capture_output=True, text=True)
+    return float(result.stdout.strip())
+
+
+def font(size: int) -> ImageFont.FreeTypeFont:
+    candidates = ["C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/simhei.ttf",
+                  "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                  "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc"]
+    for candidate in candidates:
+        if Path(candidate).exists():
+            return ImageFont.truetype(candidate, size)
+    raise RuntimeError("需要安装中文字体，例如 Noto Sans CJK")
+
+
+def wrap(draw: ImageDraw.ImageDraw, text: str, face: ImageFont.FreeTypeFont, width: int) -> list[str]:
+    lines, line = [], ""
+    for character in text:
+        if draw.textlength(line + character, font=face) > width and line:
+            lines.append(line)
+            line = character
+        else:
+            line += character
+    if line:
+        lines.append(line)
+    return lines
+
+
+def card(path: Path, topic: str, text: str, source_label: str, checked: str, index: int, total: int) -> None:
+    image = Image.new("RGB", (1920, 1080), "#101d2d")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 0, 1920, 16), fill="#e8b75b")
+    draw.text((115, 95), "新闻速览", font=font(42), fill="#e8b75b")
+    for row, line in enumerate(wrap(draw, topic, font(60), 1670)[:2]):
+        draw.text((115, 185 + row * 78), line, font=font(60), fill="white")
+    draw.rectangle((110, 430, 1810, 775), fill="#203047")
+    for row, line in enumerate(wrap(draw, text, font(66), 1550)[:3]):
+        draw.text((180, 475 + row * 92), line, font=font(66), fill="white")
+    draw.text((115, 850), f"来源：{source_label}", font=font(35), fill="#d6e3ed")
+    draw.text((115, 920), f"核查截止：{checked[:19]} UTC", font=font(28), fill="#9bb2c5")
+    draw.text((1715, 920), f"{index}/{total}", font=font(28), fill="#9bb2c5")
+    image.save(path)
+
+
+async def speak(sentences: list[dict], work: Path, voice: str) -> list[Path]:
+    tracks = []
+    for index, sentence in enumerate(sentences, 1):
+        path = work / f"voice_{index:03d}.mp3"
+        await edge_tts.Communicate(sentence["text"], voice).save(str(path))
+        tracks.append(path)
+    return tracks
+
+
+def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: list[dict], target: int, voice: str) -> None:
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        raise RuntimeError("需要安装 FFmpeg 和 FFprobe")
+    work = out / "render_work"
+    work.mkdir(exist_ok=True)
+    tracks = asyncio.run(speak(sentences, work, voice))
+    timings = [duration(track) for track in tracks]
+    total_duration = sum(timings)
+    if not 60 <= total_duration <= 180:
+        raise RuntimeError(f"实际旁白时长 {total_duration:.1f} 秒，需调整稿件长度后重新生成")
+    by_id = {source["id"]: source for source in sources}
+    storyboard, position = [], 0.0
+    video_inputs = []
+    for index, (sentence, seconds) in enumerate(zip(sentences, timings), 1):
+        image = work / f"card_{index:03d}.png"
+        labels = " / ".join(by_id[sid]["publisher"] for sid in sentence["source_ids"] if sid in by_id)
+        card(image, topic, sentence["text"], labels, checked, index, len(sentences))
+        storyboard.append({**sentence, "start": round(position, 2), "end": round(position + seconds, 2),
+                           "visual": "文字画面", "image": image.name})
+        position += seconds
+        video_inputs += ["-loop", "1", "-t", str(seconds), "-i", str(image)]
+    (out / "storyboard.json").write_text(json.dumps(storyboard, ensure_ascii=False, indent=2), encoding="utf-8")
+    args = ["ffmpeg", "-y", *video_inputs]
+    for track in tracks:
+        args += ["-i", str(track)]
+    count = len(tracks)
+    video_filters = "".join(f"[{i}:v]fps=25,format=yuv420p,setpts=PTS-STARTPTS[v{i}];" for i in range(count))
+    audio_filters = "".join(f"[{count+i}:a]asetpts=PTS-STARTPTS[a{i}];" for i in range(count))
+    concat_inputs = "".join(f"[v{i}][a{i}]" for i in range(count))
+    filters = f"{video_filters}{audio_filters}{concat_inputs}concat=n={count}:v=1:a=1[v][a]"
+    command(*args, "-filter_complex", filters, "-map", "[v]", "-map", "[a]",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac",
+            "-movflags", "+faststart", str(out / "news.mp4"))
