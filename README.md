@@ -41,7 +41,7 @@ python -m news_agent --runs-dir runs mark-checked REVISION_ID
 python -m news_agent --runs-dir runs render REVISION_ID --duration 90
 ```
 
-`research` 输出 `episode_id` 和 `revision_id`。`--episode-id` 为既有事件创建新版本，旧来源只作为搜索线索，必须重新采集核查。每次调查写入独立的 `runs/attempts/<id>`，证据库位于 `runs/episodes.sqlite3`，版本产物位于 `runs/<episode_id>/revisions/<revision_id>`。配音当前使用 Edge TTS 网络服务；如果实际音频不在 60–180 秒之间，渲染会失败，需要调整稿件后重新渲染。
+`research` 输出 `episode_id` 和 `revision_id`。`--episode-id` 为既有事件创建新版本，旧来源只作为搜索线索，必须重新采集核查。每次调查写入独立的 `runs/attempts/<id>`，其中 `candidate_script.md` 标注为不可发布草稿，`candidate_verification.md` 保留冲突和未核实事项。证据库位于 `runs/episodes.sqlite3`，版本产物位于 `runs/<episode_id>/revisions/<revision_id>`。配音当前使用 Edge TTS 网络服务；如果实际音频不在 60–180 秒之间，渲染会失败，需要调整稿件后重新渲染。
 
 审核页需要设置 `NEWS_AGENT_REVIEW_USER` 与 `NEWS_AGENT_REVIEW_PASSWORD`：
 

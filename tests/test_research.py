@@ -20,13 +20,17 @@ class ResearchTests(unittest.TestCase):
             store.close()
             output = root / "attempts" / "new"
             research_call = AsyncMock(return_value={})
+            def prepare_fixture(_topic, _capture_dir, episode_store, **_kwargs):
+                return episode_id, episode_store.new_revision(episode_id)
             with patch("news_agent.research.deep_researcher.ainvoke", research_call):
-                with patch("news_agent.research.prepare_episode", return_value=(episode_id, "new-revision")):
+                with patch("news_agent.research.prepare_episode", side_effect=prepare_fixture):
                     asyncio.run(run("Flood update", output, store_root=root, episode_id=episode_id))
             prompt = research_call.call_args.args[0]["messages"][0].content
             self.assertIn("https://example.org/old", prompt)
             self.assertIn("not current evidence; recapture", prompt)
             self.assertTrue((output / "research.json").is_file())
+            self.assertIn("不可发布", (output / "candidate_script.md").read_text(encoding="utf-8"))
+            self.assertIn("未核实的信息", (output / "candidate_verification.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -60,6 +60,10 @@ class EpisodeTests(unittest.TestCase):
                              "stance": "supports", "origin": f"origin-{index}"}
                             for index, source_id in enumerate(source_ids)]
                 claim_id = store.add_claim(revision_id, "安置点已经开放", evidence, "两处独立核实")
+                store.add_claim(revision_id, "安置点仍未开放", [{
+                    "source_id": source_ids[0], "passage_id": "P1", "quote": "安置点已经开放",
+                    "stance": "contradicts", "origin": "origin-0",
+                }], "与已采集通报冲突")
                 sentence_id = store.add_sentence(revision_id, 1, "安置点已经开放。", [claim_id])
                 store.mark_checked(revision_id)
                 with self.assertRaisesRegex(ValueError, "rendered video"):
@@ -90,6 +94,10 @@ class EpisodeTests(unittest.TestCase):
                 self.assertEqual(len(manifest["sentences"][0]["claims"][0]["evidence"]), 2)
                 delivered = export_revision(store, revision_id, Path(folder) / "delivery-v1")
                 self.assertIn("安置点已经开放", (delivered / "script.md").read_text(encoding="utf-8"))
+                self.assertIn("https://example.org/0", (delivered / "script.md").read_text(encoding="utf-8"))
+                report = (delivered / "verification.md").read_text(encoding="utf-8")
+                self.assertIn("## 存在冲突的信息", report)
+                self.assertIn("安置点仍未开放", report)
                 self.assertTrue((delivered / "manifest.json").is_file())
                 self.assertTrue((delivered / "subtitles.srt").is_file())
                 with self.assertRaises(ValueError):

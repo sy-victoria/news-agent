@@ -11,6 +11,7 @@ from pathlib import Path
 from langchain_core.messages import HumanMessage
 
 from open_deep_research.deep_researcher import deep_researcher
+from .delivery import script_markdown, verification_markdown
 from .episode import EpisodeStore
 from .prepare import prepare_episode
 from .research_tools import capture_user_file
@@ -58,6 +59,11 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
             episode_id, revision_id = prepare_episode(topic, output / "evidence", store,
                                                       style=style, duration=duration,
                                                       episode_id=episode_id)
+            manifest = store.manifest(revision_id)
+            (output / "candidate_script.md").write_text(
+                "# 未审核草稿，不可发布\n\n" + script_markdown(manifest), encoding="utf-8")
+            (output / "candidate_verification.md").write_text(
+                verification_markdown(manifest), encoding="utf-8")
         finally:
             store.close()
     finally:

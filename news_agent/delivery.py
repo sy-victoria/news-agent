@@ -1,4 +1,4 @@
-"""Export one approved episode revision with its evidence and rendered video."""
+"""Export one approved episode revision with its evidence and rendered media."""
 
 from __future__ import annotations
 
@@ -8,6 +8,51 @@ import tempfile
 from pathlib import Path
 
 from .episode import EpisodeStore
+
+
+def script_markdown(manifest: dict) -> str:
+    revision = manifest["revision"]
+    lines = ["# 新闻稿", "", f"版本：{revision['id']}",
+             f"核查截止时间：{revision['checked_at'] or '未记录'}", ""]
+    cited_sources: dict[str, dict] = {}
+    for sentence in manifest["sentences"]:
+        references = []
+        for claim in sentence["claims"]:
+            for item in claim["evidence"]:
+                if item["stance"] != "supports":
+                    continue
+                references.append(f"{item['source_id'][:8]}/{item['passage_id']}")
+                cited_sources[item["source_id"]] = item
+        lines.append(f"{sentence['text']} [{', '.join(dict.fromkeys(references))}]")
+    lines += ["", "## 来源", ""]
+    for source_id, item in cited_sources.items():
+        lines.append(f"- [{source_id[:8]}] {item['publisher'] or '来源未标明'}；"
+                     f"发布时间：{item['published_at'] or '未标明'}；"
+                     f"采集时间：{item['captured_at']}；{item['url']}")
+    return "\n".join(lines) + "\n"
+
+
+def verification_markdown(manifest: dict) -> str:
+    revision = manifest["revision"]
+    lines = ["# 核查报告", "", f"版本：{revision['id']}",
+             f"核查截止时间：{revision['checked_at'] or '未记录'}", ""]
+    for title, status in [("已核实的事实", "verified"), ("存在冲突的信息", "conflict"),
+                          ("未核实的信息", "unverified")]:
+        lines += [f"## {title}", ""]
+        matching = [claim for claim in manifest["claims"] if claim["status"] == status]
+        if not matching:
+            lines += ["无。", ""]
+            continue
+        for claim in matching:
+            lines += [f"### {claim['statement']}", "",
+                      f"状态：{claim['status']}；可信度：{claim['confidence']}；理由：{claim['reasoning']}", ""]
+            for item in claim["evidence"]:
+                lines.append(f"- {item['stance']} {item['source_id'][:8]}/{item['passage_id']}；"
+                             f"原始渠道：{item['origin']}；摘录：“{item['quote']}”；"
+                             f"发布：{item['published_at'] or '未标明'}；采集：{item['captured_at']}；"
+                             f"来源：{item['url']}")
+            lines.append("")
+    return "\n".join(lines) + "\n"
 
 
 def export_revision(store: EpisodeStore, revision_id: str, destination: Path) -> Path:
@@ -25,27 +70,10 @@ def export_revision(store: EpisodeStore, revision_id: str, destination: Path) ->
         raise FileExistsError("Delivery destination already exists")
 
     destination.parent.mkdir(parents=True, exist_ok=True)
-    script_lines = ["# 新闻稿", "", f"核查截止时间：{revision['checked_at'] or '未记录'}", ""]
-    for sentence in manifest["sentences"]:
-        references = []
-        for claim in sentence["claims"]:
-            references.extend(f"{item['source_id'][:8]}/{item['passage_id']}" for item in claim["evidence"]
-                              if item["stance"] == "supports")
-        script_lines.append(f"{sentence['text']} [{', '.join(dict.fromkeys(references))}]")
-
-    report_lines = ["# 核查报告", "", f"核查截止时间：{revision['checked_at'] or '未记录'}", ""]
-    for claim in manifest["claims"]:
-        report_lines += [f"## {claim['statement']}", "",
-                         f"状态：{claim['status']}；可信度：{claim['confidence']}；理由：{claim['reasoning']}", ""]
-        for item in claim["evidence"]:
-            report_lines.append(f"- {item['stance']} {item['source_id'][:8]}/{item['passage_id']}，"
-                                f"原始渠道：{item['origin']}，摘录：“{item['quote']}”，来源：{item['url']}")
-        report_lines.append("")
-
     staging = Path(tempfile.mkdtemp(prefix=".delivery-", dir=destination.parent))
     try:
-        (staging / "script.md").write_text("\n".join(script_lines) + "\n", encoding="utf-8")
-        (staging / "verification.md").write_text("\n".join(report_lines) + "\n", encoding="utf-8")
+        (staging / "script.md").write_text(script_markdown(manifest), encoding="utf-8")
+        (staging / "verification.md").write_text(verification_markdown(manifest), encoding="utf-8")
         (staging / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         shutil.copy2(video, staging / "news.mp4")
         shutil.copy2(subtitles, staging / "subtitles.srt")
