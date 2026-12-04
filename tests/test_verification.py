@@ -20,6 +20,14 @@ class VerificationTests(unittest.TestCase):
         claim["evidence"].append({"source_id": "S2", "quote": "共有十人获救", "stance": "supports", "origin": "reporter"})
         self.assertEqual(verify([claim], self.sources)[0]["status"], "verified")
 
+    def test_one_page_cannot_count_as_two_sources(self):
+        sources = [{"id": "S1", "publisher": "example.org", "text": "A report says ten people were rescued."}]
+        claim = {"fact": "Ten people were rescued", "evidence": [
+            {"source_id": "S1", "quote": "ten people were rescued", "stance": "supports", "origin": "agency-a"},
+            {"source_id": "S1", "quote": "ten people were rescued", "stance": "supports", "origin": "agency-b"},
+        ]}
+        self.assertEqual(verify([claim], sources)[0]["status"], "unverified")
+
     def test_rejects_fabricated_quote_and_conflict(self):
         claim = {"fact": "十人获救", "evidence": [
             {"source_id": "S1", "quote": "实际上有二十人获救", "stance": "supports", "origin": "official"},

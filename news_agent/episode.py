@@ -151,8 +151,9 @@ class EpisodeStore:
             raise ValueError("Claims can only be added to a draft revision")
         claim_id = uuid4().hex
         supporting = {item["origin"] for item in evidence if item["stance"] == "supports"}
+        support_sources = {item["source_id"] for item in evidence if item["stance"] == "supports"}
         conflicted = any(item["stance"] == "contradicts" for item in evidence)
-        status = "conflict" if conflicted else "verified" if len(supporting) >= 2 else "unverified"
+        status = "conflict" if conflicted else "verified" if len(supporting) >= 2 and len(support_sources) >= 2 else "unverified"
         with self.connection:
             self.connection.execute("INSERT INTO claim VALUES (?, ?, ?, ?, ?, ?)",
                                     (claim_id, revision_id, statement, status,

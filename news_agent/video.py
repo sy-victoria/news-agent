@@ -26,6 +26,7 @@ def duration(path: Path) -> float:
 def font(size: int) -> ImageFont.FreeTypeFont:
     candidates = ["C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/simhei.ttf",
                   "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                  "/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc",
                   "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc"]
     for candidate in candidates:
         if Path(candidate).exists():
