@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import html as html_module
 import ipaddress
 import json
 import os
@@ -84,6 +85,39 @@ def capture_screenshot(url: str) -> bytes:
             return page.screenshot(full_page=True)
         finally:
             browser.close()
+
+
+def capture_user_file(path: Path) -> dict:
+    """Preserve a supplied UTF-8 text document as attributed, reviewable evidence."""
+    from PIL import Image, ImageDraw
+    from .video import font, wrap
+
+    path = Path(path)
+    text = path.read_text(encoding="utf-8")
+    paragraphs = [part.strip() for part in text.splitlines() if part.strip()]
+    if not paragraphs:
+        raise ValueError("Supplied document is empty")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    url = f"urn:news-agent:user-file:{digest}"
+    body = "<html><meta charset='utf-8'><article><p>用户提供文本预览（非网页截图）</p><h1>" + html_module.escape(path.name) + "</h1>"
+    body += "".join("<p>" + html_module.escape(part) + "</p>" for part in paragraphs) + "</article></html>"
+    source_id = hashlib.sha256((url + body).encode("utf-8")).hexdigest()[:16]
+    root = evidence_dir()
+    (root / f"{source_id}.html").write_text(body, encoding="utf-8")
+    image = Image.new("RGB", (1920, 1080), "white")
+    draw = ImageDraw.Draw(image)
+    draw.text((80, 70), "用户提供文本预览（非网页截图）", font=font(38), fill="black")
+    draw.text((80, 130), path.name[:80], font=font(32), fill="black")
+    lines = [line for part in paragraphs for line in wrap(draw, part[:900], font(28), 1750)][:25]
+    for index, line in enumerate(lines):
+        draw.text((80, 200 + 34 * index), line, font=font(28), fill="black")
+    image.save(root / f"{source_id}.png")
+    snapshot = {"id": source_id, "requested_url": url, "url": url,
+                "title": path.name, "publisher": "用户提供资料", "published": None,
+                "retrieved": datetime.now(timezone.utc).isoformat(), "method": "user_file",
+                "paragraphs": [{"id": f"P{index}", "text": part} for index, part in enumerate(paragraphs, 1)]}
+    (root / f"{source_id}.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
+    return snapshot
 
 
 def extract_article(url: str) -> dict:

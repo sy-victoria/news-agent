@@ -63,6 +63,7 @@ def main(argv: list[str] | None = None) -> int:
         output = arguments.runs_dir / "attempts" / uuid4().hex
         asyncio.run(run_research(arguments.topic or "Supplied news material", output,
                                  store_root=arguments.runs_dir, research_prompt=brief,
+                                 source_file=arguments.file,
                                  style=arguments.style, duration=arguments.duration,
                                  search_api=arguments.search_api))
         print((output / "research.json").read_text(encoding="utf-8"))

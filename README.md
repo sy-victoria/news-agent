@@ -30,7 +30,7 @@ Firefox 采集应运行在限制内网访问的独立容器。Playwright 路径�
 
 ## 正式运行
 
-真实调查需要配置模型服务。Open Deep Research 默认使用 OpenAI 模型；也可通过 `NEWS_AGENT_RESEARCH_MODEL` 指定兼容的研究模型。稿件事实抽取与逐句检查目前使用兼容 OpenAI Chat Completions 的服务，需要 `OPENAI_API_KEY` 和 `OPENAI_MODEL`，可选 `OPENAI_BASE_URL`。有 `TAVILY_API_KEY` 时默认启用 Tavily 搜索；没有时可传入新闻链接，并使用 `--search-api none`。仅给主题且没有搜索服务时，需要先准备可检索的资料链接。
+真实调查需要配置模型服务。Open Deep Research 默认使用 OpenAI 模型；也可通过 `NEWS_AGENT_RESEARCH_MODEL` 指定兼容的研究模型。稿件事实抽取与逐句检查目前使用兼容 OpenAI Chat Completions 的服务，需要 `OPENAI_API_KEY` 和 `OPENAI_MODEL`，可选 `OPENAI_BASE_URL`。有 `TAVILY_API_KEY` 时默认启用 Tavily 搜索；没有时可传入新闻链接，并使用 `--search-api none`。仅给主题且没有搜索服务时，需要先准备可检索的资料链接。`--file` 支持 UTF-8 文本资料，并保存原文和标有“非网页截图”的预览图；单份资料不足以满足双源核查。
 
 ```bash
 python -m news_agent --runs-dir runs research "某地暴雨最新情况" --duration 90 --style flash

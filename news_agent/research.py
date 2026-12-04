@@ -13,11 +13,12 @@ from langchain_core.messages import HumanMessage
 from open_deep_research.deep_researcher import deep_researcher
 from .episode import EpisodeStore
 from .prepare import prepare_episode
+from .research_tools import capture_user_file
 
 
 async def run(topic: str, output: Path, *, store_root: Path | None = None,
               style: str = "flash", duration: int = 90, search_api: str | None = None,
-              research_prompt: str | None = None) -> dict:
+              research_prompt: str | None = None, source_file: Path | None = None) -> dict:
     if output.exists() and any(output.iterdir()):
         raise FileExistsError(f"Research output must be empty: {output}")
     output.mkdir(parents=True, exist_ok=True)
@@ -33,6 +34,8 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
     previous_evidence_dir = os.environ.get("NEWS_AGENT_EVIDENCE_DIR")
     os.environ["NEWS_AGENT_EVIDENCE_DIR"] = str(output / "evidence")
     try:
+        if source_file:
+            capture_user_file(source_file)
         result = await deep_researcher.ainvoke(
             {"messages": [HumanMessage(content=research_prompt or topic)]},
             {"configurable": configurable},

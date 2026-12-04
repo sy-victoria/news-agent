@@ -8,11 +8,22 @@ from pathlib import Path
 from threading import Thread
 from unittest.mock import Mock, patch
 
-from news_agent.research_tools import extract_article, read_passages, require_public_url
+from news_agent.research_tools import capture_user_file, extract_article, read_passages, require_public_url
 from open_deep_research.utils import get_all_tools
 
 
 class ResearchToolTests(unittest.TestCase):
+    def test_user_document_has_attributed_paragraphs_and_preview(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "report.txt"
+            source.write_text("官方发布。\n第二条事实。\n", encoding="utf-8")
+            with patch.dict(os.environ, {"NEWS_AGENT_EVIDENCE_DIR": folder}):
+                snapshot = capture_user_file(source)
+            self.assertEqual(snapshot["method"], "user_file")
+            self.assertEqual(snapshot["paragraphs"][1]["text"], "第二条事实。")
+            self.assertTrue((Path(folder) / f"{snapshot['id']}.png").is_file())
+            self.assertIn("非网页截图", (Path(folder) / f"{snapshot['id']}.html").read_text(encoding="utf-8"))
+
     def test_private_address_is_rejected(self):
         with self.assertRaises(ValueError):
             require_public_url("http://127.0.0.1/admin")
