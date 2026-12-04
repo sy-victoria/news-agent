@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from news_agent.episode import EpisodeStore
+from news_agent.delivery import export_revision
 
 
 class EpisodeTests(unittest.TestCase):
@@ -21,6 +22,7 @@ class EpisodeTests(unittest.TestCase):
                 claim_id = store.add_claim(revision_id, "安置点已经开放", evidence, "两处独立核实")
                 sentence_id = store.add_sentence(revision_id, 1, "安置点已经开放。", [claim_id])
                 store.add_shot(revision_id, sentence_id, 0, 4000, "两处来源")
+                store.mark_checked(revision_id)
                 with self.assertRaisesRegex(ValueError, "capture review"):
                     store.approve_revision(revision_id, "editor")
                 for source_id in source_ids:
@@ -29,10 +31,17 @@ class EpisodeTests(unittest.TestCase):
                 manifest = store.manifest(revision_id)
                 self.assertEqual(manifest["revision"]["status"], "approved")
                 self.assertEqual(len(manifest["sentences"][0]["claims"][0]["evidence"]), 2)
+                video = Path(folder) / episode_id / "revisions" / revision_id / "news.mp4"
+                video.write_bytes(b"test-video")
+                delivered = export_revision(store, revision_id, Path(folder) / "delivery-v1")
+                self.assertIn("安置点已经开放", (delivered / "script.md").read_text(encoding="utf-8"))
+                self.assertTrue((delivered / "manifest.json").is_file())
                 with self.assertRaises(ValueError):
                     store.add_sentence(revision_id, 2, "新句子。", [claim_id])
                 store.review_capture(source_ids[0], False, "截图含弹窗")
                 self.assertEqual(store.manifest(revision_id)["revision"]["status"], "needs_review")
+                with self.assertRaises(ValueError):
+                    export_revision(store, revision_id, Path(folder) / "delivery-v2")
             finally:
                 store.close()
 

@@ -98,6 +98,14 @@ class EpisodeStore:
         (self.root / episode_id / "revisions" / revision_id).mkdir(parents=True)
         return revision_id
 
+    def mark_checked(self, revision_id: str) -> None:
+        with self.connection:
+            changed = self.connection.execute(
+                "UPDATE revision SET checked_at=? WHERE id=? AND status='draft'",
+                (timestamp(), revision_id)).rowcount
+        if changed != 1:
+            raise ValueError("Only a draft revision can be marked checked")
+
     def add_source(self, episode_id: str, snapshot: dict, snapshot_path: Path, digest: str) -> str:
         source_id = uuid4().hex
         with self.connection:
@@ -141,6 +149,7 @@ class EpisodeStore:
                 self.connection.execute("INSERT INTO evidence VALUES (?, ?, ?, ?, ?, ?)",
                                         (claim_id, item["source_id"], item["passage_id"],
                                          item["quote"], item["stance"], item["origin"]))
+            self.connection.execute("UPDATE revision SET checked_at=NULL WHERE id=?", (revision_id,))
         return claim_id
 
     def add_sentence(self, revision_id: str, position: int, text: str, claim_ids: list[str]) -> str:
@@ -159,6 +168,7 @@ class EpisodeStore:
                                     (sentence_id, revision_id, position, text))
             self.connection.executemany("INSERT INTO sentence_claim VALUES (?, ?)",
                                         [(sentence_id, claim_id) for claim_id in claim_ids])
+            self.connection.execute("UPDATE revision SET checked_at=NULL WHERE id=?", (revision_id,))
         return sentence_id
 
     def add_asset(self, episode_id: str, path: Path, origin_url: str | None = None,
@@ -196,9 +206,9 @@ class EpisodeStore:
         return shot_id
 
     def approve_revision(self, revision_id: str, reviewer: str) -> None:
-        revision = self.connection.execute("SELECT status FROM revision WHERE id=?", (revision_id,)).fetchone()
-        if revision is None or revision["status"] != "draft":
-            raise ValueError("Only a draft revision can be approved")
+        revision = self.connection.execute("SELECT status, checked_at FROM revision WHERE id=?", (revision_id,)).fetchone()
+        if revision is None or revision["status"] != "draft" or not revision["checked_at"]:
+            raise ValueError("Only a checked draft revision can be approved")
         rows = self.connection.execute("SELECT id FROM sentence WHERE revision_id=?", (revision_id,)).fetchall()
         if not rows:
             raise ValueError("Cannot approve an empty script")
@@ -220,20 +230,21 @@ class EpisodeStore:
         if revision is None:
             raise ValueError("Unknown revision")
         sentences = self.connection.execute("SELECT * FROM sentence WHERE revision_id=? ORDER BY position", (revision_id,)).fetchall()
-        result = {"revision": dict(revision), "sentences": []}
+        result = {"revision": dict(revision), "sentences": [], "claims": []}
+        all_claims = self.connection.execute("SELECT * FROM claim WHERE revision_id=? ORDER BY rowid", (revision_id,)).fetchall()
+        for claim in all_claims:
+            evidence = self.connection.execute("""SELECT evidence.*, source.url, source.publisher,
+                source.snapshot_hash, source.capture_review FROM evidence JOIN source
+                ON source.id=evidence.source_id WHERE evidence.claim_id=?""", (claim["id"],)).fetchall()
+            result["claims"].append({**dict(claim), "evidence": [dict(item) for item in evidence]})
+        claims_by_id = {claim["id"]: claim for claim in result["claims"]}
         for sentence in sentences:
-            claims = self.connection.execute("""SELECT claim.* FROM claim JOIN sentence_claim
-                ON claim.id=sentence_claim.claim_id WHERE sentence_claim.sentence_id=?""", (sentence["id"],)).fetchall()
-            claim_records = []
-            for claim in claims:
-                evidence = self.connection.execute("""SELECT evidence.*, source.url, source.publisher,
-                    source.snapshot_hash, source.capture_review FROM evidence JOIN source
-                    ON source.id=evidence.source_id WHERE evidence.claim_id=?""", (claim["id"],)).fetchall()
-                claim_records.append({**dict(claim), "evidence": [dict(item) for item in evidence]})
+            claim_ids = self.connection.execute("SELECT claim_id FROM sentence_claim WHERE sentence_id=?",
+                                                (sentence["id"],)).fetchall()
             shots = self.connection.execute("""SELECT shot.*, asset.path AS asset_path,
                 asset.origin_url, asset.license_text, asset.attribution, asset.review_status
                 FROM shot LEFT JOIN asset ON asset.id=shot.asset_id
                 WHERE shot.sentence_id=? ORDER BY shot.start_ms""", (sentence["id"],)).fetchall()
-            result["sentences"].append({**dict(sentence), "claims": claim_records,
+            result["sentences"].append({**dict(sentence), "claims": [claims_by_id[item["claim_id"]] for item in claim_ids],
                                         "shots": [dict(item) for item in shots]})
         return json.loads(json.dumps(result))
