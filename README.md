@@ -1,5 +1,11 @@
 # 新闻视频生成 Agent
 
+## 无 API 的本地验证
+
+目前可以先不配置模型和检索 API。安装依赖后运行 `python -m unittest discover -s tests -v`，使用固定网页样本与模拟模型输出检查证据入库、逐句关联、动态页面采集、人工审核与版本导出。此测试不代表真实新闻调查已经完成；真实主题检索及模型生成仍需配置模型和搜索服务。
+
+采集工具会保存原始 HTML、提取段落和浏览器 PNG 截图。截图缺失或 HTML 哈希变化时，来源不能通过审核。审核服务需要设置 `NEWS_AGENT_RUNS_DIR`、`NEWS_AGENT_REVIEW_USER` 和 `NEWS_AGENT_REVIEW_PASSWORD`，然后运行 `uvicorn news_agent.review:app --host 127.0.0.1 --port 8000`。打开 `/revisions/<revision_id>` 查看段落、原文链接与截图，逐项复核来源和原始出处，再批准已渲染的版本。服务仅应在受信任的内网运行；Firefox 采集仍应置于限制网络访问的容器内。
+
 ## Open Deep Research 调查基线
 
 `open_deep_research/` 保留了 LangChain 的 Open Deep Research 源码，基于提交 `1b7d2e80db9faa586165c60e09096dbbfd483a64`，MIT 许可见同目录 `LICENSE`。目前的本地改动是在研究员工具集中加入 `capture_source` 与 `read_passages`，让调查过程能够保存网页快照和引用编号段落。原有命令行视频原型仍独立运行，尚未将调查结果直接送入成片流水线。

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -124,6 +125,17 @@ class EpisodeStore:
         return source_id
 
     def review_capture(self, source_id: str, approved: bool, note: str) -> None:
+        source = self.connection.execute(
+            "SELECT snapshot_path, snapshot_hash FROM source WHERE id=?", (source_id,)).fetchone()
+        if source is None:
+            raise ValueError("Unknown source")
+        if approved:
+            html_path = Path(source["snapshot_path"])
+            screenshot_path = html_path.with_suffix(".png")
+            if not html_path.is_file() or hashlib.sha256(html_path.read_bytes()).hexdigest() != source["snapshot_hash"]:
+                raise ValueError("Source HTML is missing or changed")
+            if not screenshot_path.is_file() or screenshot_path.stat().st_size == 0:
+                raise ValueError("Source screenshot is missing")
         with self.connection:
             self.connection.execute("UPDATE source SET capture_review=?, review_note=? WHERE id=?",
                                     ("approved" if approved else "rejected", note, source_id))

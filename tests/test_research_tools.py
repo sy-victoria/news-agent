@@ -28,9 +28,11 @@ class ResearchToolTests(unittest.TestCase):
             with patch.dict(os.environ, {"NEWS_AGENT_EVIDENCE_DIR": folder}):
                 with patch("news_agent.research_tools.require_public_url"):
                     with patch("news_agent.research_tools.requests.get", return_value=response):
-                        snapshot = extract_article("https://example.org/article")
+                        with patch("news_agent.research_tools.capture_screenshot", return_value=b"png"):
+                            snapshot = extract_article("https://example.org/article")
                 stored = Path(folder) / f"{snapshot['id']}.json"
                 self.assertTrue(stored.exists())
+                self.assertEqual((Path(folder) / f"{snapshot['id']}.png").read_bytes(), b"png")
                 excerpt = json.loads(read_passages.invoke({"source_id": snapshot["id"], "passage_id": "P1"}))
                 self.assertEqual(excerpt["source_id"], snapshot["id"])
                 self.assertTrue(any("官方通报" in item["text"] for item in excerpt["passages"]))

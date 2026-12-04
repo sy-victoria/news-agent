@@ -15,6 +15,8 @@ import requests
 import trafilatura
 from langchain_core.tools import tool
 
+DISMISS_LABELS = ["关闭", "拒绝", "稍后再说", "展开全文", "Close", "Reject"]
+
 
 def evidence_dir() -> Path:
     root = Path(os.environ.get("NEWS_AGENT_EVIDENCE_DIR", "runs/research/evidence")).resolve()
@@ -29,6 +31,59 @@ def require_public_url(url: str) -> None:
     addresses = socket.getaddrinfo(parsed.hostname, None)
     if not addresses or any(not ipaddress.ip_address(item[4][0]).is_global for item in addresses):
         raise ValueError("Article URL resolves to a non-public address")
+
+
+def capture_screenshot(url: str) -> bytes:
+    """Capture the article as seen by a browser for later editorial review."""
+    require_public_url(url)
+    if os.environ.get("NEWS_AGENT_BROWSER") == "selenium":
+        from selenium import webdriver
+        from selenium.webdriver.firefox.service import Service
+
+        options = webdriver.FirefoxOptions()
+        options.add_argument("-headless")
+        if os.environ.get("NEWS_AGENT_FIREFOX_BINARY"):
+            options.binary_location = os.environ["NEWS_AGENT_FIREFOX_BINARY"]
+        driver = webdriver.Firefox(
+            options=options,
+            service=Service(executable_path=os.environ.get("NEWS_AGENT_GECKODRIVER", "geckodriver")),
+        )
+        try:
+            driver.set_page_load_timeout(30)
+            driver.get(url)
+            require_public_url(driver.current_url)
+            from selenium.webdriver.common.by import By
+            for label in DISMISS_LABELS:
+                buttons = driver.find_elements(By.XPATH, f"//button[normalize-space()='{label}']")
+                if len(buttons) == 1 and buttons[0].is_displayed():
+                    buttons[0].click()
+            return driver.get_screenshot_as_png()
+        finally:
+            driver.quit()
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        try:
+            page = browser.new_page()
+
+            def check_request(route):
+                try:
+                    require_public_url(route.request.url)
+                    route.continue_()
+                except (OSError, ValueError):
+                    route.abort()
+
+            page.route("**/*", check_request)
+            page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            page.wait_for_timeout(1500)
+            for label in DISMISS_LABELS:
+                locator = page.get_by_role("button", name=label, exact=True)
+                if locator.count() == 1 and locator.is_visible():
+                    locator.click(timeout=2000)
+            return page.screenshot(full_page=True)
+        finally:
+            browser.close()
 
 
 def extract_article(url: str) -> dict:
@@ -65,7 +120,7 @@ def extract_article(url: str) -> dict:
             try:
                 driver.set_page_load_timeout(30)
                 driver.get(url)
-                for label in ["关闭", "拒绝", "稍后再说", "展开全文", "Close", "Reject"]:
+                for label in DISMISS_LABELS:
                     buttons = driver.find_elements(By.XPATH, f"//button[normalize-space()='{label}']")
                     if len(buttons) == 1 and buttons[0].is_displayed():
                         buttons[0].click()
@@ -92,7 +147,7 @@ def extract_article(url: str) -> dict:
                 page.route("**/*", check_request)
                 page.goto(url, wait_until="domcontentloaded", timeout=30000)
                 page.wait_for_timeout(1500)
-                for label in ["关闭", "拒绝", "稍后再说", "展开全文", "Close", "Reject"]:
+                for label in DISMISS_LABELS:
                     locator = page.get_by_role("button", name=label, exact=True)
                     if locator.count() == 1 and locator.is_visible():
                         locator.click(timeout=2000)
@@ -113,6 +168,7 @@ def extract_article(url: str) -> dict:
     source_id = hashlib.sha256((response_url + html).encode("utf-8")).hexdigest()[:16]
     root = evidence_dir()
     (root / f"{source_id}.html").write_text(html, encoding="utf-8")
+    (root / f"{source_id}.png").write_bytes(capture_screenshot(response_url))
     snapshot = {"id": source_id, "requested_url": url, "url": response_url,
                 "title": extracted.get("title"), "publisher": urlparse(response_url).hostname,
                 "published": extracted.get("date"), "retrieved": datetime.now(timezone.utc).isoformat(),
