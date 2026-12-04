@@ -64,6 +64,10 @@ def revision_page(revision_id: str, _reviewer: str = Depends(authenticate)) -> s
         if revision["status"] == "draft":
             lines.append(form(f"/revisions/{revision_id}/checked", "确认核查截止时间", {}))
             lines.append(form(f"/revisions/{revision_id}/approve", "批准此版本", {}))
+        video = store.root / revision["episode_id"] / "revisions" / revision_id / "news.mp4"
+        if video.is_file():
+            lines.append(f"<section><h2>成片预览</h2><video controls width='900' "
+                         f"src='/revisions/{safe(revision_id)}/video'></video></section>")
         for sentence in manifest["sentences"]:
             lines.append(f"<section><h2>{safe(sentence['position'])}. {safe(sentence['text'])}</h2>")
             for claim in sentence["claims"]:
@@ -87,9 +91,13 @@ def revision_page(revision_id: str, _reviewer: str = Depends(authenticate)) -> s
                     fields = {"revision_id": revision_id, "claim_id": claim["id"],
                               "source_id": evidence["source_id"], "passage_id": evidence["passage_id"]}
                     if evidence["capture_review"] != "approved":
-                        lines.append(form("/review/source", "确认正文与截图", fields))
+                        lines.append(form("/review/source", "确认正文与截图", {**fields, "decision": "approve"}))
+                    if evidence["capture_review"] != "rejected":
+                        lines.append(form("/review/source", "驳回来源", {**fields, "decision": "reject"}))
                     if evidence["origin_review"] != "approved":
-                        lines.append(form("/review/origin", "确认原始出处", fields))
+                        lines.append(form("/review/origin", "确认原始出处", {**fields, "decision": "approve"}))
+                    if evidence["origin_review"] != "rejected":
+                        lines.append(form("/review/origin", "驳回原始出处", {**fields, "decision": "reject"}))
             for shot in sentence["shots"]:
                 lines.append(f"<small>镜头 {safe(shot['start_ms'])}–{safe(shot['end_ms'])} ms · 来源 {safe(shot['source_label'])}</small>")
             lines.append("</section>")
@@ -109,6 +117,19 @@ def source_screenshot(source_id: str, _reviewer: str = Depends(authenticate)):
         return FileResponse(screenshot, media_type="image/png")
 
 
+@app.get("/revisions/{revision_id}/video")
+def revision_video(revision_id: str, _reviewer: str = Depends(authenticate)):
+    with opened_store() as store:
+        try:
+            revision = store.manifest(revision_id)["revision"]
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        video = store.root / revision["episode_id"] / "revisions" / revision_id / "news.mp4"
+        if not video.is_file():
+            raise HTTPException(status_code=404, detail="Video missing")
+        return FileResponse(video, media_type="video/mp4")
+
+
 def checked_context(store: EpisodeStore, revision_id: str, claim_id: str, source_id: str) -> None:
     row = store.connection.execute("""SELECT 1 FROM revision JOIN claim ON claim.revision_id=revision.id
         JOIN evidence ON evidence.claim_id=claim.id JOIN source ON source.id=evidence.source_id
@@ -120,11 +141,13 @@ def checked_context(store: EpisodeStore, revision_id: str, claim_id: str, source
 
 @app.post("/review/source")
 def approve_source(revision_id: str = Form(), claim_id: str = Form(), source_id: str = Form(),
-                   passage_id: str = Form(), reviewer: str = Depends(authenticate)):
+                   passage_id: str = Form(), decision: str = Form(), reviewer: str = Depends(authenticate)):
+    if decision not in {"approve", "reject"}:
+        raise HTTPException(status_code=422, detail="Unknown review decision")
     with opened_store() as store:
         checked_context(store, revision_id, claim_id, source_id)
         try:
-            store.review_capture(source_id, True, f"Reviewed by {reviewer}")
+            store.review_capture(source_id, decision == "approve", f"{decision} by {reviewer}")
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
     return RedirectResponse(f"/revisions/{revision_id}", status_code=303)
@@ -132,10 +155,15 @@ def approve_source(revision_id: str = Form(), claim_id: str = Form(), source_id:
 
 @app.post("/review/origin")
 def approve_origin(revision_id: str = Form(), claim_id: str = Form(), source_id: str = Form(),
-                   passage_id: str = Form(), _reviewer: str = Depends(authenticate)):
+                   passage_id: str = Form(), decision: str = Form(), _reviewer: str = Depends(authenticate)):
+    if decision not in {"approve", "reject"}:
+        raise HTTPException(status_code=422, detail="Unknown review decision")
     with opened_store() as store:
         checked_context(store, revision_id, claim_id, source_id)
-        store.review_evidence_origin(claim_id, source_id, passage_id, True)
+        try:
+            store.review_evidence_origin(claim_id, source_id, passage_id, decision == "approve")
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return RedirectResponse(f"/revisions/{revision_id}", status_code=303)
 
 

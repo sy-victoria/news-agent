@@ -1,0 +1,45 @@
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from news_agent.cli import main
+from news_agent.episode import EpisodeStore
+
+
+class CliTests(unittest.TestCase):
+    def test_research_uses_versioned_workflow_and_keeps_topic_separate(self):
+        async def fake_research(topic, output, **options):
+            self.assertEqual(topic, "Test event")
+            self.assertIn("https://example.org/report", options["research_prompt"])
+            self.assertEqual(options["search_api"], "none")
+            output.mkdir(parents=True)
+            (output / "research.json").write_text(json.dumps({"revision_id": "fixture"}))
+
+        with tempfile.TemporaryDirectory() as folder:
+            with patch("news_agent.cli.run_research", side_effect=fake_research):
+                with contextlib.redirect_stdout(io.StringIO()) as output:
+                    result = main(["--runs-dir", folder, "research", "Test event", "--url",
+                                   "https://example.org/report", "--search-api", "none"])
+            self.assertEqual(result, 0)
+            self.assertIn("fixture", output.getvalue())
+            self.assertEqual(len(list((Path(folder) / "attempts").iterdir())), 1)
+
+    def test_mark_checked_command_updates_revision(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = EpisodeStore(Path(folder))
+            _, revision_id = store.new_episode("Test event")
+            store.close()
+            self.assertEqual(main(["--runs-dir", folder, "mark-checked", revision_id]), 0)
+            store = EpisodeStore(Path(folder))
+            try:
+                self.assertIsNotNone(store.manifest(revision_id)["revision"]["checked_at"])
+            finally:
+                store.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

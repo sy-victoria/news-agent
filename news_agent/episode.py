@@ -244,9 +244,12 @@ class EpisodeStore:
         return shot_id
 
     def approve_revision(self, revision_id: str, reviewer: str) -> None:
-        revision = self.connection.execute("SELECT status, checked_at FROM revision WHERE id=?", (revision_id,)).fetchone()
+        revision = self.connection.execute("SELECT status, checked_at, episode_id FROM revision WHERE id=?", (revision_id,)).fetchone()
         if revision is None or revision["status"] != "draft" or not revision["checked_at"]:
             raise ValueError("Only a checked draft revision can be approved")
+        video = self.root / revision["episode_id"] / "revisions" / revision_id / "news.mp4"
+        if not video.is_file() or video.stat().st_size == 0:
+            raise ValueError("A rendered video is required before approval")
         rows = self.connection.execute("SELECT id FROM sentence WHERE revision_id=?", (revision_id,)).fetchall()
         if not rows:
             raise ValueError("Cannot approve an empty script")

@@ -15,19 +15,32 @@ from .episode import EpisodeStore
 from .prepare import prepare_episode
 
 
-async def run(topic: str, output: Path) -> dict:
+async def run(topic: str, output: Path, *, store_root: Path | None = None,
+              style: str = "flash", duration: int = 90, search_api: str | None = None,
+              research_prompt: str | None = None) -> dict:
+    if output.exists() and any(output.iterdir()):
+        raise FileExistsError(f"Research output must be empty: {output}")
     output.mkdir(parents=True, exist_ok=True)
+    search_api = search_api or ("tavily" if os.environ.get("TAVILY_API_KEY") else "none")
+    if search_api == "tavily" and not os.environ.get("TAVILY_API_KEY"):
+        raise RuntimeError("TAVILY_API_KEY is required for Tavily search")
+    model = os.environ.get("NEWS_AGENT_RESEARCH_MODEL")
+    configurable = {"allow_clarification": False, "search_api": search_api,
+                    "max_researcher_iterations": 3, "max_react_tool_calls": 8}
+    if model:
+        configurable.update({"research_model": model, "compression_model": model,
+                             "final_report_model": model, "summarization_model": model})
     previous_evidence_dir = os.environ.get("NEWS_AGENT_EVIDENCE_DIR")
     os.environ["NEWS_AGENT_EVIDENCE_DIR"] = str(output / "evidence")
     try:
         result = await deep_researcher.ainvoke(
-            {"messages": [HumanMessage(content=topic)]},
-            {"configurable": {"allow_clarification": False, "search_api": "tavily",
-                              "max_researcher_iterations": 3, "max_react_tool_calls": 8}},
+            {"messages": [HumanMessage(content=research_prompt or topic)]},
+            {"configurable": configurable},
         )
-        store = EpisodeStore(output.parent)
+        store = EpisodeStore(store_root or output.parent)
         try:
-            episode_id, revision_id = prepare_episode(topic, output / "evidence", store)
+            episode_id, revision_id = prepare_episode(topic, output / "evidence", store,
+                                                      style=style, duration=duration)
         finally:
             store.close()
     finally:

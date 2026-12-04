@@ -37,6 +37,8 @@ class ReviewTests(unittest.TestCase):
                                             headers={"Authorization": auth}).status_code, 200)
                 self.assertEqual(client.get(f"/sources/{source_id}/screenshot",
                                             headers={"Authorization": auth}).status_code, 404)
+                self.assertEqual(client.get(f"/revisions/{revision_id}/video",
+                                            headers={"Authorization": auth}).status_code, 404)
                 (root / "article.png").write_bytes(b"png-bytes")
                 screenshot = client.get(f"/sources/{source_id}/screenshot",
                                         headers={"Authorization": auth})

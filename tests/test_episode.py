@@ -30,6 +30,8 @@ class EpisodeTests(unittest.TestCase):
                 claim_id = store.add_claim(revision_id, "安置点已经开放", evidence, "两处独立核实")
                 sentence_id = store.add_sentence(revision_id, 1, "安置点已经开放。", [claim_id])
                 store.mark_checked(revision_id)
+                with self.assertRaisesRegex(ValueError, "rendered video"):
+                    store.approve_revision(revision_id, "editor")
                 def fake_render(destination, _topic, _checked, sentences, _sources, _target, _voice):
                     (destination / "storyboard.json").write_text(json.dumps([{
                         "start": 0, "end": 4, "source_ids": sentences[0]["source_ids"]}]), encoding="utf-8")

@@ -1,0 +1,94 @@
+"""Public workflow commands; draft media stays private until editorial approval."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+from pathlib import Path
+from uuid import uuid4
+
+from .delivery import export_revision
+from .episode import EpisodeStore
+from .production import render_revision
+from .research import run as run_research
+
+
+def parser() -> argparse.ArgumentParser:
+    root = argparse.ArgumentParser(prog="news-agent", description="Evidence-linked news video workflow")
+    root.add_argument("--runs-dir", type=Path, default=Path("runs"))
+    commands = root.add_subparsers(dest="command", required=True)
+
+    research = commands.add_parser("research", help="Investigate a topic or supplied sources")
+    research.add_argument("topic", nargs="?", default="")
+    research.add_argument("--url", action="append", default=[])
+    research.add_argument("--file", type=Path)
+    research.add_argument("--style", choices=["flash", "analysis"], default="flash")
+    research.add_argument("--duration", type=int, default=90)
+    research.add_argument("--search-api", choices=["none", "tavily", "openai"], default=None)
+
+    render = commands.add_parser("render", help="Render a checked draft revision")
+    render.add_argument("revision_id")
+    render.add_argument("--duration", type=int, default=90)
+    render.add_argument("--voice", default="zh-CN-XiaoxiaoNeural")
+
+    checked = commands.add_parser("mark-checked", help="Set the information cutoff time")
+    checked.add_argument("revision_id")
+
+    status = commands.add_parser("status", help="Show one revision's evidence manifest")
+    status.add_argument("revision_id")
+
+    export = commands.add_parser("export", help="Export an approved revision")
+    export.add_argument("revision_id")
+    export.add_argument("--output", type=Path, required=True)
+
+    review = commands.add_parser("review", help="Serve the private editorial review interface")
+    review.add_argument("--host", default="127.0.0.1")
+    review.add_argument("--port", type=int, default=8000)
+    return root
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = parser().parse_args(argv)
+    if arguments.command == "research":
+        if not (arguments.topic or arguments.url or arguments.file):
+            parser().error("Provide a topic, --url or --file")
+        if not 60 <= arguments.duration <= 180:
+            parser().error("Duration must be between 60 and 180 seconds")
+        brief = arguments.topic or "News investigation"
+        if arguments.url:
+            brief += "\nExamine these supplied source URLs: " + ", ".join(arguments.url)
+        if arguments.file:
+            brief += "\nSupplied source material:\n" + arguments.file.read_text(encoding="utf-8")[:30000]
+        output = arguments.runs_dir / "attempts" / uuid4().hex
+        asyncio.run(run_research(arguments.topic or "Supplied news material", output,
+                                 store_root=arguments.runs_dir, research_prompt=brief,
+                                 style=arguments.style, duration=arguments.duration,
+                                 search_api=arguments.search_api))
+        print((output / "research.json").read_text(encoding="utf-8"))
+        return 0
+    if arguments.command == "review":
+        import os
+        import uvicorn
+
+        os.environ["NEWS_AGENT_RUNS_DIR"] = str(arguments.runs_dir)
+        uvicorn.run("news_agent.review:app", host=arguments.host, port=arguments.port)
+        return 0
+    store = EpisodeStore(arguments.runs_dir)
+    try:
+        if arguments.command == "mark-checked":
+            store.mark_checked(arguments.revision_id)
+        elif arguments.command == "render":
+            if not 60 <= arguments.duration <= 180:
+                parser().error("Duration must be between 60 and 180 seconds")
+            revision = store.manifest(arguments.revision_id)["revision"]
+            topic = store.connection.execute("SELECT topic FROM episode WHERE id=?",
+                                             (revision["episode_id"],)).fetchone()[0]
+            render_revision(store, arguments.revision_id, topic, arguments.duration, arguments.voice)
+        elif arguments.command == "status":
+            print(json.dumps(store.manifest(arguments.revision_id), ensure_ascii=False, indent=2))
+        elif arguments.command == "export":
+            print(export_revision(store, arguments.revision_id, arguments.output))
+    finally:
+        store.close()
+    return 0

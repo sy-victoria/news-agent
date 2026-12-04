@@ -1,52 +1,53 @@
 # 新闻视频生成 Agent
 
-## 无 API 的本地验证
+基于 [Open Deep Research](open_deep_research/) 的研究员循环改造新闻视频流程。上游源码固定在提交 `1b7d2e80db9faa586165c60e09096dbbfd483a64`，许可证见 [LICENSE](open_deep_research/LICENSE)。研究员工具新增 `capture_source` 和 `read_passages`，保留网页 HTML、浏览器截图和带编号的正文段落。
 
-目前可以先不配置模型和检索 API。安装依赖后运行 `python -m unittest discover -s tests -v`，使用固定网页样本与模拟模型输出检查证据入库、逐句关联、动态页面采集、人工审核与版本导出。此测试不代表真实新闻调查已经完成；真实主题检索及模型生成仍需配置模型和搜索服务。
+## 工作流程
 
-采集工具会保存原始 HTML、提取段落和浏览器 PNG 截图。截图缺失或 HTML 哈希变化时，来源不能通过审核。审核服务需要设置 `NEWS_AGENT_RUNS_DIR`、`NEWS_AGENT_REVIEW_USER` 和 `NEWS_AGENT_REVIEW_PASSWORD`，然后运行 `uvicorn news_agent.review:app --host 127.0.0.1 --port 8000`。打开 `/revisions/<revision_id>` 查看段落、原文链接与截图，逐项复核来源和原始出处，再批准已渲染的版本。服务仅应在受信任的内网运行；Firefox 采集仍应置于限制网络访问的容器内。
+1. `research` 调用 Open Deep Research 调查主题或用户资料，保存网页与候选事实；逐事实要求至少两个不同网页、两个不同原始出处，冲突与未核实事实不进入稿件。
+2. 证据库按事件和版本保存来源、证据段落、事实、稿句、镜头和素材授权。模型输出只是候选，网页出处和截图仍需编辑复核。
+3. `mark-checked` 记录信息截止时间；`render` 按实际配音时长生成文字画面、字幕和 MP4，画面显示来源短标识。当前画面只使用程序生成的文字卡，不生成仿真现场画面。
+4. `review` 提供有密码保护的审核页，查看原文链接、采集截图、证据段落和成片，确认或驳回来源与原始出处，再批准具体版本。
+5. `export` 只导出已批准版本，包含 `script.md`、`verification.md`、`manifest.json` 和 `news.mp4`。来源或素材被驳回后，已批准版本失效。
 
-## Open Deep Research 调查基线
+## 安装与验证
 
-`open_deep_research/` 保留了 LangChain 的 Open Deep Research 源码，基于提交 `1b7d2e80db9faa586165c60e09096dbbfd483a64`，MIT 许可见同目录 `LICENSE`。目前的本地改动是在研究员工具集中加入 `capture_source` 与 `read_passages`，让调查过程能够保存网页快照和引用编号段落。原有命令行视频原型仍独立运行，尚未将调查结果直接送入成片流水线。
-
-配置 `OPENAI_API_KEY` 与 `TAVILY_API_KEY` 后，可运行调查基线：
+需要 Python 3.10+、FFmpeg 和 FFprobe。安装依赖：
 
 ```bash
+python -m pip install -r requirements.txt
 python -m playwright install chromium
-python -m news_agent.research "某地暴雨最新情况" --output runs/baseline
+python -m unittest discover -s tests -v
 ```
 
-调查结果保存在 `research.json`，网页原文与证据段落保存在本次输出目录的 `evidence/`。调查结束后，系统将保存的网页、候选事实和逐句稿件写入版本化证据库，`research.json` 给出 `episode_id` 和 `revision_id`。研究工具单独运行时可通过 `NEWS_AGENT_EVIDENCE_DIR` 指定证据目录。浏览器采集复核、事实出处复核、成片和最终审核仍需继续完成。
-
-动态正文默认使用 Playwright Chromium。服务器若已安装 Firefox 和 geckodriver，可设置 `NEWS_AGENT_BROWSER=selenium` 使用它们运行采集实验；Firefox 通过包装脚本安装时，用 `NEWS_AGENT_FIREFOX_BINARY` 指定实际二进制文件，用 `NEWS_AGENT_GECKODRIVER` 指定驱动路径。Firefox 路径必须部署在限制网络访问的独立容器中，避免受检网页访问内网资源。`news_agent.episode.EpisodeStore` 保存按期、按版本的事实、引文、稿句、镜头、素材许可与审核记录。`news_agent.production.render_revision` 以同一版本稿句生成视频，`news_agent.delivery.export_revision` 仅导出审核通过的版本。
-
-输入新闻主题、网页链接或本地 UTF-8 文本，生成附来源的新闻稿、核查报告和 1–3 分钟 MP4。关键事实须有两个独立的原始信息渠道支持，证据不足时仅生成核查报告。视频使用自制文字画面，不生成仿真现场画面。
-
-## 安装
-
-需要 Python 3.11+、FFmpeg（`ffmpeg` 和 `ffprobe` 在 PATH 中），以及支持 OpenAI Chat Completions 的模型服务。
+无模型或检索 API 时，可运行固定网页与模拟模型输出测试。它们覆盖动态网页、截图、证据关联、双源门槛、审核、版本导出及真实 60 秒 MP4 编码；**不代表真实新闻调查或真实语音合成已经验证**。服务器可用 Firefox 路径：
 
 ```bash
-python -m venv .venv
-pip install -r requirements.txt
+NEWS_AGENT_BROWSER=selenium NEWS_AGENT_FIREFOX_BINARY=/path/to/firefox NEWS_AGENT_GECKODRIVER=/path/to/geckodriver python -m unittest discover -s tests -v
 ```
 
-设置 `OPENAI_API_KEY`、`OPENAI_MODEL`。可选设置 `OPENAI_BASE_URL`，默认 `https://api.openai.com/v1`。模型需支持 JSON 输出指令。
+Firefox 采集应运行在限制内网访问的独立容器。Playwright 路径会检查并拦截非公网子请求。审核服务只应在受信任的内网运行。
+
+## 正式运行
+
+真实调查需要配置模型服务。Open Deep Research 默认使用 OpenAI 模型；也可通过 `NEWS_AGENT_RESEARCH_MODEL` 指定兼容的研究模型。稿件事实抽取与逐句检查目前使用兼容 OpenAI Chat Completions 的服务，需要 `OPENAI_API_KEY` 和 `OPENAI_MODEL`，可选 `OPENAI_BASE_URL`。有 `TAVILY_API_KEY` 时默认启用 Tavily 搜索；没有时可传入新闻链接，并使用 `--search-api none`。仅给主题且没有搜索服务时，需要先准备可检索的资料链接。
 
 ```bash
-python -m news_agent "某地暴雨最新情况" --duration 90 --style flash --output output/demo
-python -m news_agent --url https://example.com/report --url https://example.org/report --output output/demo
-python -m news_agent --file report.txt --output output/demo
+python -m news_agent --runs-dir runs research "某地暴雨最新情况" --duration 90 --style flash
+python -m news_agent --runs-dir runs research --url https://example.org/report --search-api none
+python -m news_agent --runs-dir runs research --file report.txt --search-api none
+python -m news_agent --runs-dir runs mark-checked REVISION_ID
+python -m news_agent --runs-dir runs render REVISION_ID --duration 90
 ```
 
-`--style` 可选 `flash`（快讯）或 `analysis`（深度解读），`--duration` 为 60–180 秒。主题检索依次尝试 Bing News RSS 和 Google News RSS，运行环境需能访问新闻网页及模型、语音服务。文件中的网页链接也会抓取。`--voice` 可指定 Edge TTS 中文音色，默认 `zh-CN-XiaoxiaoNeural`。
+`research` 输出 `episode_id` 和 `revision_id`。每次调查写入独立的 `runs/attempts/<id>`，证据库位于 `runs/episodes.sqlite3`，版本产物位于 `runs/<episode_id>/revisions/<revision_id>`。配音当前使用 Edge TTS 网络服务；如果实际音频不在 60–180 秒之间，渲染会失败，需要调整稿件后重新渲染。
 
-输出目录包含 `script.md`、`verification.md`、`evidence.json`、`storyboard.json`、`news.mp4`。证据不足时只有核查报告与证据数据，命令以退出码 2 结束。报告中的可信度是证据质量评估，不代表自动系统对新闻真实性作出最终保证。发布前应由编辑复核。
+审核页需要设置 `NEWS_AGENT_REVIEW_USER` 与 `NEWS_AGENT_REVIEW_PASSWORD`：
 
-## 核查和画面约束
+```bash
+python -m news_agent --runs-dir runs review --host 127.0.0.1 --port 8000
+# 打开 /revisions/REVISION_ID
+python -m news_agent --runs-dir runs export REVISION_ID --output output/episode-v1
+```
 
-- 保存来源标题、发布方、URL、发布时间、抓取时间和证据摘录。转载同一原始出处的报道归为同一渠道。
-- 模型拆分事实并标注支持与反对的来源。关键事实须有两个独立渠道支持且没有未解决的冲突，才能进入稿件。无法确认的事实只在报告中出现。
-- 稿件每句都包含来源编号，画面在旁白对应时段显示来源短标，完整 URL 见新闻稿和报告。
-- 视频仅用程序生成的文字卡。若以后增加外部素材，应记录授权和署名，再允许进入渲染流程。最新进展必须重新运行生成，核查截止时间保存在输出中。
+早期 CLI 原型仍保留在 `news_agent/app.py` 供迁移参考；正式入口 `python -m news_agent` 只执行上述版本化流程。
