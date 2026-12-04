@@ -11,6 +11,13 @@ from news_agent.episode import EpisodeStore
 
 
 class CliTests(unittest.TestCase):
+    def test_no_key_search_command_returns_candidates(self):
+        with patch("news_agent.cli.news_search") as search:
+            search.invoke.return_value = '{"candidates_only":true}'
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(main(["search", "weather warning", "--limit", "3"]), 0)
+        self.assertIn("candidates_only", output.getvalue())
+
     def test_research_uses_versioned_workflow_and_keeps_topic_separate(self):
         async def fake_research(topic, output, **options):
             self.assertEqual(topic, "Test event")

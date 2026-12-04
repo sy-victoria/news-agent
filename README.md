@@ -22,6 +22,8 @@ python -m unittest discover -s tests -v
 
 无模型或检索 API 时，可运行固定网页与模拟模型输出测试。它们覆盖动态网页、截图、证据关联、双源门槛、审核、版本导出及真实 60 秒 MP4 编码；**不代表真实新闻调查或真实语音合成已经验证**。服务器可用 Firefox 路径：
 
+也可执行 `python -m news_agent search "天气预警" --limit 5`，直接检查公开 RSS 返回的候选链接；这些链接不是已核实证据。
+
 ```bash
 NEWS_AGENT_BROWSER=selenium NEWS_AGENT_FIREFOX_BINARY=/path/to/firefox NEWS_AGENT_GECKODRIVER=/path/to/geckodriver python -m unittest discover -s tests -v
 ```

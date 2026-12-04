@@ -12,12 +12,17 @@ from .delivery import export_revision
 from .episode import EpisodeStore
 from .production import render_revision
 from .research import run as run_research
+from .research_tools import news_search
 
 
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="news-agent", description="Evidence-linked news video workflow")
     root.add_argument("--runs-dir", type=Path, default=Path("runs"))
     commands = root.add_subparsers(dest="command", required=True)
+
+    search = commands.add_parser("search", help="Find candidate news links without an API key")
+    search.add_argument("query")
+    search.add_argument("--limit", type=int, default=10)
 
     research = commands.add_parser("research", help="Investigate a topic or supplied sources")
     research.add_argument("topic", nargs="?", default="")
@@ -51,6 +56,9 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = parser().parse_args(argv)
+    if arguments.command == "search":
+        print(news_search.invoke({"query": arguments.query, "max_results": arguments.limit}))
+        return 0
     if arguments.command == "research":
         if not (arguments.topic or arguments.url or arguments.file or arguments.episode_id):
             parser().error("Provide a topic, --url, --file or --episode-id")
