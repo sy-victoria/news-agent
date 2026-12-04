@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS evidence (
 CREATE TABLE IF NOT EXISTS sentence (
     id TEXT PRIMARY KEY, revision_id TEXT NOT NULL REFERENCES revision(id),
     position INTEGER NOT NULL, text TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'pending', reviewed_at TEXT, reviewed_by TEXT,
     UNIQUE (revision_id, position)
 );
 CREATE TABLE IF NOT EXISTS sentence_claim (
@@ -83,6 +84,14 @@ class EpisodeStore:
         if "origin_review" not in columns:
             with self.connection:
                 self.connection.execute("ALTER TABLE evidence ADD COLUMN origin_review TEXT NOT NULL DEFAULT 'pending'")
+        sentence_columns = {row["name"] for row in self.connection.execute("PRAGMA table_info(sentence)")}
+        with self.connection:
+            if "review_status" not in sentence_columns:
+                self.connection.execute("ALTER TABLE sentence ADD COLUMN review_status TEXT NOT NULL DEFAULT 'pending'")
+            if "reviewed_at" not in sentence_columns:
+                self.connection.execute("ALTER TABLE sentence ADD COLUMN reviewed_at TEXT")
+            if "reviewed_by" not in sentence_columns:
+                self.connection.execute("ALTER TABLE sentence ADD COLUMN reviewed_by TEXT")
 
     def close(self) -> None:
         self.connection.close()
@@ -152,8 +161,12 @@ class EpisodeStore:
         claim_id = uuid4().hex
         supporting = {item["origin"] for item in evidence if item["stance"] == "supports"}
         support_sources = {item["source_id"] for item in evidence if item["stance"] == "supports"}
+        support_urls = {row["url"] for source_id in support_sources
+                        if (row := self.connection.execute(
+                            "SELECT url FROM source WHERE id=? AND episode_id=?",
+                            (source_id, revision["episode_id"])).fetchone()) is not None}
         conflicted = any(item["stance"] == "contradicts" for item in evidence)
-        status = "conflict" if conflicted else "verified" if len(supporting) >= 2 and len(support_sources) >= 2 else "unverified"
+        status = "conflict" if conflicted else "verified" if len(supporting) >= 2 and len(support_urls) >= 2 else "unverified"
         with self.connection:
             self.connection.execute("INSERT INTO claim VALUES (?, ?, ?, ?, ?, ?)",
                                     (claim_id, revision_id, statement, status,
@@ -195,12 +208,23 @@ class EpisodeStore:
                     raise ValueError("A script sentence requires verified claims in the same revision")
             if not claim_ids:
                 raise ValueError("A script sentence requires at least one verified claim")
-            self.connection.execute("INSERT INTO sentence VALUES (?, ?, ?, ?)",
+            self.connection.execute("INSERT INTO sentence (id, revision_id, position, text) VALUES (?, ?, ?, ?)",
                                     (sentence_id, revision_id, position, text))
             self.connection.executemany("INSERT INTO sentence_claim VALUES (?, ?)",
                                         [(sentence_id, claim_id) for claim_id in claim_ids])
             self.connection.execute("UPDATE revision SET checked_at=NULL WHERE id=?", (revision_id,))
         return sentence_id
+
+    def review_sentence(self, sentence_id: str, approved: bool, reviewer: str) -> None:
+        with self.connection:
+            changed = self.connection.execute("""UPDATE sentence
+                SET review_status=?, reviewed_at=?, reviewed_by=? WHERE id=?""",
+                ("approved" if approved else "rejected", timestamp(), reviewer, sentence_id)).rowcount
+            if changed != 1:
+                raise ValueError("Unknown sentence")
+            if not approved:
+                self.connection.execute("""UPDATE revision SET status='needs_review', approved_at=NULL, approved_by=NULL
+                    WHERE status='approved' AND id=(SELECT revision_id FROM sentence WHERE id=?)""", (sentence_id,))
 
     def add_asset(self, episode_id: str, path: Path, origin_url: str | None = None,
                   license_text: str | None = None, attribution: str | None = None) -> str:
@@ -250,10 +274,12 @@ class EpisodeStore:
         video = self.root / revision["episode_id"] / "revisions" / revision_id / "news.mp4"
         if not video.is_file() or video.stat().st_size == 0:
             raise ValueError("A rendered video is required before approval")
-        rows = self.connection.execute("SELECT id FROM sentence WHERE revision_id=?", (revision_id,)).fetchall()
+        rows = self.connection.execute("SELECT id, review_status FROM sentence WHERE revision_id=?", (revision_id,)).fetchall()
         if not rows:
             raise ValueError("Cannot approve an empty script")
         for row in rows:
+            if row["review_status"] != "approved":
+                raise ValueError("Every script sentence must pass editorial review")
             if not self.connection.execute("SELECT 1 FROM shot WHERE sentence_id=?", (row["id"],)).fetchone():
                 raise ValueError("Every sentence needs a reviewed shot")
         unreviewed = self.connection.execute("""SELECT 1 FROM source JOIN evidence ON source.id=evidence.source_id
@@ -281,7 +307,7 @@ class EpisodeStore:
         all_claims = self.connection.execute("SELECT * FROM claim WHERE revision_id=? ORDER BY rowid", (revision_id,)).fetchall()
         for claim in all_claims:
             evidence = self.connection.execute("""SELECT evidence.*, source.url, source.publisher,
-                source.snapshot_hash, source.capture_review FROM evidence JOIN source
+                source.published_at, source.captured_at, source.snapshot_hash, source.capture_review FROM evidence JOIN source
                 ON source.id=evidence.source_id WHERE evidence.claim_id=?""", (claim["id"],)).fetchall()
             result["claims"].append({**dict(claim), "evidence": [dict(item) for item in evidence]})
         claims_by_id = {claim["id"]: claim for claim in result["claims"]}

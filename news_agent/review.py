@@ -70,6 +70,15 @@ def revision_page(revision_id: str, _reviewer: str = Depends(authenticate)) -> s
                          f"src='/revisions/{safe(revision_id)}/video'></video></section>")
         for sentence in manifest["sentences"]:
             lines.append(f"<section><h2>{safe(sentence['position'])}. {safe(sentence['text'])}</h2>")
+            lines.append(f"<p>稿句审核：{safe(sentence['review_status'])}"
+                         f"；审核人：{safe(sentence['reviewed_by'])}</p>")
+            sentence_fields = {"revision_id": revision_id, "sentence_id": sentence["id"]}
+            if sentence["review_status"] != "approved":
+                lines.append(form("/review/sentence", "确认本句与证据一致",
+                                  {**sentence_fields, "decision": "approve"}))
+            if sentence["review_status"] != "rejected":
+                lines.append(form("/review/sentence", "驳回稿句",
+                                  {**sentence_fields, "decision": "reject"}))
             for claim in sentence["claims"]:
                 lines.append(f"<p>事实 {safe(claim['statement'])} · {safe(claim['status'])}</p>")
                 for evidence in claim["evidence"]:
@@ -88,6 +97,8 @@ def revision_page(revision_id: str, _reviewer: str = Depends(authenticate)) -> s
                                  f"来源 {safe(evidence['source_id'][:8])}/{safe(evidence['passage_id'])}</a> · "
                                  f"{safe(evidence['stance'])} · 原始渠道 {safe(evidence['origin'])} · "
                                  f"页面审核 {safe(evidence['capture_review'])} · 出处审核 {safe(evidence['origin_review'])}</p>")
+                    lines.append(f"<small>发布时间：{safe(evidence['published_at'])}；"
+                                 f"采集时间：{safe(evidence['captured_at'])}</small>")
                     fields = {"revision_id": revision_id, "claim_id": claim["id"],
                               "source_id": evidence["source_id"], "passage_id": evidence["passage_id"]}
                     if evidence["capture_review"] != "approved":
@@ -164,6 +175,20 @@ def approve_origin(revision_id: str = Form(), claim_id: str = Form(), source_id:
             store.review_evidence_origin(claim_id, source_id, passage_id, decision == "approve")
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return RedirectResponse(f"/revisions/{revision_id}", status_code=303)
+
+
+@app.post("/review/sentence")
+def review_sentence(revision_id: str = Form(), sentence_id: str = Form(),
+                    decision: str = Form(), reviewer: str = Depends(authenticate)):
+    if decision not in {"approve", "reject"}:
+        raise HTTPException(status_code=422, detail="Unknown review decision")
+    with opened_store() as store:
+        sentence = store.connection.execute(
+            "SELECT 1 FROM sentence WHERE id=? AND revision_id=?", (sentence_id, revision_id)).fetchone()
+        if sentence is None:
+            raise HTTPException(status_code=404, detail="Sentence is outside this revision")
+        store.review_sentence(sentence_id, decision == "approve", reviewer)
     return RedirectResponse(f"/revisions/{revision_id}", status_code=303)
 
 

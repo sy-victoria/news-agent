@@ -104,9 +104,10 @@ def verify(claims: list[dict], sources: list[dict]) -> list[dict]:
             evidence.append({"source_id": source["id"], "quote": quote_text,
                              "stance": item.get("stance"), "origin": origin})
         supporting = {e["origin"] for e in evidence if e["stance"] == "supports"}
-        support_sources = {e["source_id"] for e in evidence if e["stance"] == "supports"}
+        support_urls = {by_id[e["source_id"]].get("url") or e["source_id"]
+                        for e in evidence if e["stance"] == "supports"}
         conflicts = [e for e in evidence if e["stance"] == "contradicts"]
-        approved = len(supporting) >= 2 and len(support_sources) >= 2 and not conflicts
+        approved = len(supporting) >= 2 and len(support_urls) >= 2 and not conflicts
         verified.append({"id": f"F{len(verified)+1}", "fact": claim.get("fact", ""),
                          "key": bool(claim.get("key", True)), "evidence": evidence,
                          "confidence": "high" if approved else "low",

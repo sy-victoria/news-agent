@@ -25,6 +25,17 @@ class ReviewTests(unittest.TestCase):
                 "url": "https://example.org/article",
                 "paragraphs": [{"id": "P1", "text": "Reported fact."}],
             }, html_path, hashlib.sha256(body).hexdigest())
+            other_source_id = store.add_source(episode_id, {
+                "url": "https://other.example/article",
+                "paragraphs": [{"id": "P1", "text": "Reported fact."}],
+            }, html_path, hashlib.sha256(body).hexdigest())
+            claim_id = store.add_claim(revision_id, "Reported fact", [
+                {"source_id": source_id, "passage_id": "P1", "quote": "Reported fact.",
+                 "stance": "supports", "origin": "example.org"},
+                {"source_id": other_source_id, "passage_id": "P1", "quote": "Reported fact.",
+                 "stance": "supports", "origin": "other.example"},
+            ], "two independent reports")
+            sentence_id = store.add_sentence(revision_id, 1, "Reported fact.", [claim_id])
             store.close()
 
             with patch.dict(os.environ, {"NEWS_AGENT_RUNS_DIR": folder,
@@ -45,6 +56,13 @@ class ReviewTests(unittest.TestCase):
                 self.assertEqual(screenshot.status_code, 200)
                 self.assertEqual(screenshot.content, b"png-bytes")
                 self.assertEqual(screenshot.headers["content-type"], "image/png")
+                reviewed = client.post("/review/sentence", headers={"Authorization": auth}, data={
+                    "revision_id": revision_id, "sentence_id": sentence_id, "decision": "approve",
+                }, follow_redirects=False)
+                self.assertEqual(reviewed.status_code, 303)
+                store = EpisodeStore(root)
+                self.assertEqual(store.manifest(revision_id)["sentences"][0]["review_status"], "approved")
+                store.close()
 
 
 if __name__ == "__main__":

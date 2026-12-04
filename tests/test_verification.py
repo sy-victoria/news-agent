@@ -28,6 +28,17 @@ class VerificationTests(unittest.TestCase):
         ]}
         self.assertEqual(verify([claim], sources)[0]["status"], "unverified")
 
+    def test_duplicate_url_cannot_count_as_two_sources(self):
+        sources = [{"id": "S1", "publisher": "example.org", "url": "https://example.org/report",
+                    "text": "Ten people were rescued."},
+                   {"id": "S2", "publisher": "example.org", "url": "https://example.org/report",
+                    "text": "Ten people were rescued."}]
+        claim = {"fact": "Ten people were rescued", "evidence": [
+            {"source_id": "S1", "quote": "Ten people were rescued.", "stance": "supports", "origin": "a"},
+            {"source_id": "S2", "quote": "Ten people were rescued.", "stance": "supports", "origin": "b"},
+        ]}
+        self.assertEqual(verify([claim], sources)[0]["status"], "unverified")
+
     def test_rejects_fabricated_quote_and_conflict(self):
         claim = {"fact": "十人获救", "evidence": [
             {"source_id": "S1", "quote": "实际上有二十人获救", "stance": "supports", "origin": "official"},

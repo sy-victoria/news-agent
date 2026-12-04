@@ -2,6 +2,7 @@ import tempfile
 import unittest
 import json
 import hashlib
+import sqlite3
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,6 +12,19 @@ from news_agent.production import render_revision
 
 
 class EpisodeTests(unittest.TestCase):
+    def test_existing_sentence_table_is_migrated_for_review(self):
+        with tempfile.TemporaryDirectory() as folder:
+            connection = sqlite3.connect(Path(folder) / "episodes.sqlite3")
+            connection.execute("CREATE TABLE sentence (id TEXT PRIMARY KEY, revision_id TEXT, position INTEGER, text TEXT)")
+            connection.commit()
+            connection.close()
+            store = EpisodeStore(Path(folder))
+            try:
+                columns = {row["name"] for row in store.connection.execute("PRAGMA table_info(sentence)")}
+                self.assertTrue({"review_status", "reviewed_at", "reviewed_by"}.issubset(columns))
+            finally:
+                store.close()
+
     def test_reviewed_evidence_and_assets_gate_approval(self):
         with tempfile.TemporaryDirectory() as folder:
             store = EpisodeStore(Path(folder))
@@ -39,6 +53,9 @@ class EpisodeTests(unittest.TestCase):
 
                 with patch("news_agent.production.render", side_effect=fake_render):
                     render_revision(store, revision_id, "暴雨进展")
+                with self.assertRaisesRegex(ValueError, "script sentence"):
+                    store.approve_revision(revision_id, "editor")
+                store.review_sentence(sentence_id, True, "editor")
                 with self.assertRaisesRegex(ValueError, "capture review"):
                     store.approve_revision(revision_id, "editor")
                 for source_id in source_ids:
