@@ -380,6 +380,9 @@ News evidence rules: use news_search to discover candidate URLs when native sear
 is unavailable. RSS results are leads, never evidence. Use capture_source and
 read_passages for original articles, including supplied URLs. Prefer official
 releases and established newsrooms, but investigate their original reporting.
+Google News RSS article links are intermediaries; find and capture the publisher's
+original URL before using them as evidence. If no original URL is found, report
+the gap instead of citing the intermediary.
 Report exact source and passage IDs with each claim. Distinguish original reporting
 from copied announcements on a claim-by-claim basis. A journalist's independent
 observation supports only what they actually observed. Compare figures only after

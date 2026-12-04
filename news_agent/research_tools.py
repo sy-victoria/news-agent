@@ -10,7 +10,7 @@ import os
 import socket
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urljoin, urlparse
 from xml.etree import ElementTree
 
 import requests
@@ -28,15 +28,27 @@ def news_search(query: str, max_results: int = 10) -> str:
         raise ValueError("Search query is empty")
     limit = max(1, min(int(max_results), 20))
     encoded = quote(query)
-    feeds = [f"https://www.bing.com/news/search?q={encoded}&format=rss",
+    feeds = [f"https://api.gdeltproject.org/api/v2/doc/doc?query={encoded}&mode=artlist&format=rss&maxrecords={limit}&timespan=7d&sort=datedesc",
+             f"https://www.bing.com/news/search?q={encoded}&format=rss",
              f"https://news.google.com/rss/search?q={encoded}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"]
     results: list[dict] = []
     seen: set[str] = set()
     errors = []
     for feed in feeds:
         try:
-            response = requests.get(feed, timeout=20, allow_redirects=False,
-                                    headers={"User-Agent": "news-agent/0.2"})
+            current = feed
+            for _ in range(4):
+                response = requests.get(current, timeout=20, allow_redirects=False,
+                                        headers={"User-Agent": "news-agent/0.2"})
+                if not 300 <= response.status_code < 400:
+                    break
+                location = response.headers.get("Location")
+                if not location:
+                    raise ValueError("RSS redirect has no Location")
+                current = urljoin(current, location)
+                require_public_url(current)
+            else:
+                raise ValueError("Too many RSS redirects")
             response.raise_for_status()
             root = ElementTree.fromstring(response.content)
             for item in root.findall("./channel/item"):
@@ -46,10 +58,11 @@ def news_search(query: str, max_results: int = 10) -> str:
                 seen.add(url)
                 results.append({"title": item.findtext("title") or "", "url": url,
                                 "published": item.findtext("pubDate") or "",
-                                "feed": urlparse(feed).hostname})
+                                "feed": urlparse(current).hostname,
+                                "intermediary": urlparse(url).hostname == "news.google.com"})
                 if len(results) >= limit:
                     break
-        except (requests.RequestException, ElementTree.ParseError) as exc:
+        except (requests.RequestException, ElementTree.ParseError, ValueError) as exc:
             errors.append(f"{urlparse(feed).hostname}: {exc}")
         if len(results) >= limit:
             break
@@ -232,6 +245,8 @@ def extract_article(url: str) -> dict:
         article = trafilatura.extract(html, output_format="json", with_metadata=True, include_tables=True)
     else:
         response_url = response.url
+    if urlparse(response_url).hostname == 'news.google.com':
+        raise ValueError('Capture the original publisher URL before citing a Google News lead')
     if not article:
         raise ValueError("Article body could not be extracted")
 

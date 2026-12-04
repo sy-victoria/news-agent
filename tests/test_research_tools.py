@@ -38,14 +38,26 @@ class ResearchToolTests(unittest.TestCase):
         xml = ("<rss><channel><item><title>Official report</title>"
                "<link>https://example.org/first</link><pubDate>Fri, 04 Dec 2026 09:00:00 GMT</pubDate>"
                "</item></channel></rss>").encode()
-        response = Mock(content=xml)
+        response = Mock(content=xml, status_code=200)
         response.raise_for_status.return_value = None
         with patch("news_agent.research_tools.requests.get", return_value=response) as get:
             results = json.loads(news_search.invoke({"query": "storm", "max_results": 2}))
         self.assertTrue(results["candidates_only"])
         self.assertEqual(len(results["results"]), 1)
         self.assertEqual(results["results"][0]["url"], "https://example.org/first")
+        self.assertEqual(get.call_count, 3)
+
+    def test_rss_redirect_is_checked_before_following(self):
+        xml = ("<rss><channel><item><title>Publisher report</title>"
+               "<link>https://example.org/original</link></item></channel></rss>").encode()
+        redirect = Mock(status_code=302, headers={"Location": "https://feed.example/rss"})
+        final = Mock(status_code=200, content=xml)
+        with patch("news_agent.research_tools.require_public_url") as checked:
+            with patch("news_agent.research_tools.requests.get", side_effect=[redirect, final]) as get:
+                results = json.loads(news_search.invoke({"query": "weather", "max_results": 1}))
+        checked.assert_called_once_with("https://feed.example/rss")
         self.assertEqual(get.call_count, 2)
+        self.assertFalse(results["results"][0]["intermediary"])
 
     def test_user_document_has_attributed_paragraphs_and_preview(self):
         with tempfile.TemporaryDirectory() as folder:
