@@ -366,3 +366,27 @@ Remember, your goal is to create a summary that can be easily understood and uti
 
 Today's date is {date}.
 """
+
+# News-specific behavior is kept as a small, reviewable delta from upstream prompts.
+lead_researcher_prompt += """
+News assignment: delegate one independently checkable factual assertion at a time.
+For every material number, identify its subject, location, unit, and cutoff time.
+When a researcher reports only syndicated copies of one announcement, assign a
+targeted follow-up for an independent origin. End with explicit unresolved gaps.
+"""
+
+research_system_prompt += """
+News evidence rules: use capture_source and read_passages for original articles.
+Report exact source and passage IDs with each claim. Distinguish original reporting
+from copied announcements on a claim-by-claim basis. A journalist's independent
+observation supports only what they actually observed. Compare figures only after
+checking entity, unit, geography, and cutoff time. Report contrary evidence and
+unknowns. Never label a claim verified from a research summary alone.
+"""
+
+final_report_generation_prompt += """
+For this news assignment, list every material claim with supporting and contrary
+passage IDs, source origins, event time, and confidence rationale. List conflicts
+and claims lacking independent corroboration separately. Do not infer that two
+different websites are independent original sources.
+"""
