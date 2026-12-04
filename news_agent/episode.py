@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import json
 import hashlib
+import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -306,6 +307,24 @@ class EpisodeStore:
             WHERE sentence.revision_id=? AND evidence.origin_review!='approved' LIMIT 1""", (revision_id,)).fetchone()
         if pending_origin:
             raise ValueError("Every cited source origin must be reviewed")
+        maximum_age = timedelta(hours=int(os.environ.get("NEWS_AGENT_MAX_CAPTURE_AGE_HOURS", "24")))
+        if maximum_age <= timedelta(0):
+            raise ValueError("NEWS_AGENT_MAX_CAPTURE_AGE_HOURS must be positive")
+        captured = self.connection.execute("""SELECT DISTINCT source.captured_at FROM source
+            JOIN evidence ON evidence.source_id=source.id
+            JOIN sentence_claim ON sentence_claim.claim_id=evidence.claim_id
+            JOIN sentence ON sentence.id=sentence_claim.sentence_id
+            WHERE sentence.revision_id=?""", (revision_id,)).fetchall()
+        now = datetime.now(timezone.utc)
+        for row in captured:
+            try:
+                captured_at = datetime.fromisoformat(row["captured_at"])
+            except ValueError as exc:
+                raise ValueError("A cited source has an invalid capture time") from exc
+            if captured_at.tzinfo is None or captured_at > now + timedelta(minutes=5):
+                raise ValueError("A cited source has an invalid capture time")
+            if now - captured_at > maximum_age:
+                raise ValueError("A cited source is stale and must be recaptured")
         with self.connection:
             self.connection.execute("UPDATE revision SET status='approved', approved_at=?, approved_by=? WHERE id=?",
                                     (timestamp(), reviewer, revision_id))

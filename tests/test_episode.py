@@ -3,6 +3,7 @@ import unittest
 import json
 import hashlib
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -88,6 +89,14 @@ class EpisodeTests(unittest.TestCase):
                     store.approve_revision(revision_id, "editor")
                 for source_id in source_ids:
                     store.review_evidence_origin(claim_id, source_id, "P1", True)
+                stale = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
+                with store.connection:
+                    store.connection.execute("UPDATE source SET captured_at=? WHERE id=?", (stale, source_ids[0]))
+                with self.assertRaisesRegex(ValueError, "stale"):
+                    store.approve_revision(revision_id, "editor")
+                with store.connection:
+                    store.connection.execute("UPDATE source SET captured_at=? WHERE id=?",
+                                             (datetime.now(timezone.utc).isoformat(), source_ids[0]))
                 store.approve_revision(revision_id, "editor")
                 manifest = store.manifest(revision_id)
                 self.assertEqual(manifest["revision"]["status"], "approved")
