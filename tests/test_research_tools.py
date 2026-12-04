@@ -3,7 +3,9 @@ import json
 import os
 import tempfile
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 from unittest.mock import Mock, patch
 
 from news_agent.research_tools import extract_article, read_passages, require_public_url
@@ -36,6 +38,36 @@ class ResearchToolTests(unittest.TestCase):
     def test_tools_are_registered_in_upstream_researcher(self):
         tools = asyncio.run(get_all_tools({"configurable": {"search_api": "none"}}))
         self.assertTrue({"capture_source", "read_passages"}.issubset({tool.name for tool in tools}))
+
+    def test_browser_recovers_dynamic_article(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = ("<html><body><button>关闭</button><article id='news'></article>"
+                        "<script>document.getElementById('news').innerHTML="
+                        "'<h1>动态新闻</h1><p>这是一篇动态加载的正式新闻正文，包含足够多的背景信息与完整的事件描述，供新闻采集工具保存并核查事实。</p>'"
+                        "</script></body></html>").encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                with patch.dict(os.environ, {"NEWS_AGENT_EVIDENCE_DIR": folder}):
+                    with patch("news_agent.research_tools.require_public_url"):
+                        snapshot = extract_article(f"http://127.0.0.1:{server.server_port}/article")
+            self.assertEqual(snapshot["method"], "playwright")
+            self.assertTrue(any("动态加载" in item["text"] for item in snapshot["paragraphs"]))
+        finally:
+            server.shutdown()
+            thread.join()
 
 
 if __name__ == "__main__":
