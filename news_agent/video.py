@@ -23,6 +23,14 @@ def duration(path: Path) -> float:
     return float(result.stdout.strip())
 
 
+def srt_time(seconds: float) -> str:
+    milliseconds = round(seconds * 1000)
+    hours, remainder = divmod(milliseconds, 3_600_000)
+    minutes, remainder = divmod(remainder, 60_000)
+    whole_seconds, milliseconds = divmod(remainder, 1000)
+    return f"{hours:02}:{minutes:02}:{whole_seconds:02},{milliseconds:03}"
+
+
 def font(size: int) -> ImageFont.FreeTypeFont:
     candidates = ["C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/simhei.ttf",
                   "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
@@ -83,7 +91,7 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
     if not 60 <= total_duration <= 180:
         raise RuntimeError(f"实际旁白时长 {total_duration:.1f} 秒，需调整稿件长度后重新生成")
     by_id = {source["id"]: source for source in sources}
-    storyboard, position = [], 0.0
+    storyboard, subtitles, position = [], [], 0.0
     video_inputs = []
     for index, (sentence, seconds) in enumerate(zip(sentences, timings), 1):
         image = work / f"card_{index:03d}.png"
@@ -91,9 +99,12 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
         card(image, topic, sentence["text"], labels, checked, index, len(sentences))
         storyboard.append({**sentence, "start": round(position, 2), "end": round(position + seconds, 2),
                            "visual": "文字画面", "image": image.name})
+        subtitles.append(f"{index}\n{srt_time(position)} --> {srt_time(position + seconds)}\n"
+                         f"{sentence['text']}\n")
         position += seconds
         video_inputs += ["-loop", "1", "-t", str(seconds), "-i", str(image)]
     (out / "storyboard.json").write_text(json.dumps(storyboard, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out / "subtitles.srt").write_text("\n".join(subtitles) + "\n", encoding="utf-8")
     args = ["ffmpeg", "-y", *video_inputs]
     for track in tracks:
         args += ["-i", str(track)]

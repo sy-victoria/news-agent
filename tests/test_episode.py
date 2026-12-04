@@ -68,6 +68,8 @@ class EpisodeTests(unittest.TestCase):
                     (destination / "storyboard.json").write_text(json.dumps([{
                         "start": 0, "end": 4, "source_ids": sentences[0]["source_ids"]}]), encoding="utf-8")
                     (destination / "news.mp4").write_bytes(b"test-video")
+                    (destination / "subtitles.srt").write_text(
+                        "1\n00:00:00,000 --> 00:00:04,000\n安置点已经开放。\n", encoding="utf-8")
 
                 with patch("news_agent.production.render", side_effect=fake_render):
                     render_revision(store, revision_id, "暴雨进展")
@@ -89,6 +91,7 @@ class EpisodeTests(unittest.TestCase):
                 delivered = export_revision(store, revision_id, Path(folder) / "delivery-v1")
                 self.assertIn("安置点已经开放", (delivered / "script.md").read_text(encoding="utf-8"))
                 self.assertTrue((delivered / "manifest.json").is_file())
+                self.assertTrue((delivered / "subtitles.srt").is_file())
                 with self.assertRaises(ValueError):
                     store.add_sentence(revision_id, 2, "新句子。", [claim_id])
                 store.review_capture(source_ids[0], False, "截图含弹窗")

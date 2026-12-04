@@ -16,8 +16,11 @@ def export_revision(store: EpisodeStore, revision_id: str, destination: Path) ->
     if revision["status"] != "approved":
         raise ValueError("Only an approved revision can be exported")
     video = store.root / revision["episode_id"] / "revisions" / revision_id / "news.mp4"
+    subtitles = video.with_name("subtitles.srt")
     if not video.is_file() or video.stat().st_size == 0:
         raise ValueError("Approved revision has no rendered video")
+    if not subtitles.is_file() or subtitles.stat().st_size == 0:
+        raise ValueError("Approved revision has no timed subtitles")
     if destination.exists():
         raise FileExistsError("Delivery destination already exists")
 
@@ -45,6 +48,7 @@ def export_revision(store: EpisodeStore, revision_id: str, destination: Path) ->
         (staging / "verification.md").write_text("\n".join(report_lines) + "\n", encoding="utf-8")
         (staging / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         shutil.copy2(video, staging / "news.mp4")
+        shutil.copy2(subtitles, staging / "subtitles.srt")
         staging.rename(destination)
     except Exception:
         shutil.rmtree(staging)

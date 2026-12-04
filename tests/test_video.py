@@ -35,6 +35,9 @@ class VideoTests(unittest.TestCase):
             self.assertTrue(59.5 <= duration(output / "news.mp4") <= 60.5)
             storyboard = json.loads((output / "storyboard.json").read_text(encoding="utf-8"))
             self.assertAlmostEqual(storyboard[0]["end"], 60, delta=0.1)
+            subtitles = (output / "subtitles.srt").read_text(encoding="utf-8")
+            self.assertIn("00:00:00,000 --> 00:01:00,000", subtitles)
+            self.assertIn("A verified sentence.", subtitles)
 
     def test_chinese_card_renders_with_installed_font(self):
         with tempfile.TemporaryDirectory() as folder:

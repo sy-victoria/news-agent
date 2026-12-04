@@ -67,7 +67,8 @@ def revision_page(revision_id: str, _reviewer: str = Depends(authenticate)) -> s
         video = store.root / revision["episode_id"] / "revisions" / revision_id / "news.mp4"
         if video.is_file():
             lines.append(f"<section><h2>成片预览</h2><video controls width='900' "
-                         f"src='/revisions/{safe(revision_id)}/video'></video></section>")
+                         f"src='/revisions/{safe(revision_id)}/video'></video>"
+                         f"<p><a href='/revisions/{safe(revision_id)}/subtitles'>查看字幕时间轴</a></p></section>")
         for sentence in manifest["sentences"]:
             lines.append(f"<section><h2>{safe(sentence['position'])}. {safe(sentence['text'])}</h2>")
             lines.append(f"<p>稿句审核：{safe(sentence['review_status'])}"
@@ -139,6 +140,19 @@ def revision_video(revision_id: str, _reviewer: str = Depends(authenticate)):
         if not video.is_file():
             raise HTTPException(status_code=404, detail="Video missing")
         return FileResponse(video, media_type="video/mp4")
+
+
+@app.get("/revisions/{revision_id}/subtitles")
+def revision_subtitles(revision_id: str, _reviewer: str = Depends(authenticate)):
+    with opened_store() as store:
+        try:
+            revision = store.manifest(revision_id)["revision"]
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        subtitles = store.root / revision["episode_id"] / "revisions" / revision_id / "subtitles.srt"
+        if not subtitles.is_file():
+            raise HTTPException(status_code=404, detail="Subtitles missing")
+        return FileResponse(subtitles, media_type="application/x-subrip")
 
 
 def checked_context(store: EpisodeStore, revision_id: str, claim_id: str, source_id: str) -> None:

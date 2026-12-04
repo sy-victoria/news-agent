@@ -283,6 +283,9 @@ class EpisodeStore:
         video = self.root / revision["episode_id"] / "revisions" / revision_id / "news.mp4"
         if not video.is_file() or video.stat().st_size == 0:
             raise ValueError("A rendered video is required before approval")
+        subtitles = video.with_name("subtitles.srt")
+        if not subtitles.is_file() or subtitles.stat().st_size == 0:
+            raise ValueError("Timed subtitles are required before approval")
         rows = self.connection.execute("SELECT id, review_status FROM sentence WHERE revision_id=?", (revision_id,)).fetchall()
         if not rows:
             raise ValueError("Cannot approve an empty script")
