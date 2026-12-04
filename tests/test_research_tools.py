@@ -67,6 +67,7 @@ class ResearchToolTests(unittest.TestCase):
             self.assertTrue(any("动态加载" in item["text"] for item in snapshot["paragraphs"]))
         finally:
             server.shutdown()
+            server.server_close()
             thread.join()
 
 

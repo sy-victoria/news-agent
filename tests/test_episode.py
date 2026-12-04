@@ -1,9 +1,12 @@
 import tempfile
 import unittest
+import json
 from pathlib import Path
+from unittest.mock import patch
 
 from news_agent.episode import EpisodeStore
 from news_agent.delivery import export_revision
+from news_agent.production import render_revision
 
 
 class EpisodeTests(unittest.TestCase):
@@ -21,18 +24,26 @@ class EpisodeTests(unittest.TestCase):
                             for index, source_id in enumerate(source_ids)]
                 claim_id = store.add_claim(revision_id, "安置点已经开放", evidence, "两处独立核实")
                 sentence_id = store.add_sentence(revision_id, 1, "安置点已经开放。", [claim_id])
-                store.add_shot(revision_id, sentence_id, 0, 4000, "两处来源")
                 store.mark_checked(revision_id)
+                def fake_render(destination, _topic, _checked, sentences, _sources, _target, _voice):
+                    (destination / "storyboard.json").write_text(json.dumps([{
+                        "start": 0, "end": 4, "source_ids": sentences[0]["source_ids"]}]), encoding="utf-8")
+                    (destination / "news.mp4").write_bytes(b"test-video")
+
+                with patch("news_agent.production.render", side_effect=fake_render):
+                    render_revision(store, revision_id, "暴雨进展")
                 with self.assertRaisesRegex(ValueError, "capture review"):
                     store.approve_revision(revision_id, "editor")
                 for source_id in source_ids:
                     store.review_capture(source_id, True, "正文与截图核对")
+                with self.assertRaisesRegex(ValueError, "origin must be reviewed"):
+                    store.approve_revision(revision_id, "editor")
+                for source_id in source_ids:
+                    store.review_evidence_origin(claim_id, source_id, "P1", True)
                 store.approve_revision(revision_id, "editor")
                 manifest = store.manifest(revision_id)
                 self.assertEqual(manifest["revision"]["status"], "approved")
                 self.assertEqual(len(manifest["sentences"][0]["claims"][0]["evidence"]), 2)
-                video = Path(folder) / episode_id / "revisions" / revision_id / "news.mp4"
-                video.write_bytes(b"test-video")
                 delivered = export_revision(store, revision_id, Path(folder) / "delivery-v1")
                 self.assertIn("安置点已经开放", (delivered / "script.md").read_text(encoding="utf-8"))
                 self.assertTrue((delivered / "manifest.json").is_file())

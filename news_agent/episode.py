@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS evidence (
     claim_id TEXT NOT NULL REFERENCES claim(id),
     source_id TEXT NOT NULL, passage_id TEXT NOT NULL,
     quote TEXT NOT NULL, stance TEXT NOT NULL, origin TEXT NOT NULL,
+    origin_review TEXT NOT NULL DEFAULT 'pending',
     PRIMARY KEY (claim_id, source_id, passage_id, stance),
     FOREIGN KEY (source_id, passage_id) REFERENCES passage(source_id, id)
 );
@@ -77,6 +78,10 @@ class EpisodeStore:
         self.connection = sqlite3.connect(self.root / "episodes.sqlite3")
         self.connection.row_factory = sqlite3.Row
         self.connection.executescript(SCHEMA)
+        columns = {row["name"] for row in self.connection.execute("PRAGMA table_info(evidence)")}
+        if "origin_review" not in columns:
+            with self.connection:
+                self.connection.execute("ALTER TABLE evidence ADD COLUMN origin_review TEXT NOT NULL DEFAULT 'pending'")
 
     def close(self) -> None:
         self.connection.close()
@@ -146,11 +151,24 @@ class EpisodeStore:
                     (item["source_id"], item["passage_id"])).fetchone()
                 if passage is None or passage["episode_id"] != revision["episode_id"] or item["quote"] not in passage["text"]:
                     raise ValueError("Evidence quote does not occur in its saved passage")
-                self.connection.execute("INSERT INTO evidence VALUES (?, ?, ?, ?, ?, ?)",
+                self.connection.execute("""INSERT INTO evidence
+                    (claim_id, source_id, passage_id, quote, stance, origin) VALUES (?, ?, ?, ?, ?, ?)""",
                                         (claim_id, item["source_id"], item["passage_id"],
                                          item["quote"], item["stance"], item["origin"]))
             self.connection.execute("UPDATE revision SET checked_at=NULL WHERE id=?", (revision_id,))
         return claim_id
+
+    def review_evidence_origin(self, claim_id: str, source_id: str, passage_id: str,
+                               approved: bool) -> None:
+        with self.connection:
+            changed = self.connection.execute("""UPDATE evidence SET origin_review=?
+                WHERE claim_id=? AND source_id=? AND passage_id=?""",
+                ("approved" if approved else "rejected", claim_id, source_id, passage_id)).rowcount
+            if changed != 1:
+                raise ValueError("Unknown evidence relationship")
+            if not approved:
+                self.connection.execute("""UPDATE revision SET status='needs_review', approved_at=NULL, approved_by=NULL
+                    WHERE status='approved' AND id=(SELECT revision_id FROM claim WHERE id=?)""", (claim_id,))
 
     def add_sentence(self, revision_id: str, position: int, text: str, claim_ids: list[str]) -> str:
         revision = self.connection.execute("SELECT status FROM revision WHERE id=?", (revision_id,)).fetchone()
@@ -195,6 +213,13 @@ class EpisodeStore:
         sentence = self.connection.execute("SELECT revision_id FROM sentence WHERE id=?", (sentence_id,)).fetchone()
         if sentence is None or sentence["revision_id"] != revision_id:
             raise ValueError("Shot and sentence must share a revision")
+        existing = self.connection.execute("""SELECT id, source_label, asset_id FROM shot
+            WHERE revision_id=? AND sentence_id=? AND start_ms=? AND end_ms=?""",
+            (revision_id, sentence_id, start_ms, end_ms)).fetchone()
+        if existing:
+            if existing["source_label"] != source_label or existing["asset_id"] != asset_id:
+                raise ValueError("Existing shot has different source or asset")
+            return existing["id"]
         if asset_id:
             asset = self.connection.execute("SELECT episode_id, review_status FROM asset WHERE id=?", (asset_id,)).fetchone()
             if asset is None or asset["episode_id"] != revision["episode_id"] or asset["review_status"] != "approved":
@@ -221,6 +246,12 @@ class EpisodeStore:
             WHERE sentence.revision_id=? AND source.capture_review!='approved' LIMIT 1""", (revision_id,)).fetchone()
         if unreviewed:
             raise ValueError("Every cited source must pass capture review")
+        pending_origin = self.connection.execute("""SELECT 1 FROM evidence
+            JOIN sentence_claim ON evidence.claim_id=sentence_claim.claim_id
+            JOIN sentence ON sentence.id=sentence_claim.sentence_id
+            WHERE sentence.revision_id=? AND evidence.origin_review!='approved' LIMIT 1""", (revision_id,)).fetchone()
+        if pending_origin:
+            raise ValueError("Every cited source origin must be reviewed")
         with self.connection:
             self.connection.execute("UPDATE revision SET status='approved', approved_at=?, approved_by=? WHERE id=?",
                                     (timestamp(), reviewer, revision_id))

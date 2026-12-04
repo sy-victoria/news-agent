@@ -1,0 +1,45 @@
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from news_agent.episode import EpisodeStore
+from news_agent.prepare import prepare_episode
+
+
+class PrepareTests(unittest.TestCase):
+    def test_research_passages_become_linked_claim_and_sentence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            captures = root / "captures"
+            captures.mkdir()
+            for index in range(2):
+                url = f"https://example.org/{index}"
+                html = f"<article>截至十点，安置点已经开放。来源{index}</article>"
+                snapshot_id = hashlib.sha256((url + html).encode("utf-8")).hexdigest()[:16]
+                snapshot = {"id": snapshot_id, "url": url, "title": "安置进展",
+                            "publisher": f"媒体{index}", "paragraphs": [{"id": "P1", "text": "截至十点，安置点已经开放。"}]}
+                (captures / f"{snapshot_id}.json").write_text(json.dumps(snapshot, ensure_ascii=False), encoding="utf-8")
+                (captures / f"{snapshot_id}.html").write_text(html, encoding="utf-8")
+            claim = {"fact": "安置点已经开放", "key": True, "evidence": [
+                {"source_id": "S1", "quote": "安置点已经开放", "stance": "supports", "origin": "媒体一采访"},
+                {"source_id": "S2", "quote": "安置点已经开放", "stance": "supports", "origin": "媒体二采访"}]}
+            store = EpisodeStore(root / "runs")
+            try:
+                with patch("news_agent.prepare.extract_claims", return_value=[claim]):
+                    with patch("news_agent.prepare.draft", return_value=[
+                        {"text": "安置点已经开放。", "fact_id": "F1", "source_ids": ["S1", "S2"]}]):
+                        with patch("news_agent.prepare.check_script", side_effect=lambda sentences, _facts: sentences):
+                            _, revision_id = prepare_episode("安置进展", captures, store)
+                manifest = store.manifest(revision_id)
+                self.assertEqual(len(manifest["sentences"]), 1)
+                self.assertEqual(manifest["sentences"][0]["claims"][0]["status"], "verified")
+                self.assertEqual(len(manifest["sentences"][0]["claims"][0]["evidence"]), 2)
+            finally:
+                store.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
