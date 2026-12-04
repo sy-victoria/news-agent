@@ -13,7 +13,7 @@ python -m news_agent.research "某地暴雨最新情况" --output runs/baseline
 
 调查结果保存在 `research.json`，网页原文与证据段落保存在 `runs/research/evidence/`。可通过 `NEWS_AGENT_EVIDENCE_DIR` 指定证据目录。此入口用于检验上游调查循环和新工具；逐事实双源准入、审核版本及视频衔接仍在开发中。
 
-动态正文默认使用 Playwright Chromium。服务器若已安装 Firefox 和 geckodriver，可设置 `NEWS_AGENT_BROWSER=selenium` 使用它们运行采集实验；Firefox 通过包装脚本安装时，用 `NEWS_AGENT_FIREFOX_BINARY` 指定实际二进制文件。Firefox 路径必须部署在限制网络访问的独立容器中，避免受检网页访问内网资源。`news_agent.episode.EpisodeStore` 保存按期、按版本的事实、引文、稿句、镜头、素材许可与审核记录；目前还没有接入现有 CLI 的生成入口。
+动态正文默认使用 Playwright Chromium。服务器若已安装 Firefox 和 geckodriver，可设置 `NEWS_AGENT_BROWSER=selenium` 使用它们运行采集实验；Firefox 通过包装脚本安装时，用 `NEWS_AGENT_FIREFOX_BINARY` 指定实际二进制文件，用 `NEWS_AGENT_GECKODRIVER` 指定驱动路径。Firefox 路径必须部署在限制网络访问的独立容器中，避免受检网页访问内网资源。`news_agent.episode.EpisodeStore` 保存按期、按版本的事实、引文、稿句、镜头、素材许可与审核记录；目前还没有接入现有 CLI 的生成入口。
 
 输入新闻主题、网页链接或本地 UTF-8 文本，生成附来源的新闻稿、核查报告和 1–3 分钟 MP4。关键事实须有两个独立的原始信息渠道支持，证据不足时仅生成核查报告。视频使用自制文字画面，不生成仿真现场画面。
 

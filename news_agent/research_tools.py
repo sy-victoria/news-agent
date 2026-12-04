@@ -52,12 +52,16 @@ def extract_article(url: str) -> dict:
         if os.environ.get("NEWS_AGENT_BROWSER") == "selenium":
             from selenium import webdriver
             from selenium.webdriver.common.by import By
+            from selenium.webdriver.firefox.service import Service
 
             options = webdriver.FirefoxOptions()
             options.add_argument("-headless")
             if os.environ.get("NEWS_AGENT_FIREFOX_BINARY"):
                 options.binary_location = os.environ["NEWS_AGENT_FIREFOX_BINARY"]
-            driver = webdriver.Firefox(options=options)
+            driver = webdriver.Firefox(
+                options=options,
+                service=Service(executable_path=os.environ.get("NEWS_AGENT_GECKODRIVER", "geckodriver")),
+            )
             try:
                 driver.set_page_load_timeout(30)
                 driver.get(url)
