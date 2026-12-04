@@ -24,6 +24,8 @@ python -m unittest discover -s tests -v
 
 也可执行 `python -m news_agent search "天气预警" --limit 5`，直接检查公开 RSS 返回的候选链接；这些链接不是已核实证据。
 
+`python -m news_agent collect --url https://example.org/report --output runs/manual-capture` 可在没有模型的情况下保存网页 HTML、正文段落 JSON 和 PNG 截图，供人工检查采集质量。服务器若无法访问外网，应在有网络且限制内网访问的采集环境执行这一步。
+
 ```bash
 NEWS_AGENT_BROWSER=selenium NEWS_AGENT_FIREFOX_BINARY=/path/to/firefox NEWS_AGENT_GECKODRIVER=/path/to/geckodriver python -m unittest discover -s tests -v
 ```

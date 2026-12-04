@@ -13,6 +13,27 @@ from open_deep_research.utils import get_all_tools
 
 
 class ResearchToolTests(unittest.TestCase):
+    def test_ad_and_dialog_text_are_not_cited_as_article_passages(self):
+        html = ("<html><head><title>Official report</title></head><body>"
+                "<aside class='advertisement'>Buy this miracle treatment now.</aside>"
+                "<div role='dialog'><button>Close</button>Subscribe to continue reading.</div>"
+                "<article><h1>Official report</h1><p>"
+                "The local office opened two temporary shelters at noon and published the addresses. "
+                "Residents can confirm the details through the official notice and telephone line."
+                "</p></article></body></html>")
+        response = Mock(status_code=200, text=html, url="https://example.org/report", is_redirect=False)
+        response.raise_for_status.return_value = None
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict(os.environ, {"NEWS_AGENT_EVIDENCE_DIR": folder}):
+                with patch("news_agent.research_tools.require_public_url"):
+                    with patch("news_agent.research_tools.requests.get", return_value=response):
+                        with patch("news_agent.research_tools.capture_screenshot", return_value=b"png"):
+                            snapshot = extract_article("https://example.org/report")
+        article = " ".join(item["text"] for item in snapshot["paragraphs"])
+        self.assertIn("temporary shelters", article)
+        self.assertNotIn("miracle treatment", article)
+        self.assertNotIn("Subscribe to continue", article)
+
     def test_rss_search_returns_leads_not_evidence(self):
         xml = ("<rss><channel><item><title>Official report</title>"
                "<link>https://example.org/first</link><pubDate>Fri, 04 Dec 2026 09:00:00 GMT</pubDate>"

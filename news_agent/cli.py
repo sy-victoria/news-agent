@@ -12,7 +12,7 @@ from .delivery import export_revision
 from .episode import EpisodeStore
 from .production import render_revision
 from .research import run as run_research
-from .research_tools import news_search
+from .research_tools import extract_article, news_search
 
 
 def parser() -> argparse.ArgumentParser:
@@ -23,6 +23,10 @@ def parser() -> argparse.ArgumentParser:
     search = commands.add_parser("search", help="Find candidate news links without an API key")
     search.add_argument("query")
     search.add_argument("--limit", type=int, default=10)
+
+    collect = commands.add_parser("collect", help="Capture article HTML, passages and screenshots without a model")
+    collect.add_argument("--url", action="append", required=True)
+    collect.add_argument("--output", type=Path, required=True)
 
     research = commands.add_parser("research", help="Investigate a topic or supplied sources")
     research.add_argument("topic", nargs="?", default="")
@@ -58,6 +62,25 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser().parse_args(argv)
     if arguments.command == "search":
         print(news_search.invoke({"query": arguments.query, "max_results": arguments.limit}))
+        return 0
+    if arguments.command == "collect":
+        import os
+
+        if arguments.output.exists() and any(arguments.output.iterdir()):
+            parser().error("Collection output must be empty")
+        arguments.output.mkdir(parents=True, exist_ok=True)
+        previous = os.environ.get("NEWS_AGENT_EVIDENCE_DIR")
+        os.environ["NEWS_AGENT_EVIDENCE_DIR"] = str(arguments.output)
+        try:
+            snapshots = [extract_article(url) for url in arguments.url]
+        finally:
+            if previous is None:
+                os.environ.pop("NEWS_AGENT_EVIDENCE_DIR", None)
+            else:
+                os.environ["NEWS_AGENT_EVIDENCE_DIR"] = previous
+        print(json.dumps([{"id": item["id"], "url": item["url"],
+                           "passages": len(item["paragraphs"]), "method": item["method"]}
+                          for item in snapshots], ensure_ascii=False))
         return 0
     if arguments.command == "research":
         if not (arguments.topic or arguments.url or arguments.file or arguments.episode_id):

@@ -18,6 +18,19 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(main(["search", "weather warning", "--limit", "3"]), 0)
         self.assertIn("candidates_only", output.getvalue())
 
+    def test_no_model_collect_command_uses_dedicated_evidence_dir(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output_dir = Path(folder) / "captures"
+            with patch("news_agent.cli.extract_article", return_value={
+                "id": "saved", "url": "https://example.org/report", "paragraphs": [{}], "method": "http",
+            }) as capture:
+                with contextlib.redirect_stdout(io.StringIO()) as output:
+                    self.assertEqual(main(["collect", "--url", "https://example.org/report",
+                                           "--output", str(output_dir)]), 0)
+            self.assertEqual(capture.call_args.args[0], "https://example.org/report")
+            self.assertIn("saved", output.getvalue())
+            self.assertTrue(output_dir.is_dir())
+
     def test_research_uses_versioned_workflow_and_keeps_topic_separate(self):
         async def fake_research(topic, output, **options):
             self.assertEqual(topic, "Test event")
