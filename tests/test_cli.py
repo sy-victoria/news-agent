@@ -40,6 +40,21 @@ class CliTests(unittest.TestCase):
             finally:
                 store.close()
 
+    def test_research_existing_episode_uses_saved_topic(self):
+        async def fake_research(topic, output, **options):
+            self.assertEqual(topic, "Flood update")
+            self.assertEqual(options["episode_id"], episode_id)
+            output.mkdir(parents=True)
+            (output / "research.json").write_text("{}")
+
+        with tempfile.TemporaryDirectory() as folder:
+            store = EpisodeStore(Path(folder))
+            episode_id, _ = store.new_episode("Flood update")
+            store.close()
+            with patch("news_agent.cli.run_research", side_effect=fake_research):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(main(["--runs-dir", folder, "research", "--episode-id", episode_id]), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

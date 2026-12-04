@@ -11,7 +11,8 @@ from .episode import EpisodeStore
 
 
 def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
-                    style: str = "flash", duration: int = 90) -> tuple[str, str]:
+                    style: str = "flash", duration: int = 90,
+                    episode_id: str | None = None) -> tuple[str, str]:
     """Import captured passages, then write model candidates into the evidence ledger."""
     captures = []
     for path in sorted(capture_dir.glob("*.json")):
@@ -26,7 +27,10 @@ def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
     if not captures:
         raise ValueError("Research produced no saved article captures")
 
-    episode_id, revision_id = store.new_episode(topic)
+    if episode_id is None:
+        episode_id, revision_id = store.new_episode(topic)
+    else:
+        revision_id = store.new_revision(episode_id)
     research_sources = []
     source_ids = {}
     for index, (snapshot, html_path, digest) in enumerate(captures, 1):

@@ -23,6 +23,7 @@ def parser() -> argparse.ArgumentParser:
     research.add_argument("topic", nargs="?", default="")
     research.add_argument("--url", action="append", default=[])
     research.add_argument("--file", type=Path)
+    research.add_argument("--episode-id", help="Create a new revision of an existing event")
     research.add_argument("--style", choices=["flash", "analysis"], default="flash")
     research.add_argument("--duration", type=int, default=90)
     research.add_argument("--search-api", choices=["none", "tavily", "openai"], default=None)
@@ -51,19 +52,31 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     arguments = parser().parse_args(argv)
     if arguments.command == "research":
-        if not (arguments.topic or arguments.url or arguments.file):
-            parser().error("Provide a topic, --url or --file")
+        if not (arguments.topic or arguments.url or arguments.file or arguments.episode_id):
+            parser().error("Provide a topic, --url, --file or --episode-id")
         if not 60 <= arguments.duration <= 180:
             parser().error("Duration must be between 60 and 180 seconds")
-        brief = arguments.topic or "News investigation"
+        topic = arguments.topic
+        if arguments.episode_id:
+            store = EpisodeStore(arguments.runs_dir)
+            try:
+                row = store.connection.execute("SELECT topic FROM episode WHERE id=?",
+                                               (arguments.episode_id,)).fetchone()
+            finally:
+                store.close()
+            if row is None:
+                parser().error("Unknown episode ID")
+            topic = row["topic"]
+        brief = topic or "News investigation"
         if arguments.url:
             brief += "\nExamine these supplied source URLs: " + ", ".join(arguments.url)
         if arguments.file:
             brief += "\nSupplied source material:\n" + arguments.file.read_text(encoding="utf-8")[:30000]
         output = arguments.runs_dir / "attempts" / uuid4().hex
-        asyncio.run(run_research(arguments.topic or "Supplied news material", output,
+        asyncio.run(run_research(topic or "Supplied news material", output,
                                  store_root=arguments.runs_dir, research_prompt=brief,
                                  source_file=arguments.file,
+                                 episode_id=arguments.episode_id,
                                  style=arguments.style, duration=arguments.duration,
                                  search_api=arguments.search_api))
         print((output / "research.json").read_text(encoding="utf-8"))

@@ -376,7 +376,10 @@ targeted follow-up for an independent origin. End with explicit unresolved gaps.
 """
 
 research_system_prompt += """
-News evidence rules: use capture_source and read_passages for original articles.
+News evidence rules: use news_search to discover candidate URLs when native search
+is unavailable. RSS results are leads, never evidence. Use capture_source and
+read_passages for original articles, including supplied URLs. Prefer official
+releases and established newsrooms, but investigate their original reporting.
 Report exact source and passage IDs with each claim. Distinguish original reporting
 from copied announcements on a claim-by-claim basis. A journalist's independent
 observation supports only what they actually observed. Compare figures only after

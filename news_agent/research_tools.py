@@ -10,13 +10,53 @@ import os
 import socket
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
+from xml.etree import ElementTree
 
 import requests
 import trafilatura
 from langchain_core.tools import tool
 
 DISMISS_LABELS = ["关闭", "拒绝", "稍后再说", "展开全文", "Close", "Reject"]
+
+
+@tool
+def news_search(query: str, max_results: int = 10) -> str:
+    """Find candidate news URLs in public RSS feeds; each result must be captured and checked before citation."""
+    query = query.strip()
+    if not query:
+        raise ValueError("Search query is empty")
+    limit = max(1, min(int(max_results), 20))
+    encoded = quote(query)
+    feeds = [f"https://www.bing.com/news/search?q={encoded}&format=rss",
+             f"https://news.google.com/rss/search?q={encoded}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"]
+    results: list[dict] = []
+    seen: set[str] = set()
+    errors = []
+    for feed in feeds:
+        try:
+            response = requests.get(feed, timeout=20, allow_redirects=False,
+                                    headers={"User-Agent": "news-agent/0.2"})
+            response.raise_for_status()
+            root = ElementTree.fromstring(response.content)
+            for item in root.findall("./channel/item"):
+                url = (item.findtext("link") or "").strip()
+                if not url or url in seen:
+                    continue
+                seen.add(url)
+                results.append({"title": item.findtext("title") or "", "url": url,
+                                "published": item.findtext("pubDate") or "",
+                                "feed": urlparse(feed).hostname})
+                if len(results) >= limit:
+                    break
+        except (requests.RequestException, ElementTree.ParseError) as exc:
+            errors.append(f"{urlparse(feed).hostname}: {exc}")
+        if len(results) >= limit:
+            break
+    if not results and errors:
+        raise RuntimeError("RSS search failed: " + "; ".join(errors))
+    return json.dumps({"query": query, "candidates_only": True, "results": results[:limit],
+                       "errors": errors}, ensure_ascii=False)
 
 
 def evidence_dir() -> Path:

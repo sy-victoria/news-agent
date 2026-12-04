@@ -106,12 +106,21 @@ class EpisodeStore:
         return episode_id, revision_id
 
     def new_revision(self, episode_id: str) -> str:
+        if self.connection.execute("SELECT 1 FROM episode WHERE id=?", (episode_id,)).fetchone() is None:
+            raise ValueError("Unknown episode")
         revision_id = uuid4().hex
         with self.connection:
             self.connection.execute("INSERT INTO revision (id, episode_id, created_at) VALUES (?, ?, ?)",
                                     (revision_id, episode_id, timestamp()))
         (self.root / episode_id / "revisions" / revision_id).mkdir(parents=True)
         return revision_id
+
+    def prior_source_leads(self, episode_id: str, limit: int = 10) -> list[dict]:
+        """Return historical URLs as leads only; callers must recapture before citing."""
+        rows = self.connection.execute("""SELECT url, publisher, MAX(captured_at) AS captured_at
+            FROM source WHERE episode_id=? AND url LIKE 'http%' GROUP BY url, publisher
+            ORDER BY captured_at DESC LIMIT ?""", (episode_id, limit)).fetchall()
+        return [dict(row) for row in rows]
 
     def mark_checked(self, revision_id: str) -> None:
         with self.connection:

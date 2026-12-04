@@ -12,6 +12,24 @@ from news_agent.production import render_revision
 
 
 class EpisodeTests(unittest.TestCase):
+    def test_new_revision_reuses_event_and_historical_links_are_leads(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = EpisodeStore(Path(folder))
+            try:
+                episode_id, first_revision = store.new_episode("Flood update")
+                second_revision = store.new_revision(episode_id)
+                self.assertNotEqual(first_revision, second_revision)
+                self.assertEqual(store.manifest(second_revision)["revision"]["episode_id"], episode_id)
+                store.add_source(episode_id, {"url": "https://example.org/old",
+                    "paragraphs": [{"id": "P1", "text": "Old report."}]},
+                    Path(folder) / "old.html", "hash")
+                self.assertEqual(store.prior_source_leads(episode_id)[0]["url"],
+                                 "https://example.org/old")
+                with self.assertRaisesRegex(ValueError, "Unknown episode"):
+                    store.new_revision("missing")
+            finally:
+                store.close()
+
     def test_existing_sentence_table_is_migrated_for_review(self):
         with tempfile.TemporaryDirectory() as folder:
             connection = sqlite3.connect(Path(folder) / "episodes.sqlite3")

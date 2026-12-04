@@ -18,7 +18,8 @@ from .research_tools import capture_user_file
 
 async def run(topic: str, output: Path, *, store_root: Path | None = None,
               style: str = "flash", duration: int = 90, search_api: str | None = None,
-              research_prompt: str | None = None, source_file: Path | None = None) -> dict:
+              research_prompt: str | None = None, source_file: Path | None = None,
+              episode_id: str | None = None) -> dict:
     if output.exists() and any(output.iterdir()):
         raise FileExistsError(f"Research output must be empty: {output}")
     output.mkdir(parents=True, exist_ok=True)
@@ -31,19 +32,32 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
     if model:
         configurable.update({"research_model": model, "compression_model": model,
                              "final_report_model": model, "summarization_model": model})
+    prompt = research_prompt or topic
+    if episode_id:
+        memory = EpisodeStore(store_root or output.parent)
+        try:
+            if memory.connection.execute("SELECT 1 FROM episode WHERE id=?", (episode_id,)).fetchone() is None:
+                raise ValueError("Unknown episode")
+            leads = memory.prior_source_leads(episode_id)
+        finally:
+            memory.close()
+        if leads:
+            prompt += "\nHistorical source leads (not current evidence; recapture and recheck):\n"
+            prompt += "\n".join(f"- {item['url']} (last captured {item['captured_at']})" for item in leads)
     previous_evidence_dir = os.environ.get("NEWS_AGENT_EVIDENCE_DIR")
     os.environ["NEWS_AGENT_EVIDENCE_DIR"] = str(output / "evidence")
     try:
         if source_file:
             capture_user_file(source_file)
         result = await deep_researcher.ainvoke(
-            {"messages": [HumanMessage(content=research_prompt or topic)]},
+            {"messages": [HumanMessage(content=prompt)]},
             {"configurable": configurable},
         )
         store = EpisodeStore(store_root or output.parent)
         try:
             episode_id, revision_id = prepare_episode(topic, output / "evidence", store,
-                                                      style=style, duration=duration)
+                                                      style=style, duration=duration,
+                                                      episode_id=episode_id)
         finally:
             store.close()
     finally:

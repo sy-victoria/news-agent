@@ -8,11 +8,24 @@ from pathlib import Path
 from threading import Thread
 from unittest.mock import Mock, patch
 
-from news_agent.research_tools import capture_user_file, extract_article, read_passages, require_public_url
+from news_agent.research_tools import capture_user_file, extract_article, news_search, read_passages, require_public_url
 from open_deep_research.utils import get_all_tools
 
 
 class ResearchToolTests(unittest.TestCase):
+    def test_rss_search_returns_leads_not_evidence(self):
+        xml = ("<rss><channel><item><title>Official report</title>"
+               "<link>https://example.org/first</link><pubDate>Fri, 04 Dec 2026 09:00:00 GMT</pubDate>"
+               "</item></channel></rss>").encode()
+        response = Mock(content=xml)
+        response.raise_for_status.return_value = None
+        with patch("news_agent.research_tools.requests.get", return_value=response) as get:
+            results = json.loads(news_search.invoke({"query": "storm", "max_results": 2}))
+        self.assertTrue(results["candidates_only"])
+        self.assertEqual(len(results["results"]), 1)
+        self.assertEqual(results["results"][0]["url"], "https://example.org/first")
+        self.assertEqual(get.call_count, 2)
+
     def test_user_document_has_attributed_paragraphs_and_preview(self):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "report.txt"
@@ -50,7 +63,7 @@ class ResearchToolTests(unittest.TestCase):
 
     def test_tools_are_registered_in_upstream_researcher(self):
         tools = asyncio.run(get_all_tools({"configurable": {"search_api": "none"}}))
-        self.assertTrue({"capture_source", "read_passages"}.issubset({tool.name for tool in tools}))
+        self.assertTrue({"news_search", "capture_source", "read_passages"}.issubset({tool.name for tool in tools}))
 
     def test_browser_recovers_dynamic_article(self):
         class Handler(BaseHTTPRequestHandler):

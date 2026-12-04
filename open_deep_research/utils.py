@@ -576,9 +576,9 @@ async def get_all_tools(config: RunnableConfig):
         List of all configured and available tools for research operations
     """
     # Start with core research tools
-    from news_agent.research_tools import capture_source, read_passages
+    from news_agent.research_tools import capture_source, news_search, read_passages
 
-    tools = [tool(ResearchComplete), think_tool, capture_source, read_passages]
+    tools = [tool(ResearchComplete), think_tool, news_search, capture_source, read_passages]
     
     # Add configured search tools
     configurable = Configuration.from_runnable_config(config)

@@ -30,17 +30,18 @@ Firefox 采集应运行在限制内网访问的独立容器。Playwright 路径�
 
 ## 正式运行
 
-真实调查需要配置模型服务。Open Deep Research 默认使用 OpenAI 模型；也可通过 `NEWS_AGENT_RESEARCH_MODEL` 指定兼容的研究模型。稿件事实抽取与逐句检查目前使用兼容 OpenAI Chat Completions 的服务，需要 `OPENAI_API_KEY` 和 `OPENAI_MODEL`，可选 `OPENAI_BASE_URL`。有 `TAVILY_API_KEY` 时默认启用 Tavily 搜索；没有时可传入新闻链接，并使用 `--search-api none`。仅给主题且没有搜索服务时，需要先准备可检索的资料链接。`--file` 支持 UTF-8 文本资料，并保存原文和标有“非网页截图”的预览图；单份资料不足以满足双源核查。
+真实调查需要配置模型服务。Open Deep Research 默认使用 OpenAI 模型；也可通过 `NEWS_AGENT_RESEARCH_MODEL` 指定兼容的研究模型。稿件事实抽取与逐句检查目前使用兼容 OpenAI Chat Completions 的服务，需要 `OPENAI_API_KEY` 和 `OPENAI_MODEL`，可选 `OPENAI_BASE_URL`。有 `TAVILY_API_KEY` 时默认启用 Tavily 搜索；没有时研究员可用公开新闻 RSS 发现候选链接，也可直接传入新闻链接并使用 `--search-api none`。RSS 结果只是线索，必须重新抓取正文并核查。`--file` 支持 UTF-8 文本资料，并保存原文和标有“非网页截图”的预览图；单份资料不足以满足双源核查。
 
 ```bash
 python -m news_agent --runs-dir runs research "某地暴雨最新情况" --duration 90 --style flash
 python -m news_agent --runs-dir runs research --url https://example.org/report --search-api none
 python -m news_agent --runs-dir runs research --file report.txt --search-api none
+python -m news_agent --runs-dir runs research --episode-id EPISODE_ID
 python -m news_agent --runs-dir runs mark-checked REVISION_ID
 python -m news_agent --runs-dir runs render REVISION_ID --duration 90
 ```
 
-`research` 输出 `episode_id` 和 `revision_id`。每次调查写入独立的 `runs/attempts/<id>`，证据库位于 `runs/episodes.sqlite3`，版本产物位于 `runs/<episode_id>/revisions/<revision_id>`。配音当前使用 Edge TTS 网络服务；如果实际音频不在 60–180 秒之间，渲染会失败，需要调整稿件后重新渲染。
+`research` 输出 `episode_id` 和 `revision_id`。`--episode-id` 为既有事件创建新版本，旧来源只作为搜索线索，必须重新采集核查。每次调查写入独立的 `runs/attempts/<id>`，证据库位于 `runs/episodes.sqlite3`，版本产物位于 `runs/<episode_id>/revisions/<revision_id>`。配音当前使用 Edge TTS 网络服务；如果实际音频不在 60–180 秒之间，渲染会失败，需要调整稿件后重新渲染。
 
 审核页需要设置 `NEWS_AGENT_REVIEW_USER` 与 `NEWS_AGENT_REVIEW_PASSWORD`：
 
