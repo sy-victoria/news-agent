@@ -1,5 +1,18 @@
 # 新闻视频生成 Agent
 
+## Open Deep Research 调查基线
+
+`open_deep_research/` 保留了 LangChain 的 Open Deep Research 源码，基于提交 `1b7d2e80db9faa586165c60e09096dbbfd483a64`，MIT 许可见同目录 `LICENSE`。目前的本地改动是在研究员工具集中加入 `capture_source` 与 `read_passages`，让调查过程能够保存网页快照和引用编号段落。原有命令行视频原型仍独立运行，尚未将调查结果直接送入成片流水线。
+
+配置 `OPENAI_API_KEY` 与 `TAVILY_API_KEY` 后，可运行调查基线：
+
+```bash
+python -m playwright install chromium
+python -m news_agent.research "某地暴雨最新情况" --output runs/baseline
+```
+
+调查结果保存在 `research.json`，网页原文与证据段落保存在 `runs/research/evidence/`。可通过 `NEWS_AGENT_EVIDENCE_DIR` 指定证据目录。此入口用于检验上游调查循环和新工具；逐事实双源准入、审核版本及视频衔接仍在开发中。
+
 输入新闻主题、网页链接或本地 UTF-8 文本，生成附来源的新闻稿、核查报告和 1–3 分钟 MP4。关键事实须有两个独立的原始信息渠道支持，证据不足时仅生成核查报告。视频使用自制文字画面，不生成仿真现场画面。
 
 ## 安装
