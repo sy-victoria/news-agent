@@ -63,7 +63,7 @@ class ResearchToolTests(unittest.TestCase):
                 with patch.dict(os.environ, {"NEWS_AGENT_EVIDENCE_DIR": folder}):
                     with patch("news_agent.research_tools.require_public_url"):
                         snapshot = extract_article(f"http://127.0.0.1:{server.server_port}/article")
-            self.assertEqual(snapshot["method"], "playwright")
+            self.assertEqual(snapshot["method"], os.environ.get("NEWS_AGENT_BROWSER", "playwright"))
             self.assertTrue(any("动态加载" in item["text"] for item in snapshot["paragraphs"]))
         finally:
             server.shutdown()

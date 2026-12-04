@@ -49,30 +49,52 @@ def extract_article(url: str) -> dict:
     extraction_method = "http"
     article = trafilatura.extract(html, output_format="json", with_metadata=True, include_tables=True)
     if not article or len(json.loads(article).get("text", "")) < 80:
-        from playwright.sync_api import sync_playwright
+        if os.environ.get("NEWS_AGENT_BROWSER") == "selenium":
+            from selenium import webdriver
+            from selenium.webdriver.common.by import By
 
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            page = browser.new_page()
-            def check_request(route):
-                try:
-                    require_public_url(route.request.url)
-                    route.continue_()
-                except (OSError, ValueError):
-                    route.abort()
+            options = webdriver.FirefoxOptions()
+            options.add_argument("-headless")
+            driver = webdriver.Firefox(options=options)
+            try:
+                driver.set_page_load_timeout(30)
+                driver.get(url)
+                for label in ["关闭", "拒绝", "稍后再说", "展开全文", "Close", "Reject"]:
+                    buttons = driver.find_elements(By.XPATH, f"//button[normalize-space()='{label}']")
+                    if len(buttons) == 1 and buttons[0].is_displayed():
+                        buttons[0].click()
+                html = driver.page_source
+                response_url = driver.current_url
+                require_public_url(response_url)
+            finally:
+                driver.quit()
+            extraction_method = "selenium"
+        else:
+            from playwright.sync_api import sync_playwright
 
-            page.route("**/*", check_request)
-            page.goto(url, wait_until="domcontentloaded", timeout=30000)
-            page.wait_for_timeout(1500)
-            for label in ["关闭", "拒绝", "稍后再说", "展开全文", "Close", "Reject"]:
-                locator = page.get_by_role("button", name=label, exact=True)
-                if locator.count() == 1 and locator.is_visible():
-                    locator.click(timeout=2000)
-            html = page.content()
-            response_url = page.url
-            browser.close()
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(headless=True)
+                page = browser.new_page()
+
+                def check_request(route):
+                    try:
+                        require_public_url(route.request.url)
+                        route.continue_()
+                    except (OSError, ValueError):
+                        route.abort()
+
+                page.route("**/*", check_request)
+                page.goto(url, wait_until="domcontentloaded", timeout=30000)
+                page.wait_for_timeout(1500)
+                for label in ["关闭", "拒绝", "稍后再说", "展开全文", "Close", "Reject"]:
+                    locator = page.get_by_role("button", name=label, exact=True)
+                    if locator.count() == 1 and locator.is_visible():
+                        locator.click(timeout=2000)
+                html = page.content()
+                response_url = page.url
+                browser.close()
+            extraction_method = "playwright"
         article = trafilatura.extract(html, output_format="json", with_metadata=True, include_tables=True)
-        extraction_method = "playwright"
     else:
         response_url = response.url
     if not article:

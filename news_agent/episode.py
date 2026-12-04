@@ -1,0 +1,239 @@
+"""Versioned evidence and production records for one news episode."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import uuid4
+
+
+SCHEMA = """
+PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS episode (
+    id TEXT PRIMARY KEY, topic TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS revision (
+    id TEXT PRIMARY KEY, episode_id TEXT NOT NULL REFERENCES episode(id),
+    created_at TEXT NOT NULL, checked_at TEXT, status TEXT NOT NULL DEFAULT 'draft',
+    approved_at TEXT, approved_by TEXT
+);
+CREATE TABLE IF NOT EXISTS source (
+    id TEXT PRIMARY KEY, episode_id TEXT NOT NULL REFERENCES episode(id),
+    url TEXT NOT NULL, snapshot_path TEXT NOT NULL, snapshot_hash TEXT NOT NULL,
+    publisher TEXT, published_at TEXT, captured_at TEXT NOT NULL,
+    capture_review TEXT NOT NULL DEFAULT 'pending', review_note TEXT
+);
+CREATE TABLE IF NOT EXISTS passage (
+    source_id TEXT NOT NULL REFERENCES source(id), id TEXT NOT NULL,
+    text TEXT NOT NULL, PRIMARY KEY (source_id, id)
+);
+CREATE TABLE IF NOT EXISTS claim (
+    id TEXT PRIMARY KEY, revision_id TEXT NOT NULL REFERENCES revision(id),
+    statement TEXT NOT NULL, status TEXT NOT NULL,
+    confidence TEXT NOT NULL, reasoning TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS evidence (
+    claim_id TEXT NOT NULL REFERENCES claim(id),
+    source_id TEXT NOT NULL, passage_id TEXT NOT NULL,
+    quote TEXT NOT NULL, stance TEXT NOT NULL, origin TEXT NOT NULL,
+    PRIMARY KEY (claim_id, source_id, passage_id, stance),
+    FOREIGN KEY (source_id, passage_id) REFERENCES passage(source_id, id)
+);
+CREATE TABLE IF NOT EXISTS sentence (
+    id TEXT PRIMARY KEY, revision_id TEXT NOT NULL REFERENCES revision(id),
+    position INTEGER NOT NULL, text TEXT NOT NULL,
+    UNIQUE (revision_id, position)
+);
+CREATE TABLE IF NOT EXISTS sentence_claim (
+    sentence_id TEXT NOT NULL REFERENCES sentence(id),
+    claim_id TEXT NOT NULL REFERENCES claim(id),
+    PRIMARY KEY (sentence_id, claim_id)
+);
+CREATE TABLE IF NOT EXISTS asset (
+    id TEXT PRIMARY KEY, episode_id TEXT NOT NULL REFERENCES episode(id),
+    path TEXT NOT NULL, origin_url TEXT, license_text TEXT,
+    attribution TEXT, review_status TEXT NOT NULL DEFAULT 'pending'
+);
+CREATE TABLE IF NOT EXISTS shot (
+    id TEXT PRIMARY KEY, revision_id TEXT NOT NULL REFERENCES revision(id),
+    sentence_id TEXT NOT NULL REFERENCES sentence(id),
+    asset_id TEXT REFERENCES asset(id), start_ms INTEGER NOT NULL,
+    end_ms INTEGER NOT NULL, source_label TEXT NOT NULL,
+    CHECK (end_ms > start_ms)
+);
+"""
+
+
+def timestamp() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class EpisodeStore:
+    def __init__(self, root: Path):
+        self.root = Path(root)
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.connection = sqlite3.connect(self.root / "episodes.sqlite3")
+        self.connection.row_factory = sqlite3.Row
+        self.connection.executescript(SCHEMA)
+
+    def close(self) -> None:
+        self.connection.close()
+
+    def new_episode(self, topic: str) -> tuple[str, str]:
+        episode_id, revision_id = uuid4().hex, uuid4().hex
+        with self.connection:
+            self.connection.execute("INSERT INTO episode VALUES (?, ?, ?)", (episode_id, topic, timestamp()))
+            self.connection.execute("INSERT INTO revision (id, episode_id, created_at) VALUES (?, ?, ?)",
+                                    (revision_id, episode_id, timestamp()))
+        (self.root / episode_id / "revisions" / revision_id).mkdir(parents=True)
+        return episode_id, revision_id
+
+    def new_revision(self, episode_id: str) -> str:
+        revision_id = uuid4().hex
+        with self.connection:
+            self.connection.execute("INSERT INTO revision (id, episode_id, created_at) VALUES (?, ?, ?)",
+                                    (revision_id, episode_id, timestamp()))
+        (self.root / episode_id / "revisions" / revision_id).mkdir(parents=True)
+        return revision_id
+
+    def add_source(self, episode_id: str, snapshot: dict, snapshot_path: Path, digest: str) -> str:
+        source_id = uuid4().hex
+        with self.connection:
+            self.connection.execute(
+                "INSERT INTO source (id, episode_id, url, snapshot_path, snapshot_hash, publisher, published_at, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (source_id, episode_id, snapshot["url"], str(snapshot_path), digest,
+                 snapshot.get("publisher"), snapshot.get("published"), snapshot.get("retrieved", timestamp())))
+            self.connection.executemany(
+                "INSERT INTO passage (source_id, id, text) VALUES (?, ?, ?)",
+                [(source_id, paragraph["id"], paragraph["text"]) for paragraph in snapshot["paragraphs"]])
+        return source_id
+
+    def review_capture(self, source_id: str, approved: bool, note: str) -> None:
+        with self.connection:
+            self.connection.execute("UPDATE source SET capture_review=?, review_note=? WHERE id=?",
+                                    ("approved" if approved else "rejected", note, source_id))
+            if not approved:
+                self.connection.execute("""UPDATE revision SET status='needs_review', approved_at=NULL, approved_by=NULL
+                    WHERE status='approved' AND id IN (
+                        SELECT claim.revision_id FROM claim JOIN evidence ON claim.id=evidence.claim_id
+                        WHERE evidence.source_id=?)""", (source_id,))
+
+    def add_claim(self, revision_id: str, statement: str, evidence: list[dict], reasoning: str) -> str:
+        revision = self.connection.execute("SELECT episode_id, status FROM revision WHERE id=?", (revision_id,)).fetchone()
+        if revision is None or revision["status"] != "draft":
+            raise ValueError("Claims can only be added to a draft revision")
+        claim_id = uuid4().hex
+        supporting = {item["origin"] for item in evidence if item["stance"] == "supports"}
+        conflicted = any(item["stance"] == "contradicts" for item in evidence)
+        status = "conflict" if conflicted else "verified" if len(supporting) >= 2 else "unverified"
+        with self.connection:
+            self.connection.execute("INSERT INTO claim VALUES (?, ?, ?, ?, ?, ?)",
+                                    (claim_id, revision_id, statement, status,
+                                     "high" if status == "verified" else "low", reasoning))
+            for item in evidence:
+                passage = self.connection.execute(
+                    "SELECT passage.text, source.episode_id FROM passage JOIN source ON source.id=passage.source_id WHERE passage.source_id=? AND passage.id=?",
+                    (item["source_id"], item["passage_id"])).fetchone()
+                if passage is None or passage["episode_id"] != revision["episode_id"] or item["quote"] not in passage["text"]:
+                    raise ValueError("Evidence quote does not occur in its saved passage")
+                self.connection.execute("INSERT INTO evidence VALUES (?, ?, ?, ?, ?, ?)",
+                                        (claim_id, item["source_id"], item["passage_id"],
+                                         item["quote"], item["stance"], item["origin"]))
+        return claim_id
+
+    def add_sentence(self, revision_id: str, position: int, text: str, claim_ids: list[str]) -> str:
+        revision = self.connection.execute("SELECT status FROM revision WHERE id=?", (revision_id,)).fetchone()
+        if revision is None or revision["status"] != "draft":
+            raise ValueError("Sentences can only be added to a draft revision")
+        sentence_id = uuid4().hex
+        with self.connection:
+            for claim_id in claim_ids:
+                claim = self.connection.execute("SELECT revision_id, status FROM claim WHERE id=?", (claim_id,)).fetchone()
+                if claim is None or claim["revision_id"] != revision_id or claim["status"] != "verified":
+                    raise ValueError("A script sentence requires verified claims in the same revision")
+            if not claim_ids:
+                raise ValueError("A script sentence requires at least one verified claim")
+            self.connection.execute("INSERT INTO sentence VALUES (?, ?, ?, ?)",
+                                    (sentence_id, revision_id, position, text))
+            self.connection.executemany("INSERT INTO sentence_claim VALUES (?, ?)",
+                                        [(sentence_id, claim_id) for claim_id in claim_ids])
+        return sentence_id
+
+    def add_asset(self, episode_id: str, path: Path, origin_url: str | None = None,
+                  license_text: str | None = None, attribution: str | None = None) -> str:
+        asset_id = uuid4().hex
+        with self.connection:
+            self.connection.execute("INSERT INTO asset VALUES (?, ?, ?, ?, ?, ?, 'pending')",
+                                    (asset_id, episode_id, str(path), origin_url, license_text, attribution))
+        return asset_id
+
+    def review_asset(self, asset_id: str, approved: bool) -> None:
+        with self.connection:
+            self.connection.execute("UPDATE asset SET review_status=? WHERE id=?",
+                                    ("approved" if approved else "rejected", asset_id))
+            if not approved:
+                self.connection.execute("""UPDATE revision SET status='needs_review', approved_at=NULL, approved_by=NULL
+                    WHERE status='approved' AND id IN (SELECT revision_id FROM shot WHERE asset_id=?)""", (asset_id,))
+
+    def add_shot(self, revision_id: str, sentence_id: str, start_ms: int, end_ms: int,
+                 source_label: str, asset_id: str | None = None) -> str:
+        revision = self.connection.execute("SELECT episode_id, status FROM revision WHERE id=?", (revision_id,)).fetchone()
+        if revision is None or revision["status"] != "draft":
+            raise ValueError("Shots can only be added to a draft revision")
+        sentence = self.connection.execute("SELECT revision_id FROM sentence WHERE id=?", (sentence_id,)).fetchone()
+        if sentence is None or sentence["revision_id"] != revision_id:
+            raise ValueError("Shot and sentence must share a revision")
+        if asset_id:
+            asset = self.connection.execute("SELECT episode_id, review_status FROM asset WHERE id=?", (asset_id,)).fetchone()
+            if asset is None or asset["episode_id"] != revision["episode_id"] or asset["review_status"] != "approved":
+                raise ValueError("External visual asset must be approved for this episode")
+        shot_id = uuid4().hex
+        with self.connection:
+            self.connection.execute("INSERT INTO shot VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                    (shot_id, revision_id, sentence_id, asset_id, start_ms, end_ms, source_label))
+        return shot_id
+
+    def approve_revision(self, revision_id: str, reviewer: str) -> None:
+        revision = self.connection.execute("SELECT status FROM revision WHERE id=?", (revision_id,)).fetchone()
+        if revision is None or revision["status"] != "draft":
+            raise ValueError("Only a draft revision can be approved")
+        rows = self.connection.execute("SELECT id FROM sentence WHERE revision_id=?", (revision_id,)).fetchall()
+        if not rows:
+            raise ValueError("Cannot approve an empty script")
+        for row in rows:
+            if not self.connection.execute("SELECT 1 FROM shot WHERE sentence_id=?", (row["id"],)).fetchone():
+                raise ValueError("Every sentence needs a reviewed shot")
+        unreviewed = self.connection.execute("""SELECT 1 FROM source JOIN evidence ON source.id=evidence.source_id
+            JOIN sentence_claim ON evidence.claim_id=sentence_claim.claim_id
+            JOIN sentence ON sentence.id=sentence_claim.sentence_id
+            WHERE sentence.revision_id=? AND source.capture_review!='approved' LIMIT 1""", (revision_id,)).fetchone()
+        if unreviewed:
+            raise ValueError("Every cited source must pass capture review")
+        with self.connection:
+            self.connection.execute("UPDATE revision SET status='approved', approved_at=?, approved_by=? WHERE id=?",
+                                    (timestamp(), reviewer, revision_id))
+
+    def manifest(self, revision_id: str) -> dict:
+        revision = self.connection.execute("SELECT * FROM revision WHERE id=?", (revision_id,)).fetchone()
+        if revision is None:
+            raise ValueError("Unknown revision")
+        sentences = self.connection.execute("SELECT * FROM sentence WHERE revision_id=? ORDER BY position", (revision_id,)).fetchall()
+        result = {"revision": dict(revision), "sentences": []}
+        for sentence in sentences:
+            claims = self.connection.execute("""SELECT claim.* FROM claim JOIN sentence_claim
+                ON claim.id=sentence_claim.claim_id WHERE sentence_claim.sentence_id=?""", (sentence["id"],)).fetchall()
+            claim_records = []
+            for claim in claims:
+                evidence = self.connection.execute("""SELECT evidence.*, source.url, source.publisher,
+                    source.snapshot_hash, source.capture_review FROM evidence JOIN source
+                    ON source.id=evidence.source_id WHERE evidence.claim_id=?""", (claim["id"],)).fetchall()
+                claim_records.append({**dict(claim), "evidence": [dict(item) for item in evidence]})
+            shots = self.connection.execute("""SELECT shot.*, asset.path AS asset_path,
+                asset.origin_url, asset.license_text, asset.attribution, asset.review_status
+                FROM shot LEFT JOIN asset ON asset.id=shot.asset_id
+                WHERE shot.sentence_id=? ORDER BY shot.start_ms""", (sentence["id"],)).fetchall()
+            result["sentences"].append({**dict(sentence), "claims": claim_records,
+                                        "shots": [dict(item) for item in shots]})
+        return json.loads(json.dumps(result))
