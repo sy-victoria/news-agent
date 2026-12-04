@@ -55,6 +55,8 @@ def extract_article(url: str) -> dict:
 
             options = webdriver.FirefoxOptions()
             options.add_argument("-headless")
+            if os.environ.get("NEWS_AGENT_FIREFOX_BINARY"):
+                options.binary_location = os.environ["NEWS_AGENT_FIREFOX_BINARY"]
             driver = webdriver.Firefox(options=options)
             try:
                 driver.set_page_load_timeout(30)
