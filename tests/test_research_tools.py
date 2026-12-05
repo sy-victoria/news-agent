@@ -21,7 +21,8 @@ class ResearchToolTests(unittest.TestCase):
                 "The local office opened two temporary shelters at noon and published the addresses. "
                 "Residents can confirm the details through the official notice and telephone line."
                 "</p></article></body></html>")
-        response = Mock(status_code=200, text=html, url="https://example.org/report", is_redirect=False)
+        response = Mock(status_code=200, content=html.encode("utf-8"), headers={"Content-Type": "text/html"},
+                        url="https://example.org/report", is_redirect=False)
         response.raise_for_status.return_value = None
         with tempfile.TemporaryDirectory() as folder:
             with patch.dict(os.environ, {"NEWS_AGENT_EVIDENCE_DIR": folder}):
