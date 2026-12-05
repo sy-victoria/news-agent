@@ -1,4 +1,5 @@
 import contextlib
+import asyncio
 import io
 import json
 import tempfile
@@ -8,9 +9,24 @@ from unittest.mock import patch
 
 from news_agent.cli import main
 from news_agent.episode import EpisodeStore
+from news_agent.research import run
 
 
 class CliTests(unittest.TestCase):
+    def test_unreachable_supplied_url_leaves_other_captures_available_to_research(self):
+        urls = ["https://one.example/report", "https://two.example/report"]
+        capture = {"id": "saved", "url": urls[1], "paragraphs": [{"id": "P1"}]}
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "attempt"
+            with patch("news_agent.research.extract_article", side_effect=[TimeoutError("timeout"), capture]):
+                with patch("news_agent.research.deep_researcher.ainvoke", side_effect=RuntimeError("stop at graph")) as graph:
+                    with self.assertRaisesRegex(RuntimeError, "stop at graph"):
+                        asyncio.run(run("event", output, source_urls=urls))
+            self.assertEqual(json.loads((output / "capture_failures.json").read_text())[0]["url"], urls[0])
+            prompt = graph.call_args.args[0]["messages"][0].content
+            self.assertIn("saved", prompt)
+            self.assertIn(urls[0], prompt)
+
     def test_no_key_search_command_returns_candidates(self):
         with patch("news_agent.cli.news_search") as search:
             search.invoke.return_value = '{"candidates_only":true}'

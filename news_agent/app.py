@@ -117,6 +117,27 @@ def extract_claims(sources: list[dict]) -> list[dict]:
             seen.add(fact_id)
             candidates[fact_id]["evidence"].append({"source_id": source["id"], "quote": quote_text,
                 "stance": finding["stance"], "origin": origin.strip()})
+    # Re-evaluate the proposed quotations in isolation. A copied quote about
+    # the same event can be accurate yet completely irrelevant to the claim.
+    pairs = [(claim, item) for claim in claims for item in claim["evidence"]]
+    for claim in claims:
+        claim["evidence"] = []
+    for offset in range(0, len(pairs), 6):
+        batch = pairs[offset:offset + 6]
+        verdicts = model_json("Judge textual entailment using ONLY the quoted words, independently for each pair. "
+            "entails means every part of the claim follows from the quote; contradicts means the quote explicitly "
+            "disagrees. Related topics, partial matches and missing details are insufficient. "
+            'Return {"verdicts":[{"id":"E1","relation":"entails|contradicts|insufficient"}]}.',
+            {"pairs": [{"id": f"E{i}", "claim": claim["fact"], "quote": item["quote"]}
+                       for i, (claim, item) in enumerate(batch, 1)]})
+        decisions = {}
+        for entry in verdicts.get("verdicts", []):
+            if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+                decisions.setdefault(entry["id"], []).append(entry.get("relation"))
+        for i, (claim, item) in enumerate(batch, 1):
+            relation = decisions.get(f"E{i}", [])
+            if relation in (["entails"], ["contradicts"]):
+                claim["evidence"].append({**item, "stance": "supports" if relation == ["entails"] else "contradicts"})
     return claims
 
 

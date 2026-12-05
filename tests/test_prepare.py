@@ -18,13 +18,18 @@ class PrepareTests(unittest.TestCase):
                      {"evidence": [{"fact_id": "F1", "quote": sources[0]["text"], "stance": "supports", "origin": "A"}]},
                      {"evidence": [{"fact_id": "F1", "quote": "invented quote", "stance": "supports", "origin": "B"},
                                    {"fact_id": "F1", "source_id": "S1", "quote": sources[1]["text"],
-                                    "stance": "supports", "origin": "B"}]}]
+                                    "stance": "supports", "origin": "B"}]},
+                     {"verdicts": [{"id": "E1", "relation": "entails"}, {"id": "E2", "relation": "entails"}]}]
         with patch("news_agent.app.model_json", side_effect=responses) as model:
             facts = verify(extract_claims(sources), sources)
-        self.assertEqual([call.args[1]["source"]["url"] for call in model.call_args_list[1:]],
+        self.assertEqual([call.args[1]["source"]["url"] for call in model.call_args_list[1:3]],
                          [source["url"] for source in sources])
         self.assertEqual(facts[0]["status"], "verified")
         self.assertEqual([item["source_id"] for item in facts[0]["evidence"]], ["S1", "S2"])
+        responses[-1]["verdicts"][1]["relation"] = "insufficient"
+        with patch("news_agent.app.model_json", side_effect=responses):
+            facts = verify(extract_claims(sources), sources)
+        self.assertEqual(facts[0]["status"], "unverified")
 
     def test_research_passages_become_linked_claim_and_sentence(self):
         with tempfile.TemporaryDirectory() as folder:

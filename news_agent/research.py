@@ -48,11 +48,21 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
     with capture_directory(output / "evidence"):
         if source_file:
             capture_user_file(source_file)
+        failed_sources = []
         for url in dict.fromkeys(source_urls or []):
-            snapshot = await asyncio.to_thread(extract_article, url)
+            try:
+                snapshot = await asyncio.to_thread(extract_article, url)
+            except Exception as exc:
+                failed_sources.append({"url": url, "error": type(exc).__name__, "detail": str(exc)})
+                continue
             prompt += ("\nSupplied article saved for this investigation. Use read_passages to inspect it: "
                        + json.dumps({"source_id": snapshot["id"], "url": snapshot["url"],
                                      "first_passage": snapshot["paragraphs"][0]["id"]}, ensure_ascii=False))
+        if failed_sources:
+            (output / "capture_failures.json").write_text(
+                json.dumps(failed_sources, ensure_ascii=False, indent=2), encoding="utf-8")
+            prompt += ("\nThese sources could not be captured. Seek alternative independent reporting: "
+                       + ", ".join(item["url"] for item in failed_sources))
         result = await deep_researcher.ainvoke(
             {"messages": [HumanMessage(content=prompt)]},
             {"configurable": configurable},
