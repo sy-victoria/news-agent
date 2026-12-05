@@ -71,7 +71,15 @@ def card(path: Path, topic: str, text: str, source_label: str, checked: str, ind
             break
     for row, line in enumerate(lines):
         draw.text((180, 450 + row * (size + 18)), line, font=face, fill="white")
-    if chart:
+    if chart and "score" in chart:
+        winner, loser = chart["score"]
+        for row, (label, value) in enumerate((("胜方", winner), ("负方", loser))):
+            y = 782 + row * 31
+            draw.text((180, y - 5), f"{label} {value}", font=font(24), fill="#d6e3ed")
+            if value:
+                draw.rectangle((350, y, 349 + round(1250 * value / winner), y + 16),
+                               fill="#e8b75b" if row == 0 else "#8ba8c8")
+    elif chart:
         draw.rectangle((180, 790, 1680, 815), fill="#425670")
         width = round(1500 * chart["percent"] / 100)
         if width:
@@ -119,7 +127,7 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
         chart = sentence.get("chart")
         card(image, topic, sentence["text"], labels, checked, index, len(sentences), chart)
         storyboard.append({**sentence, "start": round(position, 2), "end": round(position + seconds, 2),
-                           "visual": "占比图" if chart else "文字画面", "image": image.name})
+                           "visual": chart.get("kind", "占比图") if chart else "文字画面", "image": image.name})
         subtitles.append(f"{index}\n{srt_time(position)} --> {srt_time(position + seconds)}\n"
                          f"{sentence['text']}\n")
         position += seconds

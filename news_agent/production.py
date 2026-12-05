@@ -6,7 +6,7 @@ import json
 import re
 import unicodedata
 
-from .episode import EpisodeStore, file_sha256
+from .episode import EpisodeStore, file_sha256, independently_supported
 from .video import render
 
 
@@ -19,9 +19,32 @@ def supported_share(sentence: dict) -> dict | None:
     claim = sentence["claims"][0]
     refs = [e for e in claim["evidence"] if e["stance"] == "supports"
             and text in unicodedata.normalize("NFKC", e["quote"])]
-    if len({e["url"] for e in refs}) < 2 or len({e["origin"] for e in refs}) < 2:
+    if not independently_supported(refs, {e["source_id"]: e["url"] for e in refs}):
         return None
     return {"percent": float(match[1]), "label": text, "claim_id": claim["id"],
+            "passages": [[e["source_id"], e["passage_id"]] for e in refs]}
+
+
+def supported_score(sentence: dict) -> dict | None:
+    """Compare the final score only when the script and separate reports agree."""
+    def winning_score(text):
+        normalized = unicodedata.normalize("NFKC", text)
+        scores = re.findall(r"(?:以|总比分|大比分)\s*(\d{1,2})\s*[比:∶]\s*(\d{1,2})(?:的大比分)?"
+                            r"\s*(?:逆转|战胜|击败|取胜|获胜)", normalized)
+        if len(scores) == 1:
+            winner, loser = map(int, scores[0])
+            if winner > loser:
+                return [winner, loser]
+        return None
+
+    score = winning_score(sentence["text"])
+    if not score or len(sentence["claims"]) != 1:
+        return None
+    claim = sentence["claims"][0]
+    refs = [e for e in claim["evidence"] if e["stance"] == "supports" and winning_score(e["quote"]) == score]
+    if not independently_supported(refs, {e["source_id"]: e["url"] for e in refs}):
+        return None
+    return {"kind": "比分对比", "score": score, "claim_id": claim["id"],
             "passages": [[e["source_id"], e["passage_id"]] for e in refs]}
 
 
@@ -49,7 +72,7 @@ def render_revision(store: EpisodeStore, revision_id: str, topic: str,
                 if source_id not in source_ids:
                     source_ids.append(source_id)
         sentences.append({"text": sentence["text"], "fact_id": sentence["claims"][0]["id"],
-                          "source_ids": source_ids, "chart": supported_share(sentence)})
+                          "source_ids": source_ids, "chart": supported_share(sentence) or supported_score(sentence)})
     render(destination, topic, revision["checked_at"], sentences,
            list(sources.values()), target_seconds, voice)
     storyboard = json.loads((destination / "storyboard.json").read_text(encoding="utf-8"))

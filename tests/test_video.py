@@ -9,10 +9,19 @@ from unittest.mock import patch
 from PIL import Image
 
 from news_agent.video import card, duration, render
-from news_agent.production import supported_share
+from news_agent.production import supported_share, supported_score
 
 
 class VideoTests(unittest.TestCase):
+    def test_score_chart_requires_matching_win_context_in_both_quotes(self):
+        refs = [{"source_id": domain, "url": f"https://{domain}.example", "origin": domain,
+                 "passage_id": "P2", "stance": "supports", "quote": quote}
+                for domain, quote in [("a", "甲以4∶1的大比分击败乙。"), ("b", "甲以4比1战胜乙。")]]
+        sentence = {"text": "甲以4比1击败乙。", "claims": [{"id": "F1", "evidence": refs}]}
+        self.assertEqual(supported_score(sentence)["score"], [4, 1])
+        refs[1]["quote"] = "首局甲4比1领先。"
+        self.assertIsNone(supported_score(sentence))
+
     def test_chart_requires_two_quotes_with_the_same_denominator(self):
         statement = "铁路客流占全部客流的35%"
         refs = [dict(source_id=i, url=f"https://{i}.example", origin=i, passage_id="P1",
