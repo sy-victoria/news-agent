@@ -35,6 +35,7 @@ class CliTests(unittest.TestCase):
         async def fake_research(topic, output, **options):
             self.assertEqual(topic, "Test event")
             self.assertIn("https://example.org/report", options["research_prompt"])
+            self.assertEqual(options["source_urls"], ["https://example.org/report"])
             self.assertEqual(options["search_api"], "none")
             output.mkdir(parents=True)
             (output / "research.json").write_text(json.dumps({"revision_id": "fixture"}))

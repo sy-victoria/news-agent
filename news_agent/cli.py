@@ -12,7 +12,7 @@ from .delivery import export_revision
 from .episode import EpisodeStore
 from .production import render_revision
 from .research import run as run_research
-from .research_tools import extract_article, news_search
+from .research_tools import capture_directory, extract_article, news_search
 
 
 def parser() -> argparse.ArgumentParser:
@@ -64,20 +64,11 @@ def main(argv: list[str] | None = None) -> int:
         print(news_search.invoke({"query": arguments.query, "max_results": arguments.limit}))
         return 0
     if arguments.command == "collect":
-        import os
-
         if arguments.output.exists() and any(arguments.output.iterdir()):
             parser().error("Collection output must be empty")
         arguments.output.mkdir(parents=True, exist_ok=True)
-        previous = os.environ.get("NEWS_AGENT_EVIDENCE_DIR")
-        os.environ["NEWS_AGENT_EVIDENCE_DIR"] = str(arguments.output)
-        try:
+        with capture_directory(arguments.output):
             snapshots = [extract_article(url) for url in arguments.url]
-        finally:
-            if previous is None:
-                os.environ.pop("NEWS_AGENT_EVIDENCE_DIR", None)
-            else:
-                os.environ["NEWS_AGENT_EVIDENCE_DIR"] = previous
         print(json.dumps([{"id": item["id"], "url": item["url"],
                            "passages": len(item["paragraphs"]), "method": item["method"]}
                           for item in snapshots], ensure_ascii=False))
@@ -106,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
         output = arguments.runs_dir / "attempts" / uuid4().hex
         asyncio.run(run_research(topic or "Supplied news material", output,
                                  store_root=arguments.runs_dir, research_prompt=brief,
-                                 source_file=arguments.file,
+                                 source_file=arguments.file, source_urls=arguments.url,
                                  episode_id=arguments.episode_id,
                                  style=arguments.style, duration=arguments.duration,
                                  search_api=arguments.search_api))

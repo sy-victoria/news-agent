@@ -8,6 +8,8 @@ import ipaddress
 import json
 import os
 import socket
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote, urljoin, urlparse
@@ -72,8 +74,20 @@ def news_search(query: str, max_results: int = 10) -> str:
                        "errors": errors}, ensure_ascii=False)
 
 
+_capture_directory: ContextVar[Path | None] = ContextVar("capture_directory", default=None)
+
+
+@contextmanager
+def capture_directory(path: Path):
+    token = _capture_directory.set(path)
+    try:
+        yield
+    finally:
+        _capture_directory.reset(token)
+
+
 def evidence_dir() -> Path:
-    root = Path(os.environ.get("NEWS_AGENT_EVIDENCE_DIR", "runs/research/evidence")).resolve()
+    root = (_capture_directory.get() or Path(os.environ.get("NEWS_AGENT_EVIDENCE_DIR", "runs/research/evidence"))).resolve()
     root.mkdir(parents=True, exist_ok=True)
     return root
 

@@ -14,13 +14,13 @@ from open_deep_research.deep_researcher import deep_researcher
 from .delivery import script_markdown, verification_markdown
 from .episode import EpisodeStore
 from .prepare import prepare_episode
-from .research_tools import capture_user_file
+from .research_tools import capture_directory, capture_user_file, extract_article
 
 
 async def run(topic: str, output: Path, *, store_root: Path | None = None,
               style: str = "flash", duration: int = 90, search_api: str | None = None,
               research_prompt: str | None = None, source_file: Path | None = None,
-              episode_id: str | None = None) -> dict:
+              episode_id: str | None = None, source_urls: list[str] | None = None) -> dict:
     if output.exists() and any(output.iterdir()):
         raise FileExistsError(f"Research output must be empty: {output}")
     output.mkdir(parents=True, exist_ok=True)
@@ -45,11 +45,14 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
         if leads:
             prompt += "\nHistorical source leads (not current evidence; recapture and recheck):\n"
             prompt += "\n".join(f"- {item['url']} (last captured {item['captured_at']})" for item in leads)
-    previous_evidence_dir = os.environ.get("NEWS_AGENT_EVIDENCE_DIR")
-    os.environ["NEWS_AGENT_EVIDENCE_DIR"] = str(output / "evidence")
-    try:
+    with capture_directory(output / "evidence"):
         if source_file:
             capture_user_file(source_file)
+        for url in dict.fromkeys(source_urls or []):
+            snapshot = await asyncio.to_thread(extract_article, url)
+            prompt += ("\nSupplied article saved for this investigation. Use read_passages to inspect it: "
+                       + json.dumps({"source_id": snapshot["id"], "url": snapshot["url"],
+                                     "first_passage": snapshot["paragraphs"][0]["id"]}, ensure_ascii=False))
         result = await deep_researcher.ainvoke(
             {"messages": [HumanMessage(content=prompt)]},
             {"configurable": configurable},
@@ -66,11 +69,6 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
                 verification_markdown(manifest), encoding="utf-8")
         finally:
             store.close()
-    finally:
-        if previous_evidence_dir is None:
-            os.environ.pop("NEWS_AGENT_EVIDENCE_DIR", None)
-        else:
-            os.environ["NEWS_AGENT_EVIDENCE_DIR"] = previous_evidence_dir
     (output / "research.json").write_text(
         json.dumps({"topic": topic, "brief": result.get("research_brief"),
                     "notes": result.get("notes", []), "report": result.get("final_report"),
