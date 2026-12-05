@@ -55,7 +55,8 @@ def wrap(draw: ImageDraw.ImageDraw, text: str, face: ImageFont.FreeTypeFont, wid
     return lines
 
 
-def card(path: Path, topic: str, text: str, source_label: str, checked: str, index: int, total: int) -> None:
+def card(path: Path, topic: str, text: str, source_label: str, checked: str, index: int, total: int,
+         chart: dict | None = None) -> None:
     image = Image.new("RGB", (1920, 1080), "#101d2d")
     draw = ImageDraw.Draw(image)
     draw.rectangle((0, 0, 1920, 16), fill="#e8b75b")
@@ -65,6 +66,12 @@ def card(path: Path, topic: str, text: str, source_label: str, checked: str, ind
     draw.rectangle((110, 430, 1810, 775), fill="#203047")
     for row, line in enumerate(wrap(draw, text, font(66), 1550)[:3]):
         draw.text((180, 475 + row * 92), line, font=font(66), fill="white")
+    if chart:
+        draw.rectangle((180, 790, 1680, 815), fill="#425670")
+        width = round(1500 * chart["percent"] / 100)
+        if width:
+            draw.rectangle((180, 790, 179 + width, 815), fill="#e8b75b")
+        draw.text((1690, 780), "100%", font=font(30), fill="#d6e3ed")
     draw.text((115, 850), f"来源：{source_label}", font=font(35), fill="#d6e3ed")
     draw.text((115, 920), f"核查截止：{checked[:19]} UTC", font=font(28), fill="#9bb2c5")
     draw.text((1715, 920), f"{index}/{total}", font=font(28), fill="#9bb2c5")
@@ -104,9 +111,10 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
     for index, (sentence, seconds) in enumerate(zip(sentences, timings), 1):
         image = work / f"card_{index:03d}.png"
         labels = " / ".join(f"{sid[:8]} {by_id[sid]['publisher']}" for sid in sentence["source_ids"] if sid in by_id)
-        card(image, topic, sentence["text"], labels, checked, index, len(sentences))
+        chart = sentence.get("chart")
+        card(image, topic, sentence["text"], labels, checked, index, len(sentences), chart)
         storyboard.append({**sentence, "start": round(position, 2), "end": round(position + seconds, 2),
-                           "visual": "文字画面", "image": image.name})
+                           "visual": "占比图" if chart else "文字画面", "image": image.name})
         subtitles.append(f"{index}\n{srt_time(position)} --> {srt_time(position + seconds)}\n"
                          f"{sentence['text']}\n")
         position += seconds

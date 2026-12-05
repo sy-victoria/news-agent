@@ -3,9 +3,26 @@
 from __future__ import annotations
 
 import json
+import re
+import unicodedata
 
 from .episode import EpisodeStore
 from .video import render
+
+
+def supported_share(sentence: dict) -> dict | None:
+    """Draw a part-of-whole bar only for a single exact, corroborated share."""
+    text = unicodedata.normalize("NFKC", sentence["text"]).strip().rstrip("。")
+    match = re.fullmatch(r"[^%。，；！？]{1,24}占[^%。，；！？]{1,24}的([0-9]{1,3}(?:\.[0-9]+)?)%", text)
+    if not match or float(match[1]) > 100 or len(sentence["claims"]) != 1:
+        return None
+    claim = sentence["claims"][0]
+    refs = [e for e in claim["evidence"] if e["stance"] == "supports"
+            and text in unicodedata.normalize("NFKC", e["quote"])]
+    if len({e["url"] for e in refs}) < 2 or len({e["origin"] for e in refs}) < 2:
+        return None
+    return {"percent": float(match[1]), "label": text, "claim_id": claim["id"],
+            "passages": [[e["source_id"], e["passage_id"]] for e in refs]}
 
 
 def render_revision(store: EpisodeStore, revision_id: str, topic: str,
@@ -32,7 +49,7 @@ def render_revision(store: EpisodeStore, revision_id: str, topic: str,
                 if source_id not in source_ids:
                     source_ids.append(source_id)
         sentences.append({"text": sentence["text"], "fact_id": sentence["claims"][0]["id"],
-                          "source_ids": source_ids})
+                          "source_ids": source_ids, "chart": supported_share(sentence)})
     render(destination, topic, revision["checked_at"], sentences,
            list(sources.values()), target_seconds, voice)
     storyboard = json.loads((destination / "storyboard.json").read_text(encoding="utf-8"))

@@ -9,9 +9,26 @@ from unittest.mock import patch
 from PIL import Image
 
 from news_agent.video import card, duration, render
+from news_agent.production import supported_share
 
 
 class VideoTests(unittest.TestCase):
+    def test_chart_requires_two_quotes_with_the_same_denominator(self):
+        statement = "铁路客流占全部客流的35%"
+        refs = [dict(source_id=i, url=f"https://{i}.example", origin=i, passage_id="P1",
+                     stance="supports", quote=statement) for i in ["a", "b"]]
+        sentence = dict(text=statement + "。", claims=[dict(id="f", evidence=refs)])
+        chart = supported_share(sentence)
+        self.assertEqual(chart["percent"], 35)
+        self.assertEqual(chart["passages"], [["a", "P1"], ["b", "P1"]])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "chart.png"
+            card(path, "图表验证", statement, "样本", "", 1, 1, chart)
+            with Image.open(path) as img:
+                self.assertNotEqual(img.getpixel((704, 800)), img.getpixel((705, 800)))
+        refs[1]["quote"] = "铁路客流占春运客流的35%"
+        self.assertIsNone(supported_share(sentence))
+
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg required")
     def test_offline_audio_timing_produces_valid_video(self):
         with tempfile.TemporaryDirectory() as folder:
