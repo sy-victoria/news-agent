@@ -30,6 +30,10 @@ class PrepareTests(unittest.TestCase):
         with patch("news_agent.app.model_json", side_effect=responses):
             facts = verify(extract_claims(sources), sources)
         self.assertEqual(facts[0]["status"], "unverified")
+        responses[-1]["verdicts"][1]["relation"] = "contradicts"
+        with patch("news_agent.app.model_json", side_effect=responses):
+            facts = verify(extract_claims(sources), sources)
+        self.assertEqual(facts[0]["status"], "unverified")
 
     def test_research_passages_become_linked_claim_and_sentence(self):
         with tempfile.TemporaryDirectory() as folder:

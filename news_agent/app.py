@@ -136,8 +136,9 @@ def extract_claims(sources: list[dict]) -> list[dict]:
                 decisions.setdefault(entry["id"], []).append(entry.get("relation"))
         for i, (claim, item) in enumerate(batch, 1):
             relation = decisions.get(f"E{i}", [])
-            if relation in (["entails"], ["contradicts"]):
-                claim["evidence"].append({**item, "stance": "supports" if relation == ["entails"] else "contradicts"})
+            expected = "entails" if item["stance"] == "supports" else "contradicts"
+            if relation == [expected]:
+                claim["evidence"].append(item)
     return claims
 
 
