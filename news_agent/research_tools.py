@@ -109,6 +109,7 @@ def capture_screenshot(url: str) -> bytes:
         from selenium.webdriver.firefox.service import Service
 
         options = webdriver.FirefoxOptions()
+        options.page_load_strategy = "eager"
         options.add_argument("-headless")
         if os.environ.get("NEWS_AGENT_FIREFOX_BINARY"):
             options.binary_location = os.environ["NEWS_AGENT_FIREFOX_BINARY"]
@@ -211,6 +212,7 @@ def extract_article(url: str) -> dict:
             from selenium.webdriver.firefox.service import Service
 
             options = webdriver.FirefoxOptions()
+            options.page_load_strategy = "eager"
             options.add_argument("-headless")
             if os.environ.get("NEWS_AGENT_FIREFOX_BINARY"):
                 options.binary_location = os.environ["NEWS_AGENT_FIREFOX_BINARY"]
