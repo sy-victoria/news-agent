@@ -126,7 +126,7 @@ def capture_screenshot(url: str) -> bytes:
                 buttons = driver.find_elements(By.XPATH, f"//button[normalize-space()='{label}']")
                 if len(buttons) == 1 and buttons[0].is_displayed():
                     buttons[0].click()
-            return driver.get_screenshot_as_png()
+            return driver.get_full_page_screenshot_as_png()
         finally:
             driver.quit()
     from playwright.sync_api import sync_playwright
