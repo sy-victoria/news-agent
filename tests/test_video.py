@@ -50,6 +50,11 @@ class VideoTests(unittest.TestCase):
                            [{"text": "A verified sentence.", "fact_id": "F1", "source_ids": ["S1"]}],
                            [{"id": "S1", "publisher": "example.org"}], 60, "fixture")
             self.assertTrue(59.5 <= duration(output / "news.mp4") <= 60.5)
+            subtitle_track = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "s:0",
+                "-show_entries", "stream=codec_name:stream_tags=language", "-of", "json",
+                str(output / "news.mp4")])
+            stream = json.loads(subtitle_track)["streams"][0]
+            self.assertEqual((stream["codec_name"], stream["tags"]["language"]), ("mov_text", "zho"))
             storyboard = json.loads((output / "storyboard.json").read_text(encoding="utf-8"))
             self.assertAlmostEqual(storyboard[0]["end"], 60, delta=0.1)
             subtitles = (output / "subtitles.srt").read_text(encoding="utf-8")

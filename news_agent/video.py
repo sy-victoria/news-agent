@@ -64,8 +64,13 @@ def card(path: Path, topic: str, text: str, source_label: str, checked: str, ind
     for row, line in enumerate(wrap(draw, topic, font(60), 1670)[:2]):
         draw.text((115, 185 + row * 78), line, font=font(60), fill="white")
     draw.rectangle((110, 430, 1810, 775), fill="#203047")
-    for row, line in enumerate(wrap(draw, text, font(66), 1550)[:3]):
-        draw.text((180, 475 + row * 92), line, font=font(66), fill="white")
+    for size in (66, 56, 48, 40):
+        face = font(size)
+        lines = wrap(draw, text, face, 1550)
+        if len(lines) * (size + 18) <= 300:
+            break
+    for row, line in enumerate(lines):
+        draw.text((180, 450 + row * (size + 18)), line, font=face, fill="white")
     if chart:
         draw.rectangle((180, 790, 1680, 815), fill="#425670")
         width = round(1500 * chart["percent"] / 100)
@@ -129,6 +134,8 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
     audio_filters = "".join(f"[{count+i}:a]asetpts=PTS-STARTPTS[a{i}];" for i in range(count))
     concat_inputs = "".join(f"[v{i}][a{i}]" for i in range(count))
     filters = f"{video_filters}{audio_filters}{concat_inputs}concat=n={count}:v=1:a=1[v][a]"
-    command(*args, "-filter_complex", filters, "-map", "[v]", "-map", "[a]",
+    command(*args, "-i", str(out / "subtitles.srt"), "-filter_complex", filters,
+            "-map", "[v]", "-map", "[a]", "-map", f"{2 * count}:s:0",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac",
+            "-c:s", "mov_text", "-metadata:s:s:0", "language=zho",
             "-movflags", "+faststart", str(out / "news.mp4"))
