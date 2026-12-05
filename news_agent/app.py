@@ -82,41 +82,39 @@ def model_json(system: str, payload: dict) -> dict:
     return json.loads(content)
 
 
-def extract_claims(sources: list[dict]) -> list[dict]:
+def extract_claims(sources: list[dict], topic: str = "") -> list[dict]:
     result = model_json("你是中文新闻编辑。通读资料，列出最多12个值得单独核查的中文事实句，"
         "优先各篇独立报道共同提及的时间、地点和观测。各篇资料权重相同。"
         "日期、路径和机制分别成句，避免把多个断言拼在一起。"
-        '返回 {"facts":["事实句","另一事实句"]}。', {"sources": sources})
+        "每句写明主体和动作；记者署名、电头、标题和图注标签本身不可成稿。"
+        '返回 {"facts":["事实句","另一事实句"]}。', {"topic": topic, "sources": sources})
     statements = list(dict.fromkeys(text.strip() for text in result.get("facts", [])
                                     if isinstance(text, str) and text.strip()))[:12]
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
-    candidates = {f"F{i}": claim for i, claim in enumerate(claims, 1)}
     if not claims:
         return []
     for source in sources:
-        findings = model_json("逐项核对候选事实与这一篇原文。判断完整陈述是否由原文直接支持或明确反驳。"
-            "对每项有证据的事实给出一条原文同语言连续逐字引文，不翻译引文。跳过无关、部分支持和出处不明的项。"
-            "origin 写出作出原始观测的机构名称或采访者姓名，转载填被引用的原始渠道。"
-            "每个事实最多一项。"
-            '返回 {"evidence":[{"fact_id":"F1","quote":"原文摘录","stance":"supports","origin":"原始机构"}]}，'
-            "反驳写 contradicts。", {"facts": {k: v["fact"] for k, v in candidates.items()},
-                                     "source": {k: v for k, v in source.items() if k != "id"}})
-        seen = set()
-        for finding in findings.get("evidence", []):
-            if not isinstance(finding, dict):
-                continue
-            fact_id = finding.get("fact_id")
-            quote_text = finding.get("quote")
-            origin = finding.get("origin")
-            if (not isinstance(fact_id, str) or fact_id not in candidates or fact_id in seen
-                    or finding.get("stance") not in ("supports", "contradicts")
-                    or not isinstance(origin, str) or not origin.strip()
-                    or not isinstance(quote_text, str) or len(quote_text.strip()) < 4
-                    or quote_text not in source["text"]):
-                continue
-            seen.add(fact_id)
-            candidates[fact_id]["evidence"].append({"source_id": source["id"], "quote": quote_text,
-                "stance": finding["stance"], "origin": origin.strip()})
+        source_context = {k: v for k, v in source.items() if k != "id"}
+        for claim in claims:
+            findings = model_json("核对给定的唯一一个事实与这一篇原文。判断完整陈述是否由原文直接支持或明确反驳。"
+                "对有证据的事实给出一条原文同语言连续逐字引文，不翻译引文。跳过无关、部分支持和出处不明的项。"
+                "origin 写出作出原始观测的机构名称或采访者姓名，转载填被引用的原始渠道。"
+                '返回 {"evidence":[{"quote":"原文摘录","stance":"supports","origin":"原始机构"}]}，'
+                '反驳写 contradicts。没有直接证据返回 {"evidence":[]}。',
+                {"source": source_context, "claim": claim["fact"]})
+            for finding in findings.get("evidence", []):
+                if not isinstance(finding, dict):
+                    continue
+                quote_text = finding.get("quote")
+                origin = finding.get("origin")
+                if (finding.get("stance") not in ("supports", "contradicts")
+                        or not isinstance(origin, str) or not origin.strip()
+                        or not isinstance(quote_text, str) or len(quote_text.strip()) < 4
+                        or quote_text not in source["text"]):
+                    continue
+                claim["evidence"].append({"source_id": source["id"], "quote": quote_text,
+                    "stance": finding["stance"], "origin": origin.strip()})
+                break
     # Re-evaluate the proposed quotations in isolation. A copied quote about
     # the same event can be accurate yet completely irrelevant to the claim.
     pairs = [(claim, item) for claim in claims for item in claim["evidence"]]

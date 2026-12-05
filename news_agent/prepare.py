@@ -43,7 +43,7 @@ def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
                                  "retrieved": snapshot.get("retrieved") or "",
                                  "text": "\n".join(item["text"] for item in snapshot["paragraphs"])})
 
-    facts = verify(extract_claims(research_sources), research_sources)
+    facts = verify(extract_claims(research_sources, topic=topic), research_sources)
     ledger_claim_ids = {}
     for fact in facts:
         evidence = []
