@@ -88,7 +88,9 @@ def revision_page(revision_id: str, _reviewer: str = Depends(authenticate)) -> s
                     snapshot = store.connection.execute(
                         "SELECT snapshot_path FROM source WHERE id=?", (evidence["source_id"],)).fetchone()
                     screenshot = Path(snapshot["snapshot_path"]).with_suffix(".png") if snapshot else None
-                    lines.append(f"<blockquote>{safe(passage['text'] if passage else '')}</blockquote>")
+                    lines.append(f"<p>用于核查的逐字引文</p><blockquote>{safe(evidence['quote'])}</blockquote>")
+                    lines.append(f"<details><summary>查看引文所在的完整段落</summary>"
+                                 f"<p>{safe(passage['text'] if passage else '')}</p></details>")
                     if screenshot and screenshot.is_file():
                         lines.append(f"<p><a href='/sources/{safe(evidence['source_id'])}/screenshot' target='_blank'>"
                                      "查看采集截图</a></p>")
