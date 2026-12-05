@@ -74,6 +74,14 @@ def card(path: Path, topic: str, text: str, source_label: str, checked: str, ind
 async def speak(sentences: list[dict], work: Path, voice: str) -> list[Path]:
     tracks = []
     for index, sentence in enumerate(sentences, 1):
+        if voice.startswith("espeak:"):
+            language = voice.split(":", 1)[1]
+            path = work / f"voice_{index:03d}.wav"
+            await asyncio.to_thread(subprocess.run,
+                ["espeak-ng", "-v", language, "-b", "1", "-w", str(path), "--stdin"],
+                input=sentence["text"].encode("utf-8"), check=True, timeout=60)
+            tracks.append(path)
+            continue
         path = work / f"voice_{index:03d}.mp3"
         await edge_tts.Communicate(sentence["text"], voice).save(str(path))
         tracks.append(path)

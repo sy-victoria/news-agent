@@ -56,3 +56,4 @@ python -m news_agent --runs-dir runs export REVISION_ID --output output/episode-
 ```
 
 早期 CLI 原型仍保留在 `news_agent/app.py` 供迁移参考；正式入口 `python -m news_agent` 只执行上述版本化流程。
+`render REVISION_ID --voice espeak:cmn` 使用本机 eSpeak NG 合成普通话。将 espeak-ng 加入 PATH 后即可离线生成逐句 WAV，字幕使用各句音频的实测时长。
