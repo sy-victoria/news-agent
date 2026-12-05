@@ -20,7 +20,13 @@ class VerificationTests(unittest.TestCase):
         claim["evidence"].append({"source_id": "S2", "quote": "共有十人获救", "stance": "supports", "origin": "reporter"})
         self.assertEqual(verify([claim], self.sources)[0]["status"], "verified")
 
-    def test_one_page_cannot_count_as_two_sources(self):
+    def test_capture_ids_are_not_independent_origins(self):
+        claim = {"fact": "十人获救", "evidence": [
+            {"source_id": sid, "origin": sid, "quote": "共有十人获救", "stance": "supports"}
+            for sid in ["S1", "S2"]]}
+        self.assertEqual(verify([claim], self.sources)[0]["status"], "unverified")
+
+    def test_single_page_with_two_origins(self):
         sources = [{"id": "S1", "publisher": "example.org", "text": "A report says ten people were rescued."}]
         claim = {"fact": "Ten people were rescued", "evidence": [
             {"source_id": "S1", "quote": "ten people were rescued", "stance": "supports", "origin": "agency-a"},

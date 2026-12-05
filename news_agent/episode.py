@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import hashlib
 import os
+import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -72,6 +73,20 @@ CREATE TABLE IF NOT EXISTS shot (
 
 def timestamp() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def independently_supported(evidence: list[dict], urls: dict[str, str]) -> bool:
+    pairs = set()
+    for item in evidence:
+        origin = (item.get("origin") or "").strip().casefold()
+        url = urls.get(item["source_id"])
+        if (item["stance"] != "supports" or not url or not origin
+                or re.fullmatch(r"(?:source\s*|s)\d+|unknown|n/a|未知|不明", origin)):
+            continue
+        if any(other_origin != origin and other_url != url for other_origin, other_url in pairs):
+            return True
+        pairs.add((origin, url))
+    return False
 
 
 def file_sha256(path: Path) -> str:
@@ -186,14 +201,13 @@ class EpisodeStore:
         if revision is None or revision["status"] != "draft":
             raise ValueError("Claims can only be added to a draft revision")
         claim_id = uuid4().hex
-        supporting = {item["origin"] for item in evidence if item["stance"] == "supports"}
         support_sources = {item["source_id"] for item in evidence if item["stance"] == "supports"}
-        support_urls = {row["url"] for source_id in support_sources
+        support_urls = {source_id: row["url"] for source_id in support_sources
                         if (row := self.connection.execute(
                             "SELECT url FROM source WHERE id=? AND episode_id=?",
                             (source_id, revision["episode_id"])).fetchone()) is not None}
         conflicted = any(item["stance"] == "contradicts" for item in evidence)
-        status = "conflict" if conflicted else "verified" if len(supporting) >= 2 and len(support_urls) >= 2 else "unverified"
+        status = "conflict" if conflicted else "verified" if independently_supported(evidence, support_urls) else "unverified"
         with self.connection:
             self.connection.execute("INSERT INTO claim VALUES (?, ?, ?, ?, ?, ?)",
                                     (claim_id, revision_id, statement, status,

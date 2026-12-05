@@ -21,7 +21,8 @@ class PrepareTests(unittest.TestCase):
                                     "stance": "supports", "origin": "B"}]}]
         with patch("news_agent.app.model_json", side_effect=responses) as model:
             facts = verify(extract_claims(sources), sources)
-        self.assertEqual([call.args[1]["source"]["id"] for call in model.call_args_list[1:]], ["S1", "S2"])
+        self.assertEqual([call.args[1]["source"]["url"] for call in model.call_args_list[1:]],
+                         [source["url"] for source in sources])
         self.assertEqual(facts[0]["status"], "verified")
         self.assertEqual([item["source_id"] for item in facts[0]["evidence"]], ["S1", "S2"])
 

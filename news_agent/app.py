@@ -14,6 +14,7 @@ from xml.etree import ElementTree
 
 import requests
 from bs4 import BeautifulSoup
+from .episode import independently_supported
 
 USER_AGENT = "news-agent/1.0 (research and attribution)"
 TIMEOUT = 20
@@ -83,7 +84,8 @@ def model_json(system: str, payload: dict) -> dict:
 
 def extract_claims(sources: list[dict]) -> list[dict]:
     result = model_json("你是中文新闻编辑。通读资料，列出最多12个值得单独核查的中文事实句，"
-        "包括事件时间、地点、观测和有出处的背景；每个候选句只表达一个事实。"
+        "优先各篇独立报道共同提及的时间、地点和观测。各篇资料权重相同。"
+        "日期、路径和机制分别成句，避免把多个断言拼在一起。"
         '返回 {"facts":["事实句","另一事实句"]}。', {"sources": sources})
     statements = list(dict.fromkeys(text.strip() for text in result.get("facts", [])
                                     if isinstance(text, str) and text.strip()))[:12]
@@ -94,9 +96,11 @@ def extract_claims(sources: list[dict]) -> list[dict]:
     for source in sources:
         findings = model_json("逐项核对候选事实与这一篇原文。判断完整陈述是否由原文直接支持或明确反驳。"
             "对每项有证据的事实给出一条原文同语言连续逐字引文，不翻译引文。跳过无关、部分支持和出处不明的项。"
-            "origin 填原始观测机构或采访者，转载填被引用的原始渠道。每个事实最多一项。"
+            "origin 写出作出原始观测的机构名称或采访者姓名，转载填被引用的原始渠道。"
+            "每个事实最多一项。"
             '返回 {"evidence":[{"fact_id":"F1","quote":"原文摘录","stance":"supports","origin":"原始机构"}]}，'
-            "反驳写 contradicts。", {"facts": {k: v["fact"] for k, v in candidates.items()}, "source": source})
+            "反驳写 contradicts。", {"facts": {k: v["fact"] for k, v in candidates.items()},
+                                     "source": {k: v for k, v in source.items() if k != "id"}})
         seen = set()
         for finding in findings.get("evidence", []):
             if not isinstance(finding, dict):
@@ -126,14 +130,12 @@ def verify(claims: list[dict], sources: list[dict]) -> list[dict]:
             quote_text = item.get("quote", "").strip()
             if not source or len(quote_text) < 4 or quote_text not in source["text"]:
                 continue
-            origin = item.get("origin", "").strip().casefold() or source["publisher"].casefold()
+            origin = (item.get("origin") or "").strip().casefold()
             evidence.append({"source_id": source["id"], "quote": quote_text,
                              "stance": item.get("stance"), "origin": origin})
-        supporting = {e["origin"] for e in evidence if e["stance"] == "supports"}
-        support_urls = {by_id[e["source_id"]].get("url") or e["source_id"]
-                        for e in evidence if e["stance"] == "supports"}
+        support_urls = {sid: source.get("url") or sid for sid, source in by_id.items()}
         conflicts = [e for e in evidence if e["stance"] == "contradicts"]
-        approved = len(supporting) >= 2 and len(support_urls) >= 2 and not conflicts
+        approved = independently_supported(evidence, support_urls) and not conflicts
         verified.append({"id": f"F{len(verified)+1}", "fact": claim.get("fact", ""),
                          "key": bool(claim.get("key", True)), "evidence": evidence,
                          "confidence": "high" if approved else "low",
