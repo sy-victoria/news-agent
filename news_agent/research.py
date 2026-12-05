@@ -72,6 +72,7 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
     (output / "research.json").write_text(
         json.dumps({"topic": topic, "brief": result.get("research_brief"),
                     "notes": result.get("notes", []), "report": result.get("final_report"),
+                    "report_status": "unverified_research_notes",
                     "episode_id": episode_id, "revision_id": revision_id},
                    ensure_ascii=False, indent=2), encoding="utf-8")
     return result

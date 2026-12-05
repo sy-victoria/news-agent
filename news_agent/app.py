@@ -82,12 +82,38 @@ def model_json(system: str, payload: dict) -> dict:
 
 
 def extract_claims(sources: list[dict]) -> list[dict]:
-    result = model_json("你是严格的新闻事实核查员。将资料拆成最多12条有报道价值、可单独核查的事实。"
-        "只返回JSON对象，格式为 {\"claims\":[{\"fact\":\"...\",\"key\":true,"
-        "\"evidence\":[{\"source_id\":\"S1\",\"quote\":\"来源中的逐字短摘录\",\"stance\":\"supports|contradicts\","
-        "\"origin\":\"该报道依赖的原始发布机构或原始采访，未知时填发布方\"}]}]}。"
-        "同一原始通报的转载应填相同origin。不得编造引文，不能确定则省略证据。", {"sources": sources})
-    return result.get("claims", [])
+    result = model_json("你是中文新闻编辑。通读资料，列出最多12个值得单独核查的中文事实句，"
+        "包括事件时间、地点、观测和有出处的背景；每个候选句只表达一个事实。"
+        '返回 {"facts":["事实句","另一事实句"]}。', {"sources": sources})
+    statements = list(dict.fromkeys(text.strip() for text in result.get("facts", [])
+                                    if isinstance(text, str) and text.strip()))[:12]
+    claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
+    candidates = {f"F{i}": claim for i, claim in enumerate(claims, 1)}
+    if not claims:
+        return []
+    for source in sources:
+        findings = model_json("逐项核对候选事实与这一篇原文。判断完整陈述是否由原文直接支持或明确反驳。"
+            "对每项有证据的事实给出一条原文同语言连续逐字引文，不翻译引文。跳过无关、部分支持和出处不明的项。"
+            "origin 填原始观测机构或采访者，转载填被引用的原始渠道。每个事实最多一项。"
+            '返回 {"evidence":[{"fact_id":"F1","quote":"原文摘录","stance":"supports","origin":"原始机构"}]}，'
+            "反驳写 contradicts。", {"facts": {k: v["fact"] for k, v in candidates.items()}, "source": source})
+        seen = set()
+        for finding in findings.get("evidence", []):
+            if not isinstance(finding, dict):
+                continue
+            fact_id = finding.get("fact_id")
+            quote_text = finding.get("quote")
+            origin = finding.get("origin")
+            if (not isinstance(fact_id, str) or fact_id not in candidates or fact_id in seen
+                    or finding.get("stance") not in ("supports", "contradicts")
+                    or not isinstance(origin, str) or not origin.strip()
+                    or not isinstance(quote_text, str) or len(quote_text.strip()) < 4
+                    or quote_text not in source["text"]):
+                continue
+            seen.add(fact_id)
+            candidates[fact_id]["evidence"].append({"source_id": source["id"], "quote": quote_text,
+                "stance": finding["stance"], "origin": origin.strip()})
+    return claims
 
 
 def verify(claims: list[dict], sources: list[dict]) -> list[dict]:

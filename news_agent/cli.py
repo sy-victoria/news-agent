@@ -101,7 +101,9 @@ def main(argv: list[str] | None = None) -> int:
                                  episode_id=arguments.episode_id,
                                  style=arguments.style, duration=arguments.duration,
                                  search_api=arguments.search_api))
-        print((output / "research.json").read_text(encoding="utf-8"))
+        summary = json.loads((output / "research.json").read_text(encoding="utf-8"))
+        print(json.dumps({"episode_id": summary.get("episode_id"), "revision_id": summary.get("revision_id"),
+                          "attempt_dir": str(output), "status": "awaiting_review"}, ensure_ascii=False))
         return 0
     if arguments.command == "review":
         import os

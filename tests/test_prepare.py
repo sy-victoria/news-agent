@@ -6,10 +6,25 @@ from pathlib import Path
 from unittest.mock import patch
 
 from news_agent.episode import EpisodeStore
+from news_agent.app import extract_claims, verify
 from news_agent.prepare import prepare_episode
 
 
 class PrepareTests(unittest.TestCase):
+    def test_each_source_checks_the_same_candidate_and_owns_its_citation(self):
+        sources = [{"id": "S1", "url": "https://a.example", "text": "Eclipse observed on April 8."},
+                   {"id": "S2", "url": "https://b.example", "text": "April 8 was eclipse day."}]
+        responses = [{"facts": ["4月8日发生日食。"]},
+                     {"evidence": [{"fact_id": "F1", "quote": sources[0]["text"], "stance": "supports", "origin": "A"}]},
+                     {"evidence": [{"fact_id": "F1", "quote": "invented quote", "stance": "supports", "origin": "B"},
+                                   {"fact_id": "F1", "source_id": "S1", "quote": sources[1]["text"],
+                                    "stance": "supports", "origin": "B"}]}]
+        with patch("news_agent.app.model_json", side_effect=responses) as model:
+            facts = verify(extract_claims(sources), sources)
+        self.assertEqual([call.args[1]["source"]["id"] for call in model.call_args_list[1:]], ["S1", "S2"])
+        self.assertEqual(facts[0]["status"], "verified")
+        self.assertEqual([item["source_id"] for item in facts[0]["evidence"]], ["S1", "S2"])
+
     def test_research_passages_become_linked_claim_and_sentence(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
