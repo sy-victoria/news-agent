@@ -77,6 +77,15 @@ def export_revision(store: EpisodeStore, revision_id: str, destination: Path) ->
         (staging / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         shutil.copy2(video, staging / "news.mp4")
         shutil.copy2(subtitles, staging / "subtitles.srt")
+        for sentence in manifest["sentences"]:
+            for shot in sentence["shots"]:
+                visual = shot.get("generated_visual")
+                if visual:
+                    target = staging / visual["path"]
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(video.parent / visual["path"], target)
+                    if file_sha256(target) != visual["sha256"]:
+                        raise ValueError("Generated image differs from its rendered version")
         for name, field in [("news.mp4", "video_sha256"), ("subtitles.srt", "subtitles_sha256")]:
             if file_sha256(staging / name) != revision[field]:
                 raise ValueError(f"File differs from approved version: {name}")

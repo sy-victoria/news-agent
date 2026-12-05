@@ -89,6 +89,9 @@ class EpisodeStore:
         self.connection = sqlite3.connect(self.root / "episodes.sqlite3")
         self.connection.row_factory = sqlite3.Row
         self.connection.executescript(SCHEMA)
+        self.connection.execute("""CREATE TABLE IF NOT EXISTS generated_visual (
+            shot_id TEXT PRIMARY KEY REFERENCES shot(id), path TEXT NOT NULL,
+            sha256 TEXT NOT NULL, kind TEXT NOT NULL, chart_json TEXT NOT NULL)""")
         columns = {row["name"] for row in self.connection.execute("PRAGMA table_info(evidence)")}
         if "origin_review" not in columns:
             with self.connection:
@@ -364,6 +367,15 @@ class EpisodeStore:
                 asset.origin_url, asset.license_text, asset.attribution, asset.review_status
                 FROM shot LEFT JOIN asset ON asset.id=shot.asset_id
                 WHERE shot.sentence_id=? ORDER BY shot.start_ms""", (sentence["id"],)).fetchall()
+            shot_records = []
+            for shot in shots:
+                record = dict(shot)
+                visual = self.connection.execute("SELECT * FROM generated_visual WHERE shot_id=?", (shot["id"],)).fetchone()
+                if visual:
+                    record["generated_visual"] = {"path": visual["path"], "sha256": visual["sha256"],
+                        "kind": visual["kind"], "chart": json.loads(visual["chart_json"]),
+                        "rights_basis": "本期程序自制图形", "attribution": "news-agent"}
+                shot_records.append(record)
             result["sentences"].append({**dict(sentence), "claims": [claims_by_id[item["claim_id"]] for item in claim_ids],
-                                        "shots": [dict(item) for item in shots]})
+                                        "shots": shot_records})
         return json.loads(json.dumps(result))

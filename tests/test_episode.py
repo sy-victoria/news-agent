@@ -70,8 +70,11 @@ class EpisodeTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "rendered video"):
                     store.approve_revision(revision_id, "editor")
                 def fake_render(destination, _topic, _checked, sentences, _sources, _target, _voice):
+                    (destination / "render_work").mkdir()
+                    (destination / "render_work/card_001.png").write_bytes(b"test-image")
                     (destination / "storyboard.json").write_text(json.dumps([{
-                        "start": 0, "end": 4, "source_ids": sentences[0]["source_ids"]}]), encoding="utf-8")
+                        "start": 0, "end": 4, "source_ids": sentences[0]["source_ids"],
+                        "visual": "文字画面", "image": "card_001.png"}]), encoding="utf-8")
                     (destination / "news.mp4").write_bytes(b"test-video")
                     (destination / "subtitles.srt").write_text(
                         "1\n00:00:00,000 --> 00:00:04,000\n安置点已经开放。\n", encoding="utf-8")
@@ -109,7 +112,14 @@ class EpisodeTests(unittest.TestCase):
                 self.assertIn("安置点仍未开放", report)
                 self.assertTrue((delivered / "manifest.json").is_file())
                 self.assertTrue((delivered / "subtitles.srt").is_file())
+                visual = manifest["sentences"][0]["shots"][0]["generated_visual"]
+                self.assertEqual(hashlib.sha256((delivered / visual["path"]).read_bytes()).hexdigest(), visual["sha256"])
                 media_dir = store.root / episode_id / "revisions" / revision_id
+                (media_dir / visual["path"]).write_bytes(b"replacement-image")
+                with self.assertRaisesRegex(ValueError, "Generated image differs"):
+                    export_revision(store, revision_id, Path(folder) / "modified-image")
+                self.assertFalse((Path(folder) / "modified-image").exists())
+                (media_dir / visual["path"]).write_bytes((delivered / visual["path"]).read_bytes())
                 for name in ["news.mp4", "subtitles.srt"]:
                     with self.subTest(name=name):
                         (media_dir / name).write_bytes(b"replacement")

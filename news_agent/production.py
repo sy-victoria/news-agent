@@ -6,7 +6,7 @@ import json
 import re
 import unicodedata
 
-from .episode import EpisodeStore
+from .episode import EpisodeStore, file_sha256
 from .video import render
 
 
@@ -53,6 +53,16 @@ def render_revision(store: EpisodeStore, revision_id: str, topic: str,
     render(destination, topic, revision["checked_at"], sentences,
            list(sources.values()), target_seconds, voice)
     storyboard = json.loads((destination / "storyboard.json").read_text(encoding="utf-8"))
-    for sentence, shot in zip(manifest["sentences"], storyboard, strict=True):
-        store.add_shot(revision_id, sentence["id"], round(shot["start"] * 1000),
-                       round(shot["end"] * 1000), ", ".join(source_id[:8] for source_id in shot["source_ids"]))
+    for index, (sentence, shot) in enumerate(zip(manifest["sentences"], storyboard, strict=True), start=1):
+        image_name = f"card_{index:03d}.png"
+        if shot["image"] != image_name:
+            raise ValueError("Unexpected storyboard image for this sentence")
+        relative_path = f"render_work/{image_name}"
+        digest = file_sha256(destination / relative_path)
+        shot_id = store.add_shot(revision_id, sentence["id"], round(shot["start"] * 1000),
+                                 round(shot["end"] * 1000), ", ".join(source_id[:8] for source_id in shot["source_ids"]))
+        with store.connection:
+            store.connection.execute("""INSERT OR REPLACE INTO generated_visual
+                (shot_id, path, sha256, kind, chart_json) VALUES (?, ?, ?, ?, ?)""",
+                (shot_id, relative_path, digest, shot["visual"],
+                 json.dumps(shot.get("chart"), ensure_ascii=False)))
