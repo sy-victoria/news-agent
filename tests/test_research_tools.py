@@ -78,7 +78,8 @@ class ResearchToolTests(unittest.TestCase):
         html = "<html><head><title>事件通报</title></head><body><article><h1>事件通报</h1>" + "".join(
             f"<p>这是第{i}段官方通报，包含地点、时间及相应处置情况，供核查人员逐段核对原始信息。</p>"
             for i in range(4)) + "</article></body></html>"
-        response = Mock(status_code=200, text=html, url="https://example.org/article",
+        response = Mock(status_code=200, content=html.encode("utf-8"), headers={"Content-Type": "text/html"},
+                        url="https://example.org/article",
                         is_redirect=False)
         response.raise_for_status.return_value = None
         with tempfile.TemporaryDirectory() as folder:

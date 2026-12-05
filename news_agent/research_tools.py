@@ -17,6 +17,7 @@ from xml.etree import ElementTree
 
 import requests
 import trafilatura
+from bs4 import UnicodeDammit
 from langchain_core.tools import tool
 
 DISMISS_LABELS = ["关闭", "拒绝", "稍后再说", "展开全文", "Close", "Reject"]
@@ -202,7 +203,14 @@ def extract_article(url: str) -> dict:
     response.raise_for_status()
     if response.is_redirect:
         raise ValueError("Too many redirects")
-    html = response.text
+    # requests defaults text/html without a charset to Latin-1. Decode the
+    # original bytes so the page's BOM and HTML charset remain available.
+    encoding = requests.utils.get_encoding_from_headers(response.headers)
+    preferred = [encoding] if encoding and "charset=" in response.headers.get("Content-Type", "").lower() else []
+    decoded = UnicodeDammit(response.content, known_definite_encodings=preferred, is_html=True)
+    html = decoded.unicode_markup
+    if html is None:
+        raise ValueError("Article encoding could not be decoded")
     extraction_method = "http"
     article = trafilatura.extract(html, output_format="json", with_metadata=True, include_tables=True)
     if not article or len(json.loads(article).get("text", "")) < 80:
