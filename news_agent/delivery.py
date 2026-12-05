@@ -7,7 +7,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from .episode import EpisodeStore
+from .episode import EpisodeStore, file_sha256
 
 
 def script_markdown(manifest: dict) -> str:
@@ -77,6 +77,9 @@ def export_revision(store: EpisodeStore, revision_id: str, destination: Path) ->
         (staging / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         shutil.copy2(video, staging / "news.mp4")
         shutil.copy2(subtitles, staging / "subtitles.srt")
+        for name, field in [("news.mp4", "video_sha256"), ("subtitles.srt", "subtitles_sha256")]:
+            if file_sha256(staging / name) != revision[field]:
+                raise ValueError(f"File differs from approved version: {name}")
         staging.rename(destination)
     except Exception:
         shutil.rmtree(staging)

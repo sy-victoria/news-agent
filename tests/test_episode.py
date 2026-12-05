@@ -109,6 +109,14 @@ class EpisodeTests(unittest.TestCase):
                 self.assertIn("安置点仍未开放", report)
                 self.assertTrue((delivered / "manifest.json").is_file())
                 self.assertTrue((delivered / "subtitles.srt").is_file())
+                media_dir = store.root / episode_id / "revisions" / revision_id
+                for name in ["news.mp4", "subtitles.srt"]:
+                    with self.subTest(name=name):
+                        (media_dir / name).write_bytes(b"replacement")
+                        with self.assertRaisesRegex(ValueError, "differs from approved"):
+                            export_revision(store, revision_id, Path(folder) / "modified")
+                        self.assertFalse((Path(folder) / "modified").exists())
+                        (media_dir / name).write_bytes((delivered / name).read_bytes())
                 with self.assertRaises(ValueError):
                     store.add_sentence(revision_id, 2, "新句子。", [claim_id])
                 store.review_capture(source_ids[0], False, "截图含弹窗")

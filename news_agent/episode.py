@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS episode (
 CREATE TABLE IF NOT EXISTS revision (
     id TEXT PRIMARY KEY, episode_id TEXT NOT NULL REFERENCES episode(id),
     created_at TEXT NOT NULL, checked_at TEXT, status TEXT NOT NULL DEFAULT 'draft',
-    approved_at TEXT, approved_by TEXT
+    approved_at TEXT, approved_by TEXT, video_sha256 TEXT, subtitles_sha256 TEXT
 );
 CREATE TABLE IF NOT EXISTS source (
     id TEXT PRIMARY KEY, episode_id TEXT NOT NULL REFERENCES episode(id),
@@ -74,6 +74,14 @@ def timestamp() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 class EpisodeStore:
     def __init__(self, root: Path):
         self.root = Path(root)
@@ -93,6 +101,12 @@ class EpisodeStore:
                 self.connection.execute("ALTER TABLE sentence ADD COLUMN reviewed_at TEXT")
             if "reviewed_by" not in sentence_columns:
                 self.connection.execute("ALTER TABLE sentence ADD COLUMN reviewed_by TEXT")
+            revision_columns = {row["name"] for row in self.connection.execute("PRAGMA table_info(revision)")}
+            if "video_sha256" not in revision_columns:
+                self.connection.execute("ALTER TABLE revision ADD COLUMN video_sha256 TEXT")
+                self.connection.execute("ALTER TABLE revision ADD COLUMN subtitles_sha256 TEXT")
+                self.connection.execute("""UPDATE revision SET status='draft', approved_at=NULL, approved_by=NULL
+                    WHERE status='approved'""")
 
     def close(self) -> None:
         self.connection.close()
@@ -326,8 +340,9 @@ class EpisodeStore:
             if now - captured_at > maximum_age:
                 raise ValueError("A cited source is stale and must be recaptured")
         with self.connection:
-            self.connection.execute("UPDATE revision SET status='approved', approved_at=?, approved_by=? WHERE id=?",
-                                    (timestamp(), reviewer, revision_id))
+            self.connection.execute("""UPDATE revision SET status='approved', approved_at=?, approved_by=?,
+                video_sha256=?, subtitles_sha256=? WHERE id=?""",
+                (timestamp(), reviewer, file_sha256(video), file_sha256(subtitles), revision_id))
 
     def manifest(self, revision_id: str) -> dict:
         revision = self.connection.execute("SELECT * FROM revision WHERE id=?", (revision_id,)).fetchone()
