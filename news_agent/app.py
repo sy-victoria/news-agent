@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from itertools import combinations
 import json
 import os
 import re
@@ -82,13 +83,52 @@ def model_json(system: str, payload: dict) -> dict:
     return json.loads(content)
 
 
+def paired_passages(sources: list[dict], limit: int = 12) -> list[tuple[str, str]]:
+    """Retrieve comparable passages for proposing claims, before verification."""
+    documents = []
+    for source in sources:
+        paragraphs = []
+        for paragraph in source["text"].splitlines():
+            if not 16 <= len(paragraph) <= 2000:
+                continue
+            normalized = re.sub(r"(?<=\d)\s*[∶:：比]\s*(?=\d)", "比", paragraph.casefold())
+            tokens = set(re.findall(r"[a-z0-9]+", normalized))
+            tokens.update(re.findall(r"(?=([\u3400-\u9fff]{2}))", normalized))
+            if tokens:
+                paragraphs.append((paragraph, tokens))
+        documents.append(paragraphs)
+    matches = []
+    for first, second in combinations(documents, 2):
+        for left, a in first:
+            for right, b in second:
+                overlap = len(a & b)
+                similarity = overlap / len(a | b)
+                if overlap >= 5 and 0.08 <= similarity < 0.8:
+                    matches.append((similarity, left, right))
+    result, used = [], set()
+    for _, left, right in sorted(matches, key=lambda match: match[0], reverse=True):
+        if left in used or right in used:
+            continue
+        used.update((left, right))
+        result.append((left, right))
+        if len(result) == limit:
+            break
+    return result
+
+
 def extract_claims(sources: list[dict], topic: str = "") -> list[dict]:
     result = model_json("你是中文新闻编辑。通读资料，列出最多12个值得单独核查的中文事实句，"
         "优先各篇独立报道共同提及的时间、地点和观测。各篇资料权重相同。"
         "日期、路径和机制分别成句，避免把多个断言拼在一起。"
         "每句写明主体和动作；记者署名、电头、标题和图注标签本身不可成稿。"
         '返回 {"facts":["事实句","另一事实句"]}。', {"topic": topic, "sources": sources})
-    statements = list(dict.fromkeys(text.strip() for text in result.get("facts", [])
+    shared = []
+    for left, right in paired_passages(sources):
+        proposal = model_json("为给定新闻主题写一个具体而简短的中文事实句。只取两段报道明确共有的最重要信息。"
+            "每句只写一个动作或一个结果，写明主体。不一致或无交集时返回空字符串。"
+            '只返回 {"fact":"一句话"}。', {"topic": topic, "passage_a": left, "passage_b": right})
+        shared.append(proposal.get("fact"))
+    statements = list(dict.fromkeys(text.strip() for text in [*shared, *result.get("facts", [])]
                                     if isinstance(text, str) and text.strip()))[:12]
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
     if not claims:

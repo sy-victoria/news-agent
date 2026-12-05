@@ -6,11 +6,17 @@ from pathlib import Path
 from unittest.mock import patch
 
 from news_agent.episode import EpisodeStore
-from news_agent.app import extract_claims, verify
+from news_agent.app import extract_claims, paired_passages, verify
 from news_agent.prepare import prepare_episode
 
 
 class PrepareTests(unittest.TestCase):
+    def test_shared_news_leads_skip_exact_reprints(self):
+        left = "比赛进行到第三局时，中国选手顶住压力，以十一比九赢得这一局。"
+        right = "第三局比赛中，中国选手在比分落后时顶住压力，最后以十一比九取胜。"
+        self.assertEqual(paired_passages([{"text": left}, {"text": left}]), [])
+        self.assertEqual(paired_passages([{"text": left}, {"text": right}]), [(left, right)])
+
     def test_each_source_checks_the_same_candidate_and_owns_its_citation(self):
         sources = [{"id": "S1", "url": "https://a.example", "text": "Eclipse observed on April 8."},
                    {"id": "S2", "url": "https://b.example", "text": "April 8 was eclipse day."}]
