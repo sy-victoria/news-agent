@@ -13,6 +13,29 @@ from news_agent.research import run
 
 
 class CliTests(unittest.TestCase):
+    def test_research_followup_only_rechecks_new_sources(self):
+        for found_new in [False, True]:
+            with self.subTest(found_new=found_new), tempfile.TemporaryDirectory() as folder:
+                output = Path(folder) / "attempt"
+                seen = []
+                async def graph(state, _config):
+                    seen.append(state["messages"][0].content)
+                    captures = output / "evidence"
+                    captures.mkdir(exist_ok=True)
+                    url = "new" if found_new and len(seen) == 2 else "original"
+                    (captures / f"{url}.json").write_text(json.dumps({"url": f"https://{url}.example"}))
+                    return {}
+                def prepare(topic, _captures, store, *, episode_id=None, **_opts):
+                    return (episode_id, store.new_revision(episode_id)) if episode_id else store.new_episode(topic)
+                with patch("news_agent.research.deep_researcher.ainvoke", side_effect=graph):
+                    with patch("news_agent.research.prepare_episode", side_effect=prepare) as checked:
+                        asyncio.run(run("event", output))
+                summary = json.loads((output / "research.json").read_text())
+                self.assertEqual(len(seen), 2)
+                self.assertIn("https://original.example", seen[1])
+                self.assertEqual(checked.call_count, 2 if found_new else 1)
+                self.assertEqual(summary["status"], "insufficient_evidence")
+
     def test_unreachable_supplied_url_leaves_other_captures_available_to_research(self):
         urls = ["https://one.example/report", "https://two.example/report"]
         capture = {"id": "saved", "url": urls[1], "paragraphs": [{"id": "P1"}]}

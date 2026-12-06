@@ -17,6 +17,10 @@ from .prepare import prepare_episode
 from .research_tools import capture_directory, capture_user_file, extract_article
 
 
+def captured_urls(folder: Path) -> set[str]:
+    return {json.loads(path.read_text(encoding="utf-8"))["url"] for path in folder.glob("*.json")}
+
+
 async def run(topic: str, output: Path, *, store_root: Path | None = None,
               style: str = "flash", duration: int = 90, search_api: str | None = None,
               research_prompt: str | None = None, source_file: Path | None = None,
@@ -73,6 +77,30 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
                                                       style=style, duration=duration,
                                                       episode_id=episode_id)
             manifest = store.manifest(revision_id)
+            # Give the supervisor one evidence-driven follow-up. Preserve the
+            # original draft if discovery fails or yields only repeat URLs.
+            recovery = None
+            chars = sum(len(sentence["text"]) for sentence in manifest["sentences"])
+            if chars < duration * 2:
+                folder = output / "evidence"
+                before = captured_urls(folder)
+                gaps = [c["statement"] for c in manifest["claims"] if c["status"] != "verified"]
+                recovery = {"previous_revision": revision_id, "candidate_chars": chars,
+                            "new_urls": [], "unresolved_claims": gaps}
+                followup = (f"调查主题：{topic}。当前可追溯稿件约 {chars} 字。"
+                            "寻找并实际调用 capture_source 保存新的独立原始报道，优先补查下列事实。"
+                            "核对已知报道的原始出处，勿重复采集同一通稿。\n"
+                            + json.dumps({"existing_urls": sorted(before), "claims": gaps[:12]}, ensure_ascii=False))
+                try:
+                    await deep_researcher.ainvoke({"messages": [HumanMessage(content=followup)]},
+                                                  {"configurable": configurable})
+                except Exception as exc:
+                    recovery["error"] = f"{type(exc).__name__}: {exc}"
+                recovery["new_urls"] = sorted(captured_urls(folder) - before)
+                if recovery["new_urls"]:
+                    episode_id, revision_id = prepare_episode(topic, folder, store, style=style,
+                                                              duration=duration, episode_id=episode_id)
+                    manifest = store.manifest(revision_id)
             verified_count = sum(claim["status"] == "verified" for claim in manifest["claims"])
             status = "awaiting_review"
             if not manifest["sentences"]:
@@ -87,6 +115,7 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
         json.dumps({"topic": topic, "brief": result.get("research_brief"),
                     "notes": result.get("notes", []), "report": result.get("final_report"),
                     "report_status": "unverified_research_notes",
+                    "followup": recovery,
                     "status": status, "verified_claims": verified_count, "script_sentences": len(manifest["sentences"]),
                     "episode_id": episode_id, "revision_id": revision_id},
                    ensure_ascii=False, indent=2), encoding="utf-8")
