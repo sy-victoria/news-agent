@@ -17,7 +17,7 @@ class VideoTests(unittest.TestCase):
         refs = [{"source_id": domain, "url": f"https://{domain}.example", "origin": domain,
                  "passage_id": "P2", "stance": "supports", "quote": quote}
                 for domain, quote in [("a", "甲以4∶1的大比分击败乙。"), ("b", "甲以4比1战胜乙。")]]
-        sentence = {"text": "甲以4比1击败乙。", "claims": [{"id": "F1", "evidence": refs}]}
+        sentence = {"text": "甲以4比1的比分击败乙。", "claims": [{"id": "F1", "evidence": refs}]}
         self.assertEqual(supported_score(sentence)["score"], [4, 1])
         refs[1]["quote"] = "首局甲4比1领先。"
         self.assertIsNone(supported_score(sentence))

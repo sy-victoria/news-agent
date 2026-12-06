@@ -124,10 +124,14 @@ def extract_claims(sources: list[dict], topic: str = "") -> list[dict]:
         '返回 {"facts":["事实句","另一事实句"]}。', {"topic": topic, "sources": sources})
     shared = []
     for left, right in paired_passages(sources):
-        proposal = model_json("为给定新闻主题写一个具体而简短的中文事实句。只取两段报道明确共有的最重要信息。"
+        proposal = model_json("为给定新闻主题写一个具体而简短的中文事实句。只取两段报道共同明确支持的信息。"
             "每句只写一个动作或一个结果，写明主体。不一致或无交集时返回空字符串。"
-            '只返回 {"fact":"一句话"}。', {"topic": topic, "passage_a": left, "passage_b": right})
-        shared.append(proposal.get("fact"))
+            "优先选择已有选题未涵盖的细节；同义改写不能作为新事实。"
+            '只返回 {"fact":"一句话"}。', {"topic": topic, "already_covered": shared,
+                                        "passage_a": left, "passage_b": right})
+        proposed = proposal.get("fact")
+        if isinstance(proposed, str) and proposed.strip():
+            shared.append(proposed.strip())
     statements = list(dict.fromkeys(text.strip() for text in [*shared, *result.get("facts", [])]
                                     if isinstance(text, str) and text.strip()))[:12]
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
@@ -243,13 +247,26 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
 
 
 def check_script(sentences: list[dict], approved: list[dict]) -> list[dict]:
+    if not sentences:
+        return []
     facts = {item["id"]: item["fact"] for item in approved}
     result = model_json("你是新闻事实核查员。逐句判断是否严格由指定事实支持，包括数字、日期和限定词。"
         "只返回JSON对象 {\"decisions\":[{\"index\":0,\"supported\":true}]}。"
         "只要有额外断言就判为false。", {"sentences": [{"index": i, "text": s["text"],
         "fact": facts[s["fact_id"]]} for i, s in enumerate(sentences)]})
     accepted = {item.get("index") for item in result.get("decisions", []) if item.get("supported") is True}
-    return [sentence for index, sentence in enumerate(sentences) if index in accepted]
+    checked = [sentence for index, sentence in enumerate(sentences) if index in accepted]
+    if len(checked) < 2:
+        return checked
+    edited = model_json("从通过核查的稿句中选择播报顺序。相同事件的结果即使措辞不同也只播一次，保留其中"
+        "信息最完整的一句。保留其他有新事实的句子。先播最重要结果，经过按发生顺序播报。"
+        '仅返回 {"order":["S1","S3"]}，不得改写稿句。', {
+        "sentences": {f"S{i}": sentence["text"] for i, sentence in enumerate(checked, 1)}})
+    by_id = {f"S{i}": sentence for i, sentence in enumerate(checked, 1)}
+    order = edited.get("order")
+    if not isinstance(order, list) or not order or any(not isinstance(i, str) or i not in by_id for i in order):
+        return checked
+    return [by_id[i] for i in dict.fromkeys(order)]
 
 
 def write_script(path: Path, topic: str, checked: str, sentences: list[dict], sources: list[dict]) -> None:

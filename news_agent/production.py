@@ -29,8 +29,8 @@ def supported_score(sentence: dict) -> dict | None:
     """Compare the final score only when the script and separate reports agree."""
     def winning_score(text):
         normalized = unicodedata.normalize("NFKC", text)
-        scores = re.findall(r"(?:以|总比分|大比分)\s*(\d{1,2})\s*[比:∶]\s*(\d{1,2})(?:的大比分)?"
-                            r"\s*(?:逆转|战胜|击败|取胜|获胜)", normalized)
+        scores = re.findall(r"(?:以|总比分|大比分)\s*(\d{1,2})\s*[比:∶]\s*(\d{1,2})(?:的(?:总|大)?比分)?"
+                            r"\s*(?:逆转|战胜|击败|取胜|获胜|获得金牌|夺冠)", normalized)
         if len(scores) == 1:
             winner, loser = map(int, scores[0])
             if winner > loser:

@@ -59,6 +59,15 @@ class VerificationTests(unittest.TestCase):
         sentence = {"text": "新增的事实。", "fact_id": "F1"}
         self.assertEqual(check_script([sentence], [{"id": "F1", "fact": "原事实"}]), [])
 
+    def test_editor_reorders_checked_sentences_without_rewriting_evidence_links(self):
+        lines = [{"text": text, "fact_id": f"F{i}"} for i, text in enumerate(["甲获胜。", "首局打平。", "甲夺冠。"])]
+        facts = [{"id": s["fact_id"], "fact": s["text"]} for s in lines]
+        with patch("news_agent.app.model_json", side_effect=[
+            {"decisions": [{"index": i, "supported": True} for i in range(3)]},
+            {"order": ["S3", "S2", "S2"]},
+        ]):
+            self.assertEqual(check_script(lines, facts), [lines[2], lines[1]])
+
 
 if __name__ == "__main__":
     unittest.main()
