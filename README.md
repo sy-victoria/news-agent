@@ -20,7 +20,7 @@ python -m playwright install chromium
 python -m unittest discover -s tests -v
 ```
 
-无模型或检索 API 时，可运行固定网页与模拟模型输出测试。它们覆盖动态网页、截图、证据关联、双源门槛、审核、版本导出及真实 60 秒 MP4 编码；**不代表真实新闻调查或真实语音合成已经验证**。服务器可用 Firefox 路径：
+回归测试使用固定网页与模拟模型输出，覆盖动态网页、截图、证据关联、双源核查、审核、版本导出，以及带中文字幕流的 60 秒 MP4 编码。
 
 也可执行 `python -m news_agent search "天气预警" --limit 5`，直接检查公开 RSS 返回的候选链接；这些链接不是已核实证据。
 
@@ -35,6 +35,18 @@ Firefox 采集应运行在限制内网访问的独立容器。Playwright 路径�
 ## 正式运行
 
 真实调查需要配置模型服务。Open Deep Research 默认使用 OpenAI 模型；也可通过 `NEWS_AGENT_RESEARCH_MODEL` 指定兼容的研究模型。稿件事实抽取与逐句检查目前使用兼容 OpenAI Chat Completions 的服务，需要 `OPENAI_API_KEY` 和 `OPENAI_MODEL`，可选 `OPENAI_BASE_URL`。有 `TAVILY_API_KEY` 时默认启用 Tavily 搜索；没有时研究员可用公开新闻 RSS 发现候选链接，也可直接传入新闻链接并使用 `--search-api none`。RSS 结果只是线索，必须重新抓取正文并核查。`--file` 支持 UTF-8 文本资料，并保存原文和标有“非网页截图”的预览图；单份资料不足以满足双源核查。
+
+```bash
+# 使用已启动的本地兼容服务。端口和模型别名须与该服务一致。
+export OPENAI_BASE_URL=http://127.0.0.1:28743/v1
+export OPENAI_MODEL=news-qwen
+export NEWS_AGENT_RESEARCH_MODEL=openai:news-qwen
+# 以下占位值仅适用于本机且未启用认证的实验服务。
+export OPENAI_API_KEY=local-experiment
+python -m news_agent --runs-dir runs research "新闻主题" --search-api none
+```
+
+调查较短时，研究主管最多再检索一轮，将缺少独立证据的事实带入下一轮。若成功取得新的来源网址，会在同一事件下建立新版本。调查摘要记录上轮版本、新网址、未解决事项、已核实事实数与稿句数。`insufficient_evidence` 表示没有通过双源核查的事实，`no_supported_sentences` 表示有事实通过核查，但没有稿句通过逐句检查。时长验收在实际配音后执行。
 
 ```bash
 python -m news_agent --runs-dir runs research "某地暴雨最新情况" --duration 90 --style flash
