@@ -87,7 +87,7 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
                 gaps = [c["statement"] for c in manifest["claims"] if c["status"] != "verified"]
                 recovery = {"previous_revision": revision_id, "candidate_chars": chars,
                             "new_urls": [], "unresolved_claims": gaps}
-                followup = (f"调查主题：{topic}。当前可追溯稿件约 {chars} 字。"
+                followup = (prompt + f"\n当前可追溯稿件约 {chars} 字。"
                             "寻找并实际调用 capture_source 保存新的独立原始报道，优先补查下列事实。"
                             "核对已知报道的原始出处，勿重复采集同一通稿。\n"
                             + json.dumps({"existing_urls": sorted(before), "claims": gaps[:12]}, ensure_ascii=False))
