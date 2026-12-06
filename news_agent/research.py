@@ -73,6 +73,10 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
                                                       style=style, duration=duration,
                                                       episode_id=episode_id)
             manifest = store.manifest(revision_id)
+            verified_count = sum(claim["status"] == "verified" for claim in manifest["claims"])
+            status = "awaiting_review"
+            if not manifest["sentences"]:
+                status = "no_supported_sentences" if verified_count else "insufficient_evidence"
             (output / "candidate_script.md").write_text(
                 "# 未审核草稿，不可发布\n\n" + script_markdown(manifest), encoding="utf-8")
             (output / "candidate_verification.md").write_text(
@@ -83,6 +87,7 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
         json.dumps({"topic": topic, "brief": result.get("research_brief"),
                     "notes": result.get("notes", []), "report": result.get("final_report"),
                     "report_status": "unverified_research_notes",
+                    "status": status, "verified_claims": verified_count, "script_sentences": len(manifest["sentences"]),
                     "episode_id": episode_id, "revision_id": revision_id},
                    ensure_ascii=False, indent=2), encoding="utf-8")
     return result

@@ -225,8 +225,10 @@ def write_report(path: Path, topic: str, checked: str, claims: list[dict], sourc
 def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[dict]:
     result = model_json("你是客观中立的中文新闻编辑。按重要性排序，写适合配音的短句。"
         "仅使用给出的事实，每句话只表达一个事实，不得添加解释、推断或新数字。"
+        "同一结果有多种表述时只选信息最完整的一条；证据不足时允许短于目标时长。"
         "仅返回JSON对象 {\"sentences\":[{\"text\":\"完整一句话。\",\"fact_ids\":[\"F1\"]}]}。"
-        "句子数量须适配时长，每分钟约220字。", {"topic": topic, "style": style, "duration": duration, "facts": approved})
+        "每分钟约220字。", {"topic": topic, "style": style, "duration": duration,
+                         "facts": [{"id": claim["id"], "fact": claim["fact"]} for claim in approved]})
     by_id = {claim["id"]: claim for claim in approved}
     sentences = []
     for item in result.get("sentences", []):
