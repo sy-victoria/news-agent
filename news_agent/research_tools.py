@@ -212,6 +212,7 @@ def extract_article(url: str) -> dict:
     if html is None:
         raise ValueError("Article encoding could not be decoded")
     extraction_method = "http"
+    screenshot = None
     article = trafilatura.extract(html, output_format="json", with_metadata=True, include_tables=True)
     if not article or len(json.loads(article).get("text", "")) < 80:
         if os.environ.get("NEWS_AGENT_BROWSER") == "selenium":
@@ -238,6 +239,7 @@ def extract_article(url: str) -> dict:
                 html = driver.page_source
                 response_url = driver.current_url
                 require_public_url(response_url)
+                screenshot = driver.get_full_page_screenshot_as_png()
             finally:
                 driver.quit()
             extraction_method = "selenium"
@@ -264,6 +266,7 @@ def extract_article(url: str) -> dict:
                         locator.click(timeout=2000)
                 html = page.content()
                 response_url = page.url
+                screenshot = page.screenshot(full_page=True)
                 browser.close()
             extraction_method = "playwright"
         article = trafilatura.extract(html, output_format="json", with_metadata=True, include_tables=True)
@@ -281,7 +284,7 @@ def extract_article(url: str) -> dict:
     source_id = hashlib.sha256((response_url + html).encode("utf-8")).hexdigest()[:16]
     root = evidence_dir()
     (root / f"{source_id}.html").write_text(html, encoding="utf-8")
-    (root / f"{source_id}.png").write_bytes(capture_screenshot(response_url))
+    (root / f"{source_id}.png").write_bytes(screenshot if screenshot is not None else capture_screenshot(response_url))
     snapshot = {"id": source_id, "requested_url": url, "url": response_url,
                 "title": extracted.get("title"), "publisher": urlparse(response_url).hostname,
                 "published": extracted.get("date"), "retrieved": datetime.now(timezone.utc).isoformat(),

@@ -123,7 +123,10 @@ class ResearchToolTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as folder:
                 with patch.dict(os.environ, {"NEWS_AGENT_EVIDENCE_DIR": folder}):
                     with patch("news_agent.research_tools.require_public_url"):
-                        snapshot = extract_article(f"http://127.0.0.1:{server.server_port}/article")
+                        with patch("news_agent.research_tools.capture_screenshot",
+                                   side_effect=AssertionError("dynamic capture opened a second browser")):
+                            snapshot = extract_article(f"http://127.0.0.1:{server.server_port}/article")
+                self.assertTrue((Path(folder) / f"{snapshot['id']}.png").read_bytes().startswith(b"\x89PNG"))
             self.assertEqual(snapshot["method"], os.environ.get("NEWS_AGENT_BROWSER", "playwright"))
             self.assertTrue(any("动态加载" in item["text"] for item in snapshot["paragraphs"]))
         finally:
