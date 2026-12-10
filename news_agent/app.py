@@ -292,6 +292,8 @@ def check_script(sentences: list[dict], approved: list[dict]) -> list[dict]:
         "只要有额外断言就判为false。", {"sentences": [{"index": i, "text": s["text"],
         "fact": facts[s["fact_id"]]} for i, s in enumerate(sentences)]})
     accepted = {item.get("index") for item in result.get("decisions", []) if item.get("supported") is True}
+    accepted.update(index for index, sentence in enumerate(sentences)
+                    if sentence["text"].strip("。！？ ") == facts[sentence["fact_id"]].strip("。！？ "))
     checked = [sentence for index, sentence in enumerate(sentences) if index in accepted]
     if len(checked) < 2:
         return checked
@@ -303,7 +305,9 @@ def check_script(sentences: list[dict], approved: list[dict]) -> list[dict]:
     order = edited.get("order")
     if not isinstance(order, list) or not order or any(not isinstance(i, str) or i not in by_id for i in order):
         return without_restatements(checked)
-    return without_restatements([by_id[i] for i in dict.fromkeys(order)])
+    selected = list(dict.fromkeys(order))
+    selected.extend(key for key in by_id if key not in selected)
+    return without_restatements([by_id[key] for key in selected])
 
 
 def write_script(path: Path, topic: str, checked: str, sentences: list[dict], sources: list[dict]) -> None:

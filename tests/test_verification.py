@@ -83,7 +83,7 @@ class VerificationTests(unittest.TestCase):
             {"order": ["S3", "S2", "S2"]},
             {"pairs": [{"id": "P1", "relation": "different"}]},
         ]):
-            self.assertEqual(check_script(lines, facts), [lines[2], lines[1]])
+            self.assertEqual(check_script(lines, facts), [lines[2], lines[1], lines[0]])
 
     def test_restated_outcome_is_narrated_once_and_unreadable_verdicts_keep_sentences(self):
         lines = [{"text": text, "fact_id": f"F{i}"} for i, text in enumerate(
@@ -130,6 +130,19 @@ class VerificationTests(unittest.TestCase):
                 {"text": "甲以四比一夺冠。", "fact_id": "F1", "source_ids": ["S1"]},
                 {"text": "甲首局以七比十一落败", "fact_id": "F2", "source_ids": ["S2"]},
             ])
+
+    def test_exact_verified_fact_survives_model_omission(self):
+        lines = [
+            {"text": "甲以四比一夺冠", "fact_id": "F1"},
+            {"text": "甲首局以七比十一落败", "fact_id": "F2"},
+        ]
+        facts = [{"id": line["fact_id"], "fact": line["text"]} for line in lines]
+        with patch("news_agent.app.model_json", side_effect=[
+            {"decisions": [{"index": 0, "supported": True}]},
+            {"order": ["S1"]},
+            {"pairs": [{"id": "P1", "relation": "different"}]},
+        ]):
+            self.assertEqual(check_script(lines, facts), lines)
 
 
 if __name__ == "__main__":
