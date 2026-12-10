@@ -247,15 +247,18 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
 
 
 def without_restatements(sentences: list[dict]) -> list[dict]:
-    """Keep each outcome once: drop a sentence that adds nothing over an earlier one."""
+    """Keep one narration sentence per event outcome."""
     pairs = [(index, other) for index in range(len(sentences)) for other in range(index + 1, len(sentences))]
     repeated = set()
     for offset in range(0, len(pairs), 6):
         batch = pairs[offset:offset + 6]
-        verdicts = model_json("You compare pairs of Chinese news narration sentences. Answer same only when the "
-            "second sentence reports an outcome the first sentence already reported and adds no detail a viewer "
-            "did not hear. A different date, score, place, award, person or figure is a new detail: answer different. "
-            'Return {"pairs":[{"id":"P1","relation":"same|different"}]}.',
+        verdicts = model_json("Compare the central news outcome in each pair of Chinese narration sentences. "
+            "Answer same if both report the same result, even when one adds its date, venue, opponent, medal, "
+            "or a restatement of the total score. For example '甲4比1战胜乙' and "
+            "'甲在8月4日4比1战胜乙并夺金' report the same result. "
+            "Answer different for separate game scores, separate stages, distinct events or new developments. "
+            'Return {"pairs":[{"id":"P1","relation":"same|different","keep":"first|second"}]}. '
+            "When same, keep the more complete sentence that is already independently verified.",
             {"pairs": [{"id": f"P{number}", "first": sentences[index]["text"], "second": sentences[other]["text"]}
                        for number, (index, other) in enumerate(batch, 1)]})
         relations = {}
@@ -265,8 +268,9 @@ def without_restatements(sentences: list[dict]) -> list[dict]:
                 relations.setdefault(entry["id"], entry.get("relation"))
         # An unreadable verdict keeps both sentences; dropping a fact is the costlier mistake.
         for number, (index, other) in enumerate(batch, 1):
-            if index not in repeated and relations.get(f"P{number}") == "same":
-                repeated.add(other)
+            verdict = next((entry for entry in entries if isinstance(entry, dict) and entry.get("id") == f"P{number}"), {})
+            if index not in repeated and other not in repeated and verdict.get("relation") == "same":
+                repeated.add(index if verdict.get("keep") == "second" else other)
     return [sentence for index, sentence in enumerate(sentences) if index not in repeated]
 
 

@@ -98,6 +98,24 @@ class VerificationTests(unittest.TestCase):
         ]):
             self.assertEqual(check_script(lines, facts), [lines[0], lines[1], lines[3]])
 
+    def test_same_result_keeps_the_more_complete_verified_sentence(self):
+        lines = [
+            {"text": "樊振东在巴黎奥运会男单决赛中以4比1战胜莫雷加德", "fact_id": "F1"},
+            {"text": "樊振东在2024年8月4日击败莫雷加德，赢得男单金牌", "fact_id": "F2"},
+            {"text": "樊振东首局以7比11落败", "fact_id": "F3"},
+        ]
+        facts = [{"id": sentence["fact_id"], "fact": sentence["text"]} for sentence in lines]
+        with patch("news_agent.app.model_json", side_effect=[
+            {"decisions": [{"index": index, "supported": True} for index in range(3)]},
+            {"order": ["S1", "S2", "S3"]},
+            {"pairs": [
+                {"id": "P1", "relation": "same", "keep": "second"},
+                {"id": "P2", "relation": "different"},
+                {"id": "P3", "relation": "different"},
+            ]},
+        ]):
+            self.assertEqual(check_script(lines, facts), lines[1:])
+
 
 if __name__ == "__main__":
     unittest.main()
