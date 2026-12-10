@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 import edge_tts
+from aiohttp import ClientError
 from PIL import Image, ImageDraw, ImageFont
 
 
@@ -121,7 +122,19 @@ async def speak(sentences: list[dict], work: Path, voice: str) -> list[Path]:
             tracks.append(path)
             continue
         path = work / f"voice_{index:03d}.mp3"
-        await edge_tts.Communicate(sentence["text"], voice, rate="-10%").save(str(path))
+        # Preserve completed model output when a remote TTS request fails mid-render.
+        if not path.exists() or path.stat().st_size == 0:
+            for attempt in range(5):
+                try:
+                    await edge_tts.Communicate(sentence["text"], voice, rate="-10%").save(str(path))
+                    if path.stat().st_size == 0:
+                        raise RuntimeError("语音模型返回了空音频")
+                    break
+                except (ClientError, asyncio.TimeoutError, RuntimeError):
+                    path.unlink(missing_ok=True)
+                    if attempt == 4:
+                        raise
+                    await asyncio.sleep(min(2 ** attempt, 8))
         tracks.append(path)
     return tracks
 
@@ -176,5 +189,6 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
     command(*args, "-i", str(out / "subtitles.srt"), "-filter_complex", filters,
             "-map", "[v]", "-map", "[a]", "-map", f"{2 * count}:s:0",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac",
+            "-ac", "2", "-ar", "48000", "-b:a", "192k",
             "-c:s", "mov_text", "-metadata:s:s:0", "language=zho",
             "-movflags", "+faststart", str(out / "news.mp4"))

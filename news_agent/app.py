@@ -254,6 +254,8 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
             continue
         text = item.get("text", "").strip()
         if text and len(text) <= 100:
+            if not rewrite_supported_by_fact(text, by_id[ids[0]]["fact"]):
+                text = by_id[ids[0]]["fact"]
             source_ids = list(dict.fromkeys(e["source_id"] for e in by_id[ids[0]]["evidence"] if e["stance"] == "supports"))
             sentences.append({"text": text, "fact_id": ids[0], "source_ids": source_ids})
     if sum(len(sentence["text"]) for sentence in sentences) < duration * 2:
@@ -275,10 +277,20 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
                     if isinstance(item, dict) and isinstance(item.get("fact_id"), str)}
         for sentence in sentences:
             rewrite = rewrites.get(sentence["fact_id"])
-            if isinstance(rewrite, str) and len(sentence["text"]) < len(rewrite.strip()) <= 100:
+            if (isinstance(rewrite, str) and len(sentence["text"]) < len(rewrite.strip()) <= 100
+                    and rewrite_supported_by_fact(rewrite, by_id[sentence["fact_id"]]["fact"])):
                 sentence["text"] = rewrite.strip()
                 sentence["fallback_fact"] = True
     return sentences
+
+
+def rewrite_supported_by_fact(text: str, fact: str) -> bool:
+    """Reject added numbers, stages and outcome claims before model review."""
+    if not set(re.findall(r"\d+", text)).issubset(re.findall(r"\d+", fact)):
+        return False
+    guarded_terms = ("扳平", "追平", "领先", "赛点", "逆转", "晋级", "淘汰", "金牌",
+                     "夺冠", "首次", "纪录", "大满贯", "调整状态", "连得", "半决赛", "1/4决赛")
+    return all(term not in text or term in fact for term in guarded_terms)
 
 
 def without_restatements(sentences: list[dict]) -> list[dict]:
@@ -325,6 +337,8 @@ def check_script(sentences: list[dict], approved: list[dict]) -> list[dict]:
         "只要有额外断言就判为false。", {"sentences": [{"index": i, "text": s["text"],
         "fact": facts[s["fact_id"]]} for i, s in enumerate(sentences)]})
     accepted = {item.get("index") for item in result.get("decisions", []) if item.get("supported") is True}
+    accepted = {index for index in accepted if isinstance(index, int) and 0 <= index < len(sentences)
+                and rewrite_supported_by_fact(sentences[index]["text"], facts[sentences[index]["fact_id"]])}
     accepted.update(index for index, sentence in enumerate(sentences)
                     if sentence["text"].strip("。！？ ") == facts[sentence["fact_id"]].strip("。！？ "))
     checked = []

@@ -156,6 +156,16 @@ class VerificationTests(unittest.TestCase):
         ]):
             self.assertEqual(check_script(lines, facts), lines)
 
+    def test_narration_rewrite_cannot_add_match_turning_points(self):
+        from news_agent.app import rewrite_supported_by_fact
+
+        fact = "樊振东在第三局以11比9获胜。"
+        self.assertFalse(rewrite_supported_by_fact(
+            "第三局樊振东以11比9取胜，将比分扳平。", fact))
+        fact = "樊振东在第四局以11比8获胜。"
+        self.assertFalse(rewrite_supported_by_fact(
+            "第四局樊振东以11比8获胜，率先取得赛点。", fact))
+
     def test_career_milestone_does_not_replace_match_result(self):
         from news_agent.app import without_restatements
 
