@@ -85,9 +85,18 @@ def card(path: Path, topic: str, text: str, source_label: str, checked: str, ind
         if width:
             draw.rectangle((180, 790, 179 + width, 815), fill="#e8b75b")
         draw.text((1690, 780), "100%", font=font(30), fill="#d6e3ed")
-    draw.text((115, 850), f"来源：{source_label}", font=font(35), fill="#d6e3ed")
-    draw.text((115, 920), f"核查截止：{checked[:19]} UTC", font=font(28), fill="#9bb2c5")
-    draw.text((1715, 920), f"{index}/{total}", font=font(28), fill="#9bb2c5")
+    source_text = f"来源：{source_label}"
+    for size in (32, 28, 24, 20):
+        source_face = font(size)
+        source_lines = wrap(draw, source_text, source_face, 1680)
+        if len(source_lines) <= 2:
+            break
+    if len(source_lines) > 2:
+        raise ValueError("来源标注过长，无法在画面中完整显示")
+    for row, line in enumerate(source_lines):
+        draw.text((115, 840 + row * 40), line, font=source_face, fill="#d6e3ed")
+    draw.text((115, 950), f"核查截止：{checked[:19]} UTC", font=font(28), fill="#9bb2c5")
+    draw.text((1715, 950), f"{index}/{total}", font=font(28), fill="#9bb2c5")
     image.save(path)
 
 
