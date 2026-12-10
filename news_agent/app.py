@@ -264,6 +264,7 @@ def without_restatements(sentences: list[dict]) -> list[dict]:
             "or a restatement of the total score. For example '甲4比1战胜乙' and "
             "'甲在8月4日4比1战胜乙并夺金' report the same result. "
             "Answer different for separate game scores, separate stages, distinct events or new developments. "
+            "A career milestone such as a Grand Slam is a separate fact from winning its deciding match. "
             'Return {"pairs":[{"id":"P1","relation":"same|different","keep":"first|second"}]}. '
             "When same, keep the more complete sentence that is already independently verified.",
             {"pairs": [{"id": f"P{number}", "first": sentences[index]["text"], "second": sentences[other]["text"]}
@@ -276,7 +277,11 @@ def without_restatements(sentences: list[dict]) -> list[dict]:
         # An unreadable verdict keeps both sentences; dropping a fact is the costlier mistake.
         for number, (index, other) in enumerate(batch, 1):
             verdict = next((entry for entry in entries if isinstance(entry, dict) and entry.get("id") == f"P{number}"), {})
-            if index not in repeated and other not in repeated and verdict.get("relation") == "same":
+            milestone_terms = ("大满贯", "世界纪录", "历史纪录")
+            different_milestones = any((term in sentences[index]["text"]) != (term in sentences[other]["text"])
+                                       for term in milestone_terms)
+            if (index not in repeated and other not in repeated and not different_milestones
+                    and verdict.get("relation") == "same"):
                 repeated.add(index if verdict.get("keep") == "second" else other)
     return [sentence for index, sentence in enumerate(sentences) if index not in repeated]
 

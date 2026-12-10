@@ -144,6 +144,15 @@ class VerificationTests(unittest.TestCase):
         ]):
             self.assertEqual(check_script(lines, facts), lines)
 
+    def test_career_milestone_does_not_replace_match_result(self):
+        from news_agent.app import without_restatements
+
+        lines = [{"text": "甲完成职业生涯大满贯。"}, {"text": "甲以四比一赢得决赛金牌。"}]
+        with patch("news_agent.app.model_json", return_value={"pairs": [
+            {"id": "P1", "relation": "same", "keep": "first"},
+        ]}):
+            self.assertEqual(without_restatements(lines), lines)
+
 
 if __name__ == "__main__":
     unittest.main()
