@@ -59,32 +59,41 @@ def card(path: Path, topic: str, text: str, source_label: str, checked: str, ind
          chart: dict | None = None) -> None:
     image = Image.new("RGB", (1920, 1080), "#101d2d")
     draw = ImageDraw.Draw(image)
-    draw.rectangle((0, 0, 1920, 16), fill="#e8b75b")
-    draw.text((115, 95), "新闻速览", font=font(42), fill="#e8b75b")
-    for row, line in enumerate(wrap(draw, topic, font(60), 1670)[:2]):
-        draw.text((115, 185 + row * 78), line, font=font(60), fill="white")
-    draw.rectangle((110, 430, 1810, 775), fill="#203047")
+    for y in range(1080):
+        shade = round(y / 1080 * 16)
+        draw.line((0, y, 1920, y), fill=(13 + shade, 28 + shade, 46 + shade))
+    for offset in range(-800, 2300, 220):
+        draw.line((offset, 0, offset + 800, 1080), fill="#24384b", width=2)
+    draw.ellipse((1460, -240, 2130, 430), outline="#405b70", width=4)
+    draw.ellipse((1560, -140, 2030, 330), outline="#405b70", width=2)
+    draw.rectangle((0, 0, 1920, 18), fill="#e8b75b")
+    draw.text((110, 75), "新闻速览", font=font(36), fill="#e8b75b")
+    for row, line in enumerate(wrap(draw, topic, font(51), 1700)[:2]):
+        draw.text((110, 150 + row * 68), line, font=font(51), fill="white")
+    draw.rounded_rectangle((105, 335, 1815, 815), radius=26, fill="#24384f")
+    draw.rounded_rectangle((105, 335, 118, 815), radius=6, fill="#e8b75b")
     for size in (66, 56, 48, 40):
         face = font(size)
         lines = wrap(draw, text, face, 1550)
-        if len(lines) * (size + 18) <= 300:
+        if len(lines) * (size + 18) <= 330:
             break
     for row, line in enumerate(lines):
-        draw.text((180, 450 + row * (size + 18)), line, font=face, fill="white")
+        draw.text((175, 375 + row * (size + 18)), line, font=face, fill="white")
     if chart and "score" in chart:
         winner, loser = chart["score"]
         for row, (label, value) in enumerate((("胜方", winner), ("负方", loser))):
-            y = 782 + row * 31
-            draw.text((180, y - 5), f"{label} {value}", font=font(24), fill="#d6e3ed")
+            y = 700 + row * 45
+            draw.text((175, y - 8), f"{label} {value}", font=font(30), fill="#d6e3ed")
             if value:
-                draw.rectangle((350, y, 349 + round(1250 * value / winner), y + 16),
+                draw.rounded_rectangle((350, y, 349 + round(1200 * value / winner), y + 23), radius=11,
                                fill="#e8b75b" if row == 0 else "#8ba8c8")
     elif chart:
-        draw.rectangle((180, 790, 1680, 815), fill="#425670")
+        draw.rectangle((175, 740, 1675, 765), fill="#425670")
         width = round(1500 * chart["percent"] / 100)
         if width:
-            draw.rectangle((180, 790, 179 + width, 815), fill="#e8b75b")
-        draw.text((1690, 780), "100%", font=font(30), fill="#d6e3ed")
+            draw.rectangle((175, 740, 174 + width, 765), fill="#e8b75b")
+        draw.text((1680, 730), "100%", font=font(30), fill="#d6e3ed")
+    draw.rounded_rectangle((105, 830, 1815, 1020), radius=18, fill="#17293c")
     source_text = f"来源：{source_label}"
     for size in (32, 28, 24, 20):
         source_face = font(size)
@@ -94,7 +103,7 @@ def card(path: Path, topic: str, text: str, source_label: str, checked: str, ind
     if len(source_lines) > 2:
         raise ValueError("来源标注过长，无法在画面中完整显示")
     for row, line in enumerate(source_lines):
-        draw.text((115, 840 + row * 40), line, font=source_face, fill="#d6e3ed")
+        draw.text((140, 853 + row * 40), line, font=source_face, fill="#d6e3ed")
     draw.text((115, 950), f"核查截止：{checked[:19]} UTC", font=font(28), fill="#9bb2c5")
     draw.text((1715, 950), f"{index}/{total}", font=font(28), fill="#9bb2c5")
     image.save(path)
@@ -112,7 +121,7 @@ async def speak(sentences: list[dict], work: Path, voice: str) -> list[Path]:
             tracks.append(path)
             continue
         path = work / f"voice_{index:03d}.mp3"
-        await edge_tts.Communicate(sentence["text"], voice).save(str(path))
+        await edge_tts.Communicate(sentence["text"], voice, rate="-10%").save(str(path))
         tracks.append(path)
     return tracks
 

@@ -227,11 +227,13 @@ def write_report(path: Path, topic: str, checked: str, claims: list[dict], sourc
 
 
 def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[dict]:
-    result = model_json("你是客观中立的中文新闻编辑。按重要性排序，写适合配音的短句。"
-        "仅使用给出的事实，每句话只表达一个事实，不得添加解释、推断或新数字。"
+    result = model_json("你是客观中立的中文新闻主持人。按重要性排序，写连贯、自然、适合口播的新闻稿句子。"
+        "每句话围绕一个给定事实展开，可以加入不包含新事实的承接语，句长通常为三十五至五十五个汉字。"
+        "避免每句重复事件全称，用播报顺序形成清晰叙事。"
+        "仅使用给出的事实，不得添加解释、推断或新数字。"
         "同一结果有多种表述时只选信息最完整的一条；证据不足时允许短于目标时长。"
         "仅返回JSON对象 {\"sentences\":[{\"text\":\"完整一句话。\",\"fact_ids\":[\"F1\"]}]}。"
-        "每分钟约220字。", {"topic": topic, "style": style, "duration": duration,
+        "每分钟约180至220字；新闻稿原文将直接用于模型配音和字幕。", {"topic": topic, "style": style, "duration": duration,
                          "facts": [{"id": claim["id"], "fact": claim["fact"]} for claim in approved]})
     by_id = {claim["id"]: claim for claim in approved}
     sentences = []
@@ -277,7 +279,8 @@ def without_restatements(sentences: list[dict]) -> list[dict]:
         # An unreadable verdict keeps both sentences; dropping a fact is the costlier mistake.
         for number, (index, other) in enumerate(batch, 1):
             verdict = next((entry for entry in entries if isinstance(entry, dict) and entry.get("id") == f"P{number}"), {})
-            milestone_terms = ("大满贯", "世界纪录", "历史纪录")
+            milestone_terms = ("大满贯", "世界纪录", "历史纪录", "1/4决赛", "半决赛",
+                               "首局", "第一局", "第二局", "第三局", "第四局", "第五局")
             different_milestones = any((term in sentences[index]["text"]) != (term in sentences[other]["text"])
                                        for term in milestone_terms)
             if (index not in repeated and other not in repeated and not different_milestones
@@ -291,6 +294,7 @@ def check_script(sentences: list[dict], approved: list[dict]) -> list[dict]:
         return []
     facts = {item["id"]: item["fact"] for item in approved}
     result = model_json("你是新闻事实核查员。逐句判断是否严格由指定事实支持，包括数字、日期和限定词。"
+        "不包含新增事实的播报承接语可以接受，任何额外的可核查断言都必须判为false。"
         "只返回JSON对象 {\"decisions\":[{\"index\":0,\"supported\":true}]}。"
         "只要有额外断言就判为false。", {"sentences": [{"index": i, "text": s["text"],
         "fact": facts[s["fact_id"]]} for i, s in enumerate(sentences)]})

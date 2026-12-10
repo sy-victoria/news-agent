@@ -34,7 +34,7 @@ class VideoTests(unittest.TestCase):
             path = Path(folder) / "chart.png"
             card(path, "图表验证", statement, "样本", "", 1, 1, chart)
             with Image.open(path) as img:
-                self.assertNotEqual(img.getpixel((704, 800)), img.getpixel((705, 800)))
+                self.assertNotEqual(img.getpixel((699, 750)), img.getpixel((700, 750)))
         refs[1]["quote"] = "铁路客流占春运客流的35%"
         self.assertIsNone(supported_share(sentence))
 
