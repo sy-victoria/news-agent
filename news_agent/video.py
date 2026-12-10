@@ -116,6 +116,19 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
     tracks = asyncio.run(speak(sentences, work, voice))
     timings = [duration(track) for track in tracks]
     total_duration = sum(timings)
+    if 57.5 <= total_duration < 60 or 180 < total_duration <= 188:
+        # Leave room for codec and frame rounding near the delivery limits.
+        goal_seconds = 60.5 if total_duration < 60 else 179.5
+        tempo = total_duration / goal_seconds
+        adjusted = []
+        for index, track in enumerate(tracks, 1):
+            output = work / f"timed_voice_{index:03d}.wav"
+            command("ffmpeg", "-y", "-i", str(track), "-af", f"atempo={tempo:.6f}",
+                    "-c:a", "pcm_s16le", str(output))
+            adjusted.append(output)
+        tracks = adjusted
+        timings = [duration(track) for track in tracks]
+        total_duration = sum(timings)
     if not 60 <= total_duration <= 180:
         raise RuntimeError(f"实际旁白时长 {total_duration:.1f} 秒，需调整稿件长度后重新生成")
     by_id = {source["id"]: source for source in sources}

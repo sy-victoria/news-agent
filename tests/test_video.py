@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from news_agent.video import card, duration, render
+from news_agent.video import card, duration, render, srt_time
 from news_agent.production import supported_share, supported_score
 
 
@@ -44,7 +44,7 @@ class VideoTests(unittest.TestCase):
             output = Path(folder)
             audio = output / "fixture.wav"
             subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
-                            "anullsrc=r=22050:cl=mono", "-t", "60", "-c:a", "pcm_s16le",
+                            "anullsrc=r=22050:cl=mono", "-t", "58.3", "-c:a", "pcm_s16le",
                             str(audio)], check=True)
 
             async def fixture_speech(_sentences, _work, _voice):
@@ -58,16 +58,18 @@ class VideoTests(unittest.TestCase):
                     render(output, "Fixture event", "2026-12-04T00:00:00+00:00",
                            [{"text": "A verified sentence.", "fact_id": "F1", "source_ids": ["S1"]}],
                            [{"id": "S1", "publisher": "example.org"}], 60, "fixture")
-            self.assertTrue(59.5 <= duration(output / "news.mp4") <= 60.5)
+            adjusted = duration(output / "render_work/timed_voice_001.wav")
+            self.assertTrue(60 <= adjusted <= 61)
+            self.assertAlmostEqual(duration(output / "news.mp4"), adjusted, delta=0.1)
             subtitle_track = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "s:0",
                 "-show_entries", "stream=codec_name:stream_tags=language", "-of", "json",
                 str(output / "news.mp4")])
             stream = json.loads(subtitle_track)["streams"][0]
             self.assertEqual((stream["codec_name"], stream["tags"]["language"]), ("mov_text", "zho"))
             storyboard = json.loads((output / "storyboard.json").read_text(encoding="utf-8"))
-            self.assertAlmostEqual(storyboard[0]["end"], 60, delta=0.1)
+            self.assertAlmostEqual(storyboard[0]["end"], adjusted, delta=0.01)
             subtitles = (output / "subtitles.srt").read_text(encoding="utf-8")
-            self.assertIn("00:00:00,000 --> 00:01:00,000", subtitles)
+            self.assertIn(f"00:00:00,000 --> {srt_time(adjusted)}", subtitles)
             self.assertIn("A verified sentence.", subtitles)
 
     def test_chinese_card_renders_with_installed_font(self):
