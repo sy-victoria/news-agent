@@ -92,6 +92,16 @@ class EpisodeTests(unittest.TestCase):
                     store.approve_revision(revision_id, "editor")
                 for source_id in source_ids:
                     store.review_evidence_origin(claim_id, source_id, "P1", True)
+                # Approval repeats the independence check on the stored evidence,
+                # so an older or edited record cannot keep a single-origin claim.
+                with store.connection:
+                    store.connection.execute("UPDATE evidence SET origin='origin-0' WHERE claim_id=? AND source_id=?",
+                                             (claim_id, source_ids[1]))
+                with self.assertRaisesRegex(ValueError, "two independent"):
+                    store.approve_revision(revision_id, "editor")
+                with store.connection:
+                    store.connection.execute("UPDATE evidence SET origin='origin-1' WHERE claim_id=? AND source_id=?",
+                                             (claim_id, source_ids[1]))
                 stale = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
                 with store.connection:
                     store.connection.execute("UPDATE source SET captured_at=? WHERE id=?", (stale, source_ids[0]))
@@ -133,6 +143,56 @@ class EpisodeTests(unittest.TestCase):
                 self.assertEqual(store.manifest(revision_id)["revision"]["status"], "needs_review")
                 with self.assertRaises(ValueError):
                     export_revision(store, revision_id, Path(folder) / "delivery-v2")
+            finally:
+                store.close()
+
+    def test_syndicated_passage_is_not_a_second_source(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = EpisodeStore(Path(folder))
+            try:
+                episode_id, revision_id = store.new_episode("赛事回顾")
+                syndicated = ("记者从赛事组委会了解到，比赛自上午九点开始，来自十二个代表队的选手依次出场，"
+                             "现场约有三千名观众观赛，组委会在赛后公布了下一站的举办时间。")
+                own = ("本报记者在现场统计，上午九点开赛时看台上坐无虚席，十二支代表队先后入场，"
+                       "据主办方给出的数字，当天入场观众约为三千人。")
+                source_ids = []
+                for index in range(2):
+                    (Path(folder) / f"{index}.html").write_bytes(f"source-{index}".encode())
+                    source_ids.append(store.add_source(episode_id, {
+                        "url": f"https://example.org/{index}",
+                        "paragraphs": [{"id": "P1", "text": syndicated}]},
+                        Path(folder) / f"{index}.html",
+                        hashlib.sha256(f"source-{index}".encode()).hexdigest()))
+                quote = syndicated[24:48]
+                self.assertIn(quote, syndicated)
+                claim_id = store.add_claim(revision_id, "约三千名观众到场观赛", [{
+                    "source_id": source_id, "passage_id": "P1", "quote": quote,
+                    "stance": "supports", "origin": f"origin-{index}"}
+                    for index, source_id in enumerate(source_ids)], "两段文字完全相同")
+                self.assertEqual(store.manifest(revision_id)["claims"][0]["status"], "unverified")
+                # A short quote does not hide that the whole paragraph is the same text.
+                second = store.add_claim(revision_id, "比赛在上午九点开始", [{
+                    "source_id": source_id, "passage_id": "P1", "quote": "观众观赛",
+                    "stance": "supports", "origin": f"origin-{index}"} for index, source_id in enumerate(source_ids)],
+                    "引文很短，但两段文字完全相同")
+                self.assertEqual(store.manifest(revision_id)["claims"][1]["status"], "unverified")
+                # The same wire text republished with minor edits is still one origin.
+                with store.connection:
+                    store.connection.execute("UPDATE passage SET text=? WHERE source_id=?",
+                                             (syndicated.replace("上午九点", "早上九点"), source_ids[1]))
+                third = store.add_claim(revision_id, "约三千名观众到场观赛", [{
+                    "source_id": source_id, "passage_id": "P1", "quote": quote,
+                    "stance": "supports", "origin": f"origin-{index}"} for index, source_id in enumerate(source_ids)],
+                    "仅有零星改字")
+                self.assertEqual(store.manifest(revision_id)["claims"][2]["status"], "unverified")
+                with store.connection:
+                    store.connection.execute("UPDATE passage SET text=? WHERE source_id=?", (own, source_ids[1]))
+                fourth = store.add_claim(revision_id, "约三千名观众到场观赛", [{
+                    "source_id": source_ids[0], "passage_id": "P1", "quote": quote,
+                    "stance": "supports", "origin": "origin-0"},
+                    {"source_id": source_ids[1], "passage_id": "P1", "quote": "观众约为三千人",
+                     "stance": "supports", "origin": "origin-1"}], "两篇各自成稿")
+                self.assertEqual(store.manifest(revision_id)["claims"][3]["status"], "verified")
             finally:
                 store.close()
 

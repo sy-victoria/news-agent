@@ -34,6 +34,22 @@ class VerificationTests(unittest.TestCase):
         ]}
         self.assertEqual(verify([claim], sources)[0]["status"], "unverified")
 
+    def test_identical_long_quote_is_one_origin(self):
+        quote = ("记者从赛事组委会了解到，比赛自上午九点开始，来自十二个代表队的选手依次出场，"
+                 "现场约有三千名观众观赛，下一站比赛仍在同一座场馆举行，门票将从明天起公开发售。")
+        sources = [{"id": "S1", "publisher": "example.org", "text": quote},
+                   {"id": "S2", "publisher": "example.net", "text": quote}]
+        claim = {"fact": "约三千名观众到场观赛", "evidence": [
+            {"source_id": "S1", "quote": quote, "stance": "supports", "origin": "origin-a"},
+            {"source_id": "S2", "quote": quote, "stance": "supports", "origin": "origin-b"}]}
+        self.assertEqual(verify([claim], sources)[0]["status"], "unverified")
+        independent = ("本报记者在现场看到，上午开赛时看台上基本坐满，据主办方给出的数字，"
+                       "当天入场观众约为三千人，这个数字与售出的门票数量大致相当，赛后仍有观众在场外停留。")
+        sources[1]["text"] = independent
+        self.assertGreaterEqual(len(independent), 60)
+        claim["evidence"][1]["quote"] = sources[1]["text"]
+        self.assertEqual(verify([claim], sources)[0]["status"], "verified")
+
     def test_duplicate_url_cannot_count_as_two_sources(self):
         sources = [{"id": "S1", "publisher": "example.org", "url": "https://example.org/report",
                     "text": "Ten people were rescued."},

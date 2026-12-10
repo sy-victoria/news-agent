@@ -9,6 +9,7 @@ import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from difflib import SequenceMatcher
 from uuid import uuid4
 
 
@@ -75,6 +76,22 @@ def timestamp() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+MINIMUM_SHARED_PASSAGE = 60
+
+
+def normalized_passage(text: str) -> str:
+    return re.sub(r"\W+", "", text).casefold()
+
+
+def same_passage_text(left: str, right: str) -> bool:
+    """Reprints of one wire text are a single origin, even after light editing."""
+    if min(len(left), len(right)) < MINIMUM_SHARED_PASSAGE:
+        return False
+    if left in right or right in left:
+        return True
+    return SequenceMatcher(None, left, right, autojunk=False).ratio() >= 0.8
+
+
 def independently_supported(evidence: list[dict], urls: dict[str, str]) -> bool:
     pairs = set()
     for item in evidence:
@@ -83,9 +100,11 @@ def independently_supported(evidence: list[dict], urls: dict[str, str]) -> bool:
         if (item["stance"] != "supports" or not url or not origin
                 or re.fullmatch(r"(?:source\s*|s)\d+|unknown|n/a|未知|不明", origin)):
             continue
-        if any(other_origin != origin and other_url != url for other_origin, other_url in pairs):
+        passage = normalized_passage(item.get("passage_text") or item.get("quote", ""))
+        if any(other_origin != origin and other_url != url and not same_passage_text(passage, other_text)
+               for other_origin, other_url, other_text in pairs):
             return True
-        pairs.add((origin, url))
+        pairs.add((origin, url, passage))
     return False
 
 
@@ -201,23 +220,24 @@ class EpisodeStore:
         if revision is None or revision["status"] != "draft":
             raise ValueError("Claims can only be added to a draft revision")
         claim_id = uuid4().hex
-        support_sources = {item["source_id"] for item in evidence if item["stance"] == "supports"}
-        support_urls = {source_id: row["url"] for source_id in support_sources
-                        if (row := self.connection.execute(
-                            "SELECT url FROM source WHERE id=? AND episode_id=?",
-                            (source_id, revision["episode_id"])).fetchone()) is not None}
+        support_urls = {}
+        checked = []
+        for item in evidence:
+            passage = self.connection.execute(
+                """SELECT passage.text, source.url FROM passage JOIN source ON source.id=passage.source_id
+                   WHERE passage.source_id=? AND passage.id=? AND source.episode_id=?""",
+                (item["source_id"], item["passage_id"], revision["episode_id"])).fetchone()
+            if passage is None or not item["quote"].strip() or item["quote"] not in passage["text"]:
+                raise ValueError("Evidence quote does not occur in its saved passage")
+            support_urls[item["source_id"]] = passage["url"]
+            checked.append({**item, "passage_text": passage["text"]})
         conflicted = any(item["stance"] == "contradicts" for item in evidence)
-        status = "conflict" if conflicted else "verified" if independently_supported(evidence, support_urls) else "unverified"
+        status = "conflict" if conflicted else "verified" if independently_supported(checked, support_urls) else "unverified"
         with self.connection:
             self.connection.execute("INSERT INTO claim VALUES (?, ?, ?, ?, ?, ?)",
                                     (claim_id, revision_id, statement, status,
                                      "high" if status == "verified" else "low", reasoning))
             for item in evidence:
-                passage = self.connection.execute(
-                    "SELECT passage.text, source.episode_id FROM passage JOIN source ON source.id=passage.source_id WHERE passage.source_id=? AND passage.id=?",
-                    (item["source_id"], item["passage_id"])).fetchone()
-                if passage is None or passage["episode_id"] != revision["episode_id"] or item["quote"] not in passage["text"]:
-                    raise ValueError("Evidence quote does not occur in its saved passage")
                 self.connection.execute("""INSERT INTO evidence
                     (claim_id, source_id, passage_id, quote, stance, origin) VALUES (?, ?, ?, ?, ?, ?)""",
                                         (claim_id, item["source_id"], item["passage_id"],
@@ -338,6 +358,13 @@ class EpisodeStore:
             WHERE sentence.revision_id=? AND evidence.origin_review!='approved' LIMIT 1""", (revision_id,)).fetchone()
         if pending_origin:
             raise ValueError("Every cited source origin must be reviewed")
+        for claim in self.connection.execute("""SELECT DISTINCT sc.claim_id FROM sentence_claim sc
+                JOIN sentence s ON s.id=sc.sentence_id WHERE s.revision_id=?""", (revision_id,)):
+            refs = [dict(row) for row in self.connection.execute("""SELECT e.*, s.url, p.text AS passage_text
+                FROM evidence e JOIN source s ON s.id=e.source_id
+                JOIN passage p ON p.source_id=e.source_id AND p.id=e.passage_id WHERE e.claim_id=?""", (claim[0],))]
+            if not independently_supported(refs, {r["source_id"]: r["url"] for r in refs}):
+                raise ValueError("A cited claim lacks two independent supporting sources")
         maximum_age = timedelta(hours=int(os.environ.get("NEWS_AGENT_MAX_CAPTURE_AGE_HOURS", "24")))
         if maximum_age <= timedelta(0):
             raise ValueError("NEWS_AGENT_MAX_CAPTURE_AGE_HOURS must be positive")
