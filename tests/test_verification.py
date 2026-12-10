@@ -81,8 +81,22 @@ class VerificationTests(unittest.TestCase):
         with patch("news_agent.app.model_json", side_effect=[
             {"decisions": [{"index": i, "supported": True} for i in range(3)]},
             {"order": ["S3", "S2", "S2"]},
+            {"pairs": [{"id": "P1", "relation": "different"}]},
         ]):
             self.assertEqual(check_script(lines, facts), [lines[2], lines[1]])
+
+    def test_restated_outcome_is_narrated_once_and_unreadable_verdicts_keep_sentences(self):
+        lines = [{"text": text, "fact_id": f"F{i}"} for i, text in enumerate(
+            ["甲以4比1夺冠。", "甲首局以7比11落败。", "甲在决赛中4比1战胜乙，赢得金牌。", "甲第二局以11比9取胜。"])]
+        facts = [{"id": s["fact_id"], "fact": s["text"]} for s in lines]
+        with patch("news_agent.app.model_json", side_effect=[
+            {"decisions": [{"index": i, "supported": True} for i in range(4)]},
+            {"order": ["S1", "S2", "S3", "S4"]},
+            # Pairs in order: (1,2) (1,3) (1,4) (2,3) (2,4) (3,4). The unreadable P3 and P5 keep both sentences.
+            {"pairs": [{"id": "P1", "relation": "different"}, {"id": "P2", "relation": "same"}, {"id": "P3"},
+                       {"id": "P4", "relation": "different"}, {"relation": "same"}, {"id": "P6", "relation": "different"}]},
+        ]):
+            self.assertEqual(check_script(lines, facts), [lines[0], lines[1], lines[3]])
 
 
 if __name__ == "__main__":

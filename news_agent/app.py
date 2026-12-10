@@ -246,6 +246,30 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
     return sentences
 
 
+def without_restatements(sentences: list[dict]) -> list[dict]:
+    """Keep each outcome once: drop a sentence that adds nothing over an earlier one."""
+    pairs = [(index, other) for index in range(len(sentences)) for other in range(index + 1, len(sentences))]
+    repeated = set()
+    for offset in range(0, len(pairs), 6):
+        batch = pairs[offset:offset + 6]
+        verdicts = model_json("You compare pairs of Chinese news narration sentences. Answer same only when the "
+            "second sentence reports an outcome the first sentence already reported and adds no detail a viewer "
+            "did not hear. A different date, score, place, award, person or figure is a new detail: answer different. "
+            'Return {"pairs":[{"id":"P1","relation":"same|different"}]}.',
+            {"pairs": [{"id": f"P{number}", "first": sentences[index]["text"], "second": sentences[other]["text"]}
+                       for number, (index, other) in enumerate(batch, 1)]})
+        relations = {}
+        entries = verdicts.get("pairs")
+        for entry in entries if isinstance(entries, list) else []:
+            if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+                relations.setdefault(entry["id"], entry.get("relation"))
+        # An unreadable verdict keeps both sentences; dropping a fact is the costlier mistake.
+        for number, (index, other) in enumerate(batch, 1):
+            if index not in repeated and relations.get(f"P{number}") == "same":
+                repeated.add(other)
+    return [sentence for index, sentence in enumerate(sentences) if index not in repeated]
+
+
 def check_script(sentences: list[dict], approved: list[dict]) -> list[dict]:
     if not sentences:
         return []
@@ -265,8 +289,8 @@ def check_script(sentences: list[dict], approved: list[dict]) -> list[dict]:
     by_id = {f"S{i}": sentence for i, sentence in enumerate(checked, 1)}
     order = edited.get("order")
     if not isinstance(order, list) or not order or any(not isinstance(i, str) or i not in by_id for i in order):
-        return checked
-    return [by_id[i] for i in dict.fromkeys(order)]
+        return without_restatements(checked)
+    return without_restatements([by_id[i] for i in dict.fromkeys(order)])
 
 
 def write_script(path: Path, topic: str, checked: str, sentences: list[dict], sources: list[dict]) -> None:
