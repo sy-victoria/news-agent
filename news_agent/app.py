@@ -245,6 +245,13 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
         if text and len(text) <= 100:
             source_ids = list(dict.fromkeys(e["source_id"] for e in by_id[ids[0]]["evidence"] if e["stance"] == "supports"))
             sentences.append({"text": text, "fact_id": ids[0], "source_ids": source_ids})
+    if sum(len(sentence["text"]) for sentence in sentences) < duration * 2:
+        used = {sentence["fact_id"] for sentence in sentences}
+        for claim in approved:
+            if claim["id"] in used or len(claim["fact"]) > 100:
+                continue
+            source_ids = list(dict.fromkeys(e["source_id"] for e in claim["evidence"] if e["stance"] == "supports"))
+            sentences.append({"text": claim["fact"], "fact_id": claim["id"], "source_ids": source_ids})
     return sentences
 
 

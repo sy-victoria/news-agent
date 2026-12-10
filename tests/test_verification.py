@@ -116,6 +116,21 @@ class VerificationTests(unittest.TestCase):
         ]):
             self.assertEqual(check_script(lines, facts), lines[1:])
 
+    def test_short_model_draft_uses_remaining_verified_facts(self):
+        from news_agent.app import draft
+
+        facts = [
+            {"id": "F1", "fact": "甲以四比一夺冠", "evidence": [{"source_id": "S1", "stance": "supports"}]},
+            {"id": "F2", "fact": "甲首局以七比十一落败", "evidence": [{"source_id": "S2", "stance": "supports"}]},
+        ]
+        with patch("news_agent.app.model_json", return_value={"sentences": [
+            {"text": "甲以四比一夺冠。", "fact_ids": ["F1"]},
+        ]}):
+            self.assertEqual(draft("决赛", "flash", 60, facts), [
+                {"text": "甲以四比一夺冠。", "fact_id": "F1", "source_ids": ["S1"]},
+                {"text": "甲首局以七比十一落败", "fact_id": "F2", "source_ids": ["S2"]},
+            ])
+
 
 if __name__ == "__main__":
     unittest.main()
