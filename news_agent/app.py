@@ -113,6 +113,15 @@ def paired_passages(sources: list[dict], limit: int = 12) -> list[tuple[str, str
     return result
 
 
+def stage_supported(statement: str, quote: str) -> bool:
+    required = {
+        "半决赛": ("半决赛", "semifinal", "semi-final"),
+        "1/4决赛": ("1/4决赛", "四分之一决赛", "quarterfinal", "quarter-final"),
+    }
+    return all(any(term in quote.casefold() for term in alternatives)
+               for stage, alternatives in required.items() if stage in statement)
+
+
 def extract_claims(sources: list[dict], topic: str = "") -> list[dict]:
     result = model_json("你是中文新闻编辑。通读资料，列出最多20个值得单独核查的中文事实句，"
         "优先各篇独立报道共同提及的时间、地点和观测。各篇资料权重相同。"
@@ -154,7 +163,8 @@ def extract_claims(sources: list[dict], topic: str = "") -> list[dict]:
                 if (finding.get("stance") not in ("supports", "contradicts")
                         or not isinstance(origin, str) or not origin.strip()
                         or not isinstance(quote_text, str) or len(quote_text.strip()) < 4
-                        or quote_text not in source["text"]):
+                        or quote_text not in source["text"]
+                        or not stage_supported(claim["fact"], quote_text)):
                     continue
                 claim["evidence"].append({"source_id": source["id"], "quote": quote_text,
                     "stance": finding["stance"], "origin": origin.strip()})
@@ -192,7 +202,8 @@ def verify(claims: list[dict], sources: list[dict]) -> list[dict]:
         for item in claim.get("evidence", []):
             source = by_id.get(item.get("source_id"))
             quote_text = item.get("quote", "").strip()
-            if not source or len(quote_text) < 4 or quote_text not in source["text"]:
+            if (not source or len(quote_text) < 4 or quote_text not in source["text"]
+                    or not stage_supported(claim["fact"], quote_text)):
                 continue
             origin = (item.get("origin") or "").strip().casefold()
             evidence.append({"source_id": source["id"], "quote": quote_text,
@@ -252,6 +263,21 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
                 continue
             source_ids = list(dict.fromkeys(e["source_id"] for e in claim["evidence"] if e["stance"] == "supports"))
             sentences.append({"text": claim["fact"], "fact_id": claim["id"], "source_ids": source_ids})
+    if sentences and sum(len(sentence["text"]) for sentence in sentences) / len(sentences) < 36:
+        polished = model_json("将每条已经核实的新闻事实改写成自然连贯的中文主持人口播句。"
+            "每句约三十五至五十五字，保留原有数字、日期、主体和限定词。"
+            "允许没有新事实的承接语，不能增加背景、原因、评价或资料中没有的细节。"
+            "避免每句话重复事件全称。按输入顺序逐条返回，不要合并事实。"
+            '返回 {"sentences":[{"fact_id":"F1","text":"口播句。"}]}。',
+            {"topic": topic, "sentences": [{"fact_id": sentence["fact_id"], "fact": by_id[sentence["fact_id"]]["fact"],
+                "current": sentence["text"]} for sentence in sentences]})
+        rewrites = {item.get("fact_id"): item.get("text") for item in polished.get("sentences", [])
+                    if isinstance(item, dict) and isinstance(item.get("fact_id"), str)}
+        for sentence in sentences:
+            rewrite = rewrites.get(sentence["fact_id"])
+            if isinstance(rewrite, str) and len(sentence["text"]) < len(rewrite.strip()) <= 100:
+                sentence["text"] = rewrite.strip()
+                sentence["fallback_fact"] = True
     return sentences
 
 
@@ -301,11 +327,17 @@ def check_script(sentences: list[dict], approved: list[dict]) -> list[dict]:
     accepted = {item.get("index") for item in result.get("decisions", []) if item.get("supported") is True}
     accepted.update(index for index, sentence in enumerate(sentences)
                     if sentence["text"].strip("。！？ ") == facts[sentence["fact_id"]].strip("。！？ "))
-    checked = [sentence for index, sentence in enumerate(sentences) if index in accepted]
+    checked = []
+    for index, sentence in enumerate(sentences):
+        if index in accepted:
+            checked.append(sentence)
+        elif sentence.get("fallback_fact"):
+            checked.append({**sentence, "text": facts[sentence["fact_id"]]})
     if len(checked) < 2:
         return checked
     edited = model_json("从通过核查的稿句中选择播报顺序。相同事件的结果即使措辞不同也只播一次，保留其中"
-        "信息最完整的一句。保留其他有新事实的句子。先播最重要结果，经过按发生顺序播报。"
+        "信息最完整的一句。保留其他有新事实的句子。先播最重要结果，再播背景、按时间顺序的经过，"
+        "最后播意义或后续影响。比赛的前几轮要放在决赛逐局过程之前。"
         '仅返回 {"order":["S1","S3"]}，不得改写稿句。', {
         "sentences": {f"S{i}": sentence["text"] for i, sentence in enumerate(checked, 1)}})
     by_id = {f"S{i}": sentence for i, sentence in enumerate(checked, 1)}

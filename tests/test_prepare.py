@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from news_agent.episode import EpisodeStore
-from news_agent.app import extract_claims, paired_passages, verify
+from news_agent.app import extract_claims, paired_passages, stage_supported, verify
 from news_agent.prepare import prepare_episode
 
 
@@ -34,6 +34,11 @@ class PrepareTests(unittest.TestCase):
             with patch("news_agent.app.model_json", side_effect=responses):
                 claims = extract_claims(sources)
         self.assertEqual([claim["fact"] for claim in claims], ["选手首局开局落后", "选手随后追平比分"])
+
+    def test_match_stage_must_appear_in_the_supporting_quote(self):
+        claim = "莫雷加德在半决赛中击败王楚钦"
+        self.assertFalse(stage_supported(claim, "莫雷加德淘汰王楚钦后一路闯入决赛"))
+        self.assertTrue(stage_supported(claim, "莫雷加德在半决赛中击败王楚钦"))
 
     def test_each_source_checks_the_same_candidate_and_owns_its_citation(self):
         sources = [{"id": "S1", "url": "https://a.example", "text": "Eclipse observed on April 8."},

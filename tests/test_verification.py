@@ -131,6 +131,18 @@ class VerificationTests(unittest.TestCase):
                 {"text": "甲首局以七比十一落败", "fact_id": "F2", "source_ids": ["S2"]},
             ])
 
+    def test_unsupported_host_rewrite_falls_back_to_verified_fact(self):
+        from news_agent.app import draft
+
+        fact = "甲以四比一战胜乙。"
+        with patch("news_agent.app.model_json", side_effect=[
+            {"sentences": [{"text": fact, "fact_ids": ["F1"]}]},
+            {"sentences": [{"fact_id": "F1", "text": "比赛现场，甲以四比一战胜乙，并创造了新的世界纪录。"}]},
+            {"decisions": [{"index": 0, "supported": False}]},
+        ]):
+            lines = draft("决赛", "flash", 60, [{"id": "F1", "fact": fact, "evidence": []}])
+            self.assertEqual(check_script(lines, [{"id": "F1", "fact": fact}])[0]["text"], fact)
+
     def test_exact_verified_fact_survives_model_omission(self):
         lines = [
             {"text": "甲以四比一夺冠", "fact_id": "F1"},
