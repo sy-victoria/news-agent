@@ -25,6 +25,16 @@ class PrepareTests(unittest.TestCase):
         self.assertIn((combined, first), matches)
         self.assertIn((combined, second), matches)
 
+    def test_pair_can_propose_multiple_distinct_claims(self):
+        sources = [{"id": "S1", "text": "第一局开局落后，后来追平比分。"},
+                   {"id": "S2", "text": "第一局开局落后，随后追平比分。"}]
+        responses = [{"facts": []}, {"facts": ["选手首局开局落后", "选手随后追平比分"]}]
+        responses.extend({"evidence": []} for _ in range(4))
+        with patch("news_agent.app.paired_passages", return_value=[(sources[0]["text"], sources[1]["text"])]):
+            with patch("news_agent.app.model_json", side_effect=responses):
+                claims = extract_claims(sources)
+        self.assertEqual([claim["fact"] for claim in claims], ["选手首局开局落后", "选手随后追平比分"])
+
     def test_each_source_checks_the_same_candidate_and_owns_its_citation(self):
         sources = [{"id": "S1", "url": "https://a.example", "text": "Eclipse observed on April 8."},
                    {"id": "S2", "url": "https://b.example", "text": "April 8 was eclipse day."}]

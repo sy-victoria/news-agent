@@ -123,14 +123,15 @@ def extract_claims(sources: list[dict], topic: str = "") -> list[dict]:
         '返回 {"facts":["事实句","另一事实句"]}。', {"topic": topic, "sources": sources})
     shared = []
     for left, right in paired_passages(sources):
-        proposal = model_json("为给定新闻主题写一个具体而简短的中文事实句。只取两段报道共同明确支持的信息。"
-            "每句只写一个动作或一个结果，写明主体。不一致或无交集时返回空字符串。"
+        proposal = model_json("为给定新闻主题提取最多三个具体而简短的中文事实句。只取两段报道共同明确支持的信息。"
+            "同一阶段的开局比分、追平过程和最终比分是可分别核查的事实。"
+            "每句只写一个动作或一个结果，写明主体。不一致或无交集时返回空数组。"
             "优先选择已有选题未涵盖的细节；同义改写不能作为新事实。"
-            '只返回 {"fact":"一句话"}。', {"topic": topic, "already_covered": shared,
+            '只返回 {"facts":["一句话"]}。', {"topic": topic, "already_covered": shared,
                                         "passage_a": left, "passage_b": right})
-        proposed = proposal.get("fact")
-        if isinstance(proposed, str) and proposed.strip():
-            shared.append(proposed.strip())
+        proposed = proposal.get("facts", [proposal.get("fact")])
+        if isinstance(proposed, list):
+            shared.extend(fact.strip() for fact in proposed[:3] if isinstance(fact, str) and fact.strip())
     statements = list(dict.fromkeys(text.strip() for text in [*shared, *result.get("facts", [])]
                                     if isinstance(text, str) and text.strip()))[:20]
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
