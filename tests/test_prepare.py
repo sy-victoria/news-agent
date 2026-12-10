@@ -17,6 +17,14 @@ class PrepareTests(unittest.TestCase):
         self.assertEqual(paired_passages([{"text": left}, {"text": left}]), [])
         self.assertEqual(paired_passages([{"text": left}, {"text": right}]), [(left, right)])
 
+    def test_long_article_paragraph_can_support_multiple_passage_matches(self):
+        combined = "第一局中国选手落后后以七比十一告负。第二局双方战至九平，中国选手以十一比九取胜。"
+        first = "第一局中国选手曾经落后，最终以七比十一输掉比赛。"
+        second = "第二局双方战至九平，中国选手最后以十一比九赢得比赛。"
+        matches = paired_passages([{"text": combined}, {"text": first + "\n" + second}])
+        self.assertIn((combined, first), matches)
+        self.assertIn((combined, second), matches)
+
     def test_each_source_checks_the_same_candidate_and_owns_its_citation(self):
         sources = [{"id": "S1", "url": "https://a.example", "text": "Eclipse observed on April 8."},
                    {"id": "S2", "url": "https://b.example", "text": "April 8 was eclipse day."}]

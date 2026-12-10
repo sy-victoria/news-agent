@@ -105,11 +105,8 @@ def paired_passages(sources: list[dict], limit: int = 12) -> list[tuple[str, str
                 similarity = overlap / len(a | b)
                 if overlap >= 5 and 0.08 <= similarity < 0.8:
                     matches.append((similarity, left, right))
-    result, used = [], set()
+    result = []
     for _, left, right in sorted(matches, key=lambda match: match[0], reverse=True):
-        if left in used or right in used:
-            continue
-        used.update((left, right))
         result.append((left, right))
         if len(result) == limit:
             break
@@ -134,7 +131,7 @@ def extract_claims(sources: list[dict], topic: str = "") -> list[dict]:
         proposed = proposal.get("fact")
         if isinstance(proposed, str) and proposed.strip():
             shared.append(proposed.strip())
-    statements = list(dict.fromkeys(text.strip() for text in [*result.get("facts", []), *shared]
+    statements = list(dict.fromkeys(text.strip() for text in [*shared, *result.get("facts", [])]
                                     if isinstance(text, str) and text.strip()))[:20]
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
     if not claims:
