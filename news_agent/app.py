@@ -117,8 +117,10 @@ def paired_passages(sources: list[dict], limit: int = 12) -> list[tuple[str, str
 
 
 def extract_claims(sources: list[dict], topic: str = "") -> list[dict]:
-    result = model_json("你是中文新闻编辑。通读资料，列出最多12个值得单独核查的中文事实句，"
+    result = model_json("你是中文新闻编辑。通读资料，列出最多20个值得单独核查的中文事实句，"
         "优先各篇独立报道共同提及的时间、地点和观测。各篇资料权重相同。"
+        "覆盖事件结果、事发前背景和过程中的不同阶段及关键转折。"
+        "同一比赛结果或同一局比分只提出一次，不得用改写凑数。"
         "日期、路径和机制分别成句，避免把多个断言拼在一起。"
         "每句写明主体和动作；记者署名、电头、标题和图注标签本身不可成稿。"
         '返回 {"facts":["事实句","另一事实句"]}。', {"topic": topic, "sources": sources})
@@ -132,8 +134,8 @@ def extract_claims(sources: list[dict], topic: str = "") -> list[dict]:
         proposed = proposal.get("fact")
         if isinstance(proposed, str) and proposed.strip():
             shared.append(proposed.strip())
-    statements = list(dict.fromkeys(text.strip() for text in [*shared, *result.get("facts", [])]
-                                    if isinstance(text, str) and text.strip()))[:12]
+    statements = list(dict.fromkeys(text.strip() for text in [*result.get("facts", []), *shared]
+                                    if isinstance(text, str) and text.strip()))[:20]
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
     if not claims:
         return []
