@@ -216,6 +216,19 @@ class VerificationTests(unittest.TestCase):
             {"id": "F2", "fact": "甲在决赛完成大满贯", "evidence": []}]
         self.assertEqual(retain_key_outcome(lines, facts)[0]["fact_id"], "F1")
 
+    def test_short_script_adds_only_new_verified_detail(self):
+        from news_agent.app import add_uncovered_facts
+
+        lines = [{"text": "甲以4比1战胜乙", "fact_id": "F1", "source_ids": ["S1"]}]
+        facts = [{"id": "F1", "fact": lines[0]["text"], "evidence": []},
+                 {"id": "F2", "fact": "甲在第五局反手直线得分", "evidence": [
+                     {"source_id": "S2", "stance": "supports"}]},
+                 {"id": "F3", "fact": "甲以4比1击败乙", "evidence": [
+                     {"source_id": "S3", "stance": "supports"}]}]
+        with patch("news_agent.app.model_json", return_value={"new_ids": ["F2"]}):
+            result = add_uncovered_facts(lines, facts, 80)
+        self.assertEqual([s["fact_id"] for s in result], ["F1", "F2"])
+
     def test_career_milestone_does_not_replace_match_result(self):
         from news_agent.app import without_restatements
 

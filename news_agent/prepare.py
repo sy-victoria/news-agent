@@ -61,7 +61,7 @@ def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
     approved = [fact for fact in facts if store.connection.execute(
         "SELECT status FROM claim WHERE id=?", (ledger_claim_ids[fact["id"]],)).fetchone()["status"] == "verified"]
     if approved:
-        sentences = check_script(draft(topic, style, duration, approved), approved)
+        sentences = check_script(draft(topic, style, duration, approved), approved, int(duration * 3))
         for position, sentence in enumerate(sentences, 1):
             store.add_sentence(revision_id, position, sentence["text"],
                                [ledger_claim_ids[i] for i in sentence.get("fact_ids", [sentence["fact_id"]])])

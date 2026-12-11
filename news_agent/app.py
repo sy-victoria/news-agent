@@ -384,7 +384,7 @@ def without_restatements(sentences: list[dict]) -> list[dict]:
     return [sentence for index, sentence in enumerate(sentences) if index not in repeated]
 
 
-def check_script(sentences: list[dict], approved: list[dict]) -> list[dict]:
+def check_script(sentences: list[dict], approved: list[dict], target_chars: int = 0) -> list[dict]:
     if not sentences:
         return []
     facts = {item["id"]: item["fact"] for item in approved}
@@ -416,10 +416,35 @@ def check_script(sentences: list[dict], approved: list[dict]) -> list[dict]:
     by_id = {f"S{i}": sentence for i, sentence in enumerate(checked, 1)}
     order = edited.get("order")
     if not isinstance(order, list) or not order or any(not isinstance(i, str) or i not in by_id for i in order):
-        return lead_with_result(retain_key_outcome(without_restatements(checked), approved))
+        return lead_with_result(add_uncovered_facts(retain_key_outcome(without_restatements(checked), approved), approved, target_chars))
     selected = list(dict.fromkeys(order))
     selected.extend(key for key in by_id if key not in selected)
-    return lead_with_result(retain_key_outcome(without_restatements([by_id[key] for key in selected]), approved))
+    return lead_with_result(add_uncovered_facts(retain_key_outcome(
+        without_restatements([by_id[key] for key in selected]), approved), approved, target_chars))
+
+
+def add_uncovered_facts(sentences: list[dict], approved: list[dict], target_chars: int) -> list[dict]:
+    """Fill a short script only with independently verified, genuinely new facts."""
+    if target_chars <= 0 or sum(len(s["text"]) for s in sentences) >= target_chars:
+        return sentences
+    used = {i for sentence in sentences for i in sentence.get("fact_ids", [sentence["fact_id"]])}
+    candidates = [claim for claim in approved if claim["id"] not in used and claim.get("evidence")]
+    if not candidates:
+        return sentences
+    verdict = model_json("判断每条已核实候选事实是否为现有播报增加了不同的新信息。"
+        "同一赛果、同一局比分的换说法判false；不同阶段、具体动作或后续影响判true。"
+        '只返回 {"new_ids":["F1"]}；不改写事实。',
+        {"script": [s["text"] for s in sentences],
+         "candidates": [{"id": c["id"], "fact": c["fact"]} for c in candidates]})
+    novel = {item for item in verdict.get("new_ids", []) if isinstance(item, str)} if isinstance(verdict.get("new_ids"), list) else set()
+    for claim in candidates:
+        if claim["id"] not in novel:
+            continue
+        source_ids = list(dict.fromkeys(e["source_id"] for e in claim["evidence"] if e["stance"] == "supports"))
+        sentences.append({"text": claim["fact"], "fact_id": claim["id"], "source_ids": source_ids})
+        if sum(len(s["text"]) for s in sentences) >= target_chars:
+            break
+    return sentences
 
 
 def retain_key_outcome(sentences: list[dict], approved: list[dict]) -> list[dict]:
@@ -503,7 +528,7 @@ def run(args: argparse.Namespace) -> int:
     if not approved:
         print("证据不足，已生成核查报告。", file=sys.stderr)
         return 2
-    sentences = check_script(draft(topic, args.style, args.duration, approved), approved)
+    sentences = check_script(draft(topic, args.style, args.duration, approved), approved, int(args.duration * 3))
     if not sentences:
         print("没有可追溯的稿件句子，已生成核查报告。", file=sys.stderr)
         return 2
