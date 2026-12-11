@@ -206,6 +206,9 @@ class VerificationTests(unittest.TestCase):
                  {"text": "甲在决赛第一局以11比7战胜丙。"}]
         self.assertEqual(lead_with_result(lines)[0], lines[1])
         self.assertEqual(lead_with_result(lines), [lines[1], lines[0], lines[3], lines[2]])
+        alternate = {"text": "甲在四分之一决赛战胜乙。"}
+        self.assertEqual(lead_with_result([lines[3], alternate, lines[1], lines[2]]),
+                         [lines[1], alternate, lines[3], lines[2]])
 
     def test_verified_final_score_survives_model_deduplication(self):
         from news_agent.app import retain_key_outcome

@@ -133,6 +133,7 @@ def stage_supported(statement: str, quote: str) -> bool:
     required = {
         "半决赛": ("半决赛", "semifinal", "semi-final"),
         "1/4决赛": ("1/4决赛", "四分之一决赛", "quarterfinal", "quarter-final"),
+        "四分之一决赛": ("1/4决赛", "四分之一决赛", "quarterfinal", "quarter-final"),
         "16强赛": ("16强", "十六强", "round of 16"),
         "32强赛": ("32强", "三十二强", "round of 32"),
     }
@@ -333,7 +334,7 @@ def rewrite_supported_by_fact(text: str, fact: str) -> bool:
     if not set(re.findall(r"\d+", text)).issubset(re.findall(r"\d+", fact)):
         return False
     guarded_terms = ("扳平", "追平", "领先", "赛点", "逆转", "晋级", "淘汰", "金牌",
-                     "夺冠", "首次", "纪录", "大满贯", "调整状态", "连得", "半决赛", "1/4决赛",
+                     "夺冠", "首次", "纪录", "大满贯", "调整状态", "连得", "半决赛", "1/4决赛", "四分之一决赛",
                      "掌控", "节奏", "锁定胜局", "闯入决赛", "关键", "压力", "反击", "突破")
     if not all(term not in text or term in fact for term in guarded_terms):
         return False
@@ -454,7 +455,7 @@ def add_uncovered_facts(sentences: list[dict], approved: list[dict], target_char
 
 def same_match_result(left: str, right: str) -> bool:
     """Catch another wording of the same overall win, without dropping point details."""
-    if any(re.search(r"1/4决赛|半决赛|16强|32强|第[一二三四五六七]局|首局", text)
+    if any(re.search(r"1/4决赛|四分之一决赛|半决赛|16强|32强|第[一二三四五六七]局|首局", text)
            for text in (left, right)):
         return False
     if not all(re.search(r"击败|战胜", text) for text in (left, right)):
@@ -470,14 +471,14 @@ def retain_key_outcome(sentences: list[dict], approved: list[dict]) -> list[dict
     """Restore a verified final score if model ordering/deduplication omitted it."""
     if any(re.search(r"[4-9]\s*[比:∶]\s*[0-3]", s["text"])
            and re.search(r"战胜|击败|夺冠", s["text"])
-           and not re.search(r"1/4决赛|半决赛|16强赛|32强赛", s["text"]) for s in sentences):
+           and not re.search(r"1/4决赛|四分之一决赛|半决赛|16强赛|32强赛", s["text"]) for s in sentences):
         return sentences
     used = {i for sentence in sentences for i in sentence.get("fact_ids", [sentence["fact_id"]])}
     for claim in approved:
         fact = claim["fact"]
         if (claim["id"] not in used and claim.get("evidence") and re.search(r"[4-9]\s*[比:∶]\s*[0-3]", fact)
                 and re.search(r"战胜|击败|夺冠", fact)
-                and not re.search(r"1/4决赛|半决赛|16强赛|32强赛|第[一二三四五六七]局|首局", fact)):
+                and not re.search(r"1/4决赛|四分之一决赛|半决赛|16强赛|32强赛|第[一二三四五六七]局|首局", fact)):
             sources = list(dict.fromkeys(e["source_id"] for e in claim["evidence"] if e["stance"] == "supports"))
             return [{"text": fact, "fact_id": claim["id"], "source_ids": sources}, *sentences]
     return sentences
@@ -490,11 +491,11 @@ def lead_with_result(sentences: list[dict]) -> list[dict]:
         def rank(sentence):
             text = sentence["text"]
             if (re.search(r"[4-9]\s*[比:∶]\s*[0-3]", text) and re.search(r"战胜|击败|夺冠", text)
-                    and not re.search(r"1/4决赛|半决赛|第[一二三四五六七]局|首局", text)):
+                    and not re.search(r"1/4决赛|四分之一决赛|半决赛|第[一二三四五六七]局|首局", text)):
                 return 0
             if re.search(r"大满贯|全满贯|金牌|冠军", text):
                 return 1
-            if "1/4决赛" in text or "半决赛" in text:
+            if "1/4决赛" in text or "四分之一决赛" in text or "半决赛" in text:
                 return 2
             game = re.search(r"第([一二三四五六七])局|首局", text)
             return 2 + games[game[1] or "首"] if game else 10
@@ -502,7 +503,7 @@ def lead_with_result(sentences: list[dict]) -> list[dict]:
     for index, sentence in enumerate(sentences):
         text = sentence["text"]
         if (re.search(r"[4-9]\s*[比:∶]\s*[0-3]", text) and re.search(r"战胜|击败|夺冠", text)
-                and not re.search(r"1/4决赛|半决赛|第[一二三四五六七]局|首局", text)):
+                and not re.search(r"1/4决赛|四分之一决赛|半决赛|第[一二三四五六七]局|首局", text)):
             return [sentence, *sentences[:index], *sentences[index + 1:]]
     return sentences
 
