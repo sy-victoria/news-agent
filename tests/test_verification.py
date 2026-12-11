@@ -165,6 +165,10 @@ class VerificationTests(unittest.TestCase):
         fact = "樊振东在第四局以11比8获胜。"
         self.assertFalse(rewrite_supported_by_fact(
             "第四局樊振东以11比8获胜，率先取得赛点。", fact))
+        self.assertFalse(rewrite_supported_by_fact(
+            "第四局樊振东以11比8获胜，逐渐掌控比赛节奏。", fact))
+        self.assertFalse(rewrite_supported_by_fact(
+            "第四局樊振东以11比8获胜，锁定胜局。", fact))
 
     def test_two_fact_narration_keeps_both_evidence_links(self):
         from news_agent.app import draft

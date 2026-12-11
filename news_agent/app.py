@@ -296,7 +296,8 @@ def rewrite_supported_by_fact(text: str, fact: str) -> bool:
     if not set(re.findall(r"\d+", text)).issubset(re.findall(r"\d+", fact)):
         return False
     guarded_terms = ("扳平", "追平", "领先", "赛点", "逆转", "晋级", "淘汰", "金牌",
-                     "夺冠", "首次", "纪录", "大满贯", "调整状态", "连得", "半决赛", "1/4决赛")
+                     "夺冠", "首次", "纪录", "大满贯", "调整状态", "连得", "半决赛", "1/4决赛",
+                     "掌控", "节奏", "锁定胜局", "闯入决赛", "关键", "压力", "反击", "突破")
     return all(term not in text or term in fact for term in guarded_terms)
 
 
