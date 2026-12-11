@@ -25,6 +25,16 @@ class PrepareTests(unittest.TestCase):
         self.assertIn((combined, first), matches)
         self.assertIn((combined, second), matches)
 
+    def test_pair_selection_covers_distinct_match_stages(self):
+        first = "第一局中国选手落后后以七比十一告负。"
+        second = "第二局中国选手扳回一城以十一比九获胜。"
+        reports = [{"text": first + "\n" + second}, {"text":
+            "第一局中国选手曾经落后，最终以七比十一输掉比赛。\n"
+            "第二局中国选手追平比分，最后以十一比九赢得比赛。"}]
+        matches = paired_passages(reports, limit=2)
+        self.assertEqual(len(matches), 2)
+        self.assertEqual({left for left, _right in matches}, {first, second})
+
     def test_pair_can_propose_multiple_distinct_claims(self):
         sources = [{"id": "S1", "text": "第一局开局落后，后来追平比分。"},
                    {"id": "S2", "text": "第一局开局落后，随后追平比分。"}]

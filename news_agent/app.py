@@ -84,7 +84,7 @@ def model_json(system: str, payload: dict) -> dict:
     return json.loads(content)
 
 
-def paired_passages(sources: list[dict], limit: int = 12) -> list[tuple[str, str]]:
+def paired_passages(sources: list[dict], limit: int = 16) -> list[tuple[str, str]]:
     """Retrieve comparable passages for proposing claims, before verification."""
     documents = []
     for source in sources:
@@ -106,11 +106,26 @@ def paired_passages(sources: list[dict], limit: int = 12) -> list[tuple[str, str
                 similarity = overlap / len(a | b)
                 if overlap >= 5 and 0.08 <= similarity < 0.8:
                     matches.append((similarity, left, right))
-    result = []
-    for _, left, right in sorted(matches, key=lambda match: match[0], reverse=True):
-        result.append((left, right))
-        if len(result) == limit:
+    ranked = sorted(matches, key=lambda match: match[0], reverse=True)
+    result, covered = [], set()
+    # Cover distinct passages before spending the budget on several near-identical
+    # pairs about the headline result. This exposes corroborated process details.
+    while ranked and len(result) < limit:
+        best = max(range(len(ranked)), key=lambda i: (
+            int(ranked[i][1] not in covered) + int(ranked[i][2] not in covered), ranked[i][0]))
+        score, left, right = ranked[best]
+        if left in covered and right in covered:
             break
+        result.append((left, right))
+        covered.update((left, right))
+        ranked.pop(best)
+    if len(result) >= limit:
+        return result
+    for _score, left, right in ranked:
+        if (left, right) not in result:
+            result.append((left, right))
+            if len(result) == limit:
+                break
     return result
 
 
@@ -124,7 +139,7 @@ def stage_supported(statement: str, quote: str) -> bool:
 
 
 def extract_claims(sources: list[dict], topic: str = "") -> list[dict]:
-    result = model_json("你是中文新闻编辑。通读资料，列出最多20个值得单独核查的中文事实句，"
+    result = model_json("你是中文新闻编辑。通读资料，列出最多28个值得单独核查的中文事实句，"
         "优先各篇独立报道共同提及的时间、地点和观测。各篇资料权重相同。"
         "覆盖事件结果、事发前背景和过程中的不同阶段及关键转折。"
         "同一比赛结果或同一局比分只提出一次，不得用改写凑数。"
@@ -143,7 +158,7 @@ def extract_claims(sources: list[dict], topic: str = "") -> list[dict]:
         if isinstance(proposed, list):
             shared.extend(fact.strip() for fact in proposed[:3] if isinstance(fact, str) and fact.strip())
     statements = list(dict.fromkeys(text.strip() for text in [*shared, *result.get("facts", [])]
-                                    if isinstance(text, str) and text.strip()))[:20]
+                                    if isinstance(text, str) and text.strip()))[:28]
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
     if not claims:
         return []
