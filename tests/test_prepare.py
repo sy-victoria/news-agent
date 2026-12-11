@@ -49,6 +49,8 @@ class PrepareTests(unittest.TestCase):
         claim = "莫雷加德在半决赛中击败王楚钦"
         self.assertFalse(stage_supported(claim, "莫雷加德淘汰王楚钦后一路闯入决赛"))
         self.assertTrue(stage_supported(claim, "莫雷加德在半决赛中击败王楚钦"))
+        self.assertFalse(stage_supported("莫雷加德在16强赛击败王楚钦", "莫雷加德淘汰王楚钦"))
+        self.assertTrue(stage_supported("莫雷加德在16强赛击败王楚钦", "莫雷加德在16强赛击败王楚钦"))
 
     def test_each_source_checks_the_same_candidate_and_owns_its_citation(self):
         sources = [{"id": "S1", "url": "https://a.example", "text": "Eclipse observed on April 8."},

@@ -133,6 +133,8 @@ def stage_supported(statement: str, quote: str) -> bool:
     required = {
         "半决赛": ("半决赛", "semifinal", "semi-final"),
         "1/4决赛": ("1/4决赛", "四分之一决赛", "quarterfinal", "quarter-final"),
+        "16强赛": ("16强", "十六强", "round of 16"),
+        "32强赛": ("32强", "三十二强", "round of 32"),
     }
     return all(any(term in quote.casefold() for term in alternatives)
                for stage, alternatives in required.items() if stage in statement)
@@ -398,10 +400,27 @@ def check_script(sentences: list[dict], approved: list[dict]) -> list[dict]:
     by_id = {f"S{i}": sentence for i, sentence in enumerate(checked, 1)}
     order = edited.get("order")
     if not isinstance(order, list) or not order or any(not isinstance(i, str) or i not in by_id for i in order):
-        return lead_with_result(without_restatements(checked))
+        return lead_with_result(retain_key_outcome(without_restatements(checked), approved))
     selected = list(dict.fromkeys(order))
     selected.extend(key for key in by_id if key not in selected)
-    return lead_with_result(without_restatements([by_id[key] for key in selected]))
+    return lead_with_result(retain_key_outcome(without_restatements([by_id[key] for key in selected]), approved))
+
+
+def retain_key_outcome(sentences: list[dict], approved: list[dict]) -> list[dict]:
+    """Restore a verified final score if model ordering/deduplication omitted it."""
+    if any(re.search(r"[4-9]\s*[比:∶]\s*[0-3]", s["text"])
+           and re.search(r"战胜|击败|夺冠", s["text"])
+           and not re.search(r"1/4决赛|半决赛|16强赛|32强赛", s["text"]) for s in sentences):
+        return sentences
+    used = {i for sentence in sentences for i in sentence.get("fact_ids", [sentence["fact_id"]])}
+    for claim in approved:
+        fact = claim["fact"]
+        if (claim["id"] not in used and claim.get("evidence") and re.search(r"[4-9]\s*[比:∶]\s*[0-3]", fact)
+                and re.search(r"战胜|击败|夺冠", fact)
+                and not re.search(r"1/4决赛|半决赛|16强赛|32强赛|第[一二三四五六七]局|首局", fact)):
+            sources = list(dict.fromkeys(e["source_id"] for e in claim["evidence"] if e["stance"] == "supports"))
+            return [{"text": fact, "fact_id": claim["id"], "source_ids": sources}, *sentences]
+    return sentences
 
 
 def lead_with_result(sentences: list[dict]) -> list[dict]:

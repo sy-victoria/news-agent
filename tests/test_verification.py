@@ -201,6 +201,15 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(lead_with_result(lines)[0], lines[1])
         self.assertEqual(lead_with_result(lines), [lines[1], lines[0], lines[3], lines[2]])
 
+    def test_verified_final_score_survives_model_deduplication(self):
+        from news_agent.app import retain_key_outcome
+
+        lines = [{"text": "甲在决赛完成大满贯。", "fact_id": "F2", "source_ids": ["S2"]}]
+        facts = [{"id": "F1", "fact": "甲以4比1击败乙", "evidence": [
+            {"source_id": "S1", "stance": "supports"}]},
+            {"id": "F2", "fact": "甲在决赛完成大满贯", "evidence": []}]
+        self.assertEqual(retain_key_outcome(lines, facts)[0]["fact_id"], "F1")
+
     def test_career_milestone_does_not_replace_match_result(self):
         from news_agent.app import without_restatements
 
