@@ -264,7 +264,7 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
             if len(ids) > 1:
                 sentence.update(fact_ids=ids, fallback_fact=True)
             sentences.append(sentence)
-    if sum(len(sentence["text"]) for sentence in sentences) < duration * 2:
+    if sum(len(sentence["text"]) for sentence in sentences) < duration * 3.2:
         used = {i for sentence in sentences for i in sentence.get("fact_ids", [sentence["fact_id"]])}
         for claim in approved:
             if claim["id"] in used or len(claim["fact"]) > 100:
@@ -380,10 +380,20 @@ def check_script(sentences: list[dict], approved: list[dict]) -> list[dict]:
     by_id = {f"S{i}": sentence for i, sentence in enumerate(checked, 1)}
     order = edited.get("order")
     if not isinstance(order, list) or not order or any(not isinstance(i, str) or i not in by_id for i in order):
-        return without_restatements(checked)
+        return lead_with_result(without_restatements(checked))
     selected = list(dict.fromkeys(order))
     selected.extend(key for key in by_id if key not in selected)
-    return without_restatements([by_id[key] for key in selected])
+    return lead_with_result(without_restatements([by_id[key] for key in selected]))
+
+
+def lead_with_result(sentences: list[dict]) -> list[dict]:
+    """Put a clearly identified final match outcome before its round-by-round recap."""
+    for index, sentence in enumerate(sentences):
+        text = sentence["text"]
+        if (re.search(r"[4-9]\s*[比:∶]\s*[0-3]", text) and re.search(r"战胜|击败|夺冠", text)
+                and not re.search(r"1/4决赛|半决赛|第[一二三四五六七]局|首局", text)):
+            return [sentence, *sentences[:index], *sentences[index + 1:]]
+    return sentences
 
 
 def write_script(path: Path, topic: str, checked: str, sentences: list[dict], sources: list[dict]) -> None:
