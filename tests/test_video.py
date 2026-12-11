@@ -9,10 +9,19 @@ from unittest.mock import patch
 from PIL import Image
 
 from news_agent.video import card, duration, render, srt_time
-from news_agent.production import supported_share, supported_score
+from news_agent.production import supported_game_score, supported_share, supported_score
 
 
 class VideoTests(unittest.TestCase):
+    def test_individual_game_score_chart_requires_two_independent_sources(self):
+        refs = [{"source_id": domain, "url": f"https://{domain}.example", "origin": domain,
+                 "passage_id": "P1", "stance": "supports", "quote": "甲第二局11比9获胜"}
+                for domain in ("a", "b")]
+        sentence = {"text": "甲在第二局以11比9战胜乙。", "claims": [{"id": "F1", "evidence": refs}]}
+        self.assertEqual(supported_game_score(sentence)["score"], [11, 9])
+        self.assertEqual(supported_game_score(sentence)["game"], "二")
+        self.assertIsNone(supported_game_score({**sentence, "claims": [{"id": "F1", "evidence": refs[:1]}]}))
+
     def test_score_chart_requires_matching_win_context_in_both_quotes(self):
         refs = [{"source_id": domain, "url": f"https://{domain}.example", "origin": domain,
                  "passage_id": "P2", "stance": "supports", "quote": quote}

@@ -48,6 +48,23 @@ def supported_score(sentence: dict) -> dict | None:
             "passages": [[e["source_id"], e["passage_id"]] for e in refs]}
 
 
+def supported_game_score(sentence: dict) -> dict | None:
+    """Visualize an individually verified game score, without implying a match score."""
+    text = unicodedata.normalize("NFKC", sentence["text"])
+    match = re.search(r"第([一二三四五六七])局[^。]{0,45}?以\s*(\d{1,2})\s*[比:∶]\s*(\d{1,2})\s*(?:战胜|击败|取胜|获胜)", text)
+    if not match or len(sentence["claims"]) != 1:
+        return None
+    winner, loser = int(match[2]), int(match[3])
+    if winner <= loser or winner > 11 and winner - loser != 2:
+        return None
+    claim = sentence["claims"][0]
+    refs = [e for e in claim["evidence"] if e["stance"] == "supports"]
+    if not independently_supported(refs, {e["source_id"]: e["url"] for e in refs}):
+        return None
+    return {"kind": "单局比分", "score": [winner, loser], "game": match[1],
+            "claim_id": claim["id"], "passages": [[e["source_id"], e["passage_id"]] for e in refs]}
+
+
 def render_revision(store: EpisodeStore, revision_id: str, topic: str,
                     target_seconds: int = 90, voice: str = "zh-CN-XiaoxiaoNeural") -> None:
     manifest = store.manifest(revision_id)
@@ -72,7 +89,8 @@ def render_revision(store: EpisodeStore, revision_id: str, topic: str,
                 if source_id not in source_ids:
                     source_ids.append(source_id)
         sentences.append({"text": sentence["text"], "fact_id": sentence["claims"][0]["id"],
-                          "source_ids": source_ids, "chart": supported_share(sentence) or supported_score(sentence)})
+                          "source_ids": source_ids, "chart": supported_share(sentence) or supported_score(sentence)
+                          or supported_game_score(sentence)})
     render(destination, topic, revision["checked_at"], sentences,
            list(sources.values()), target_seconds, voice)
     storyboard = json.loads((destination / "storyboard.json").read_text(encoding="utf-8"))

@@ -82,11 +82,13 @@ def card(path: Path, topic: str, text: str, source_label: str, checked: str, ind
         draw.text((175, 375 + row * (size + 18)), line, font=face, fill="white")
     if chart and "score" in chart:
         winner, loser = chart["score"]
+        if chart.get("kind") == "单局比分":
+            draw.text((175, 635), f"第{chart['game']}局 · 单局得分", font=font(32), fill="#e8b75b")
         for row, (label, value) in enumerate((("胜方", winner), ("负方", loser))):
             y = 700 + row * 45
             draw.text((175, y - 8), f"{label} {value}", font=font(30), fill="#d6e3ed")
             if value:
-                draw.rounded_rectangle((350, y, 349 + round(1200 * value / winner), y + 23), radius=11,
+                draw.rounded_rectangle((350, y, 349 + round(1200 * value / max(winner, loser)), y + 23), radius=11,
                                fill="#e8b75b" if row == 0 else "#8ba8c8")
     elif chart:
         draw.rectangle((175, 740, 1675, 765), fill="#425670")
