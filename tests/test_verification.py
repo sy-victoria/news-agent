@@ -166,6 +166,21 @@ class VerificationTests(unittest.TestCase):
         self.assertFalse(rewrite_supported_by_fact(
             "第四局樊振东以11比8获胜，率先取得赛点。", fact))
 
+    def test_two_fact_narration_keeps_both_evidence_links(self):
+        from news_agent.app import draft
+
+        facts = [{"id": "F1", "fact": "甲以四比一赢得决赛", "evidence": [
+                    {"source_id": "S1", "stance": "supports"}]},
+                 {"id": "F2", "fact": "甲因此获得金牌", "evidence": [
+                    {"source_id": "S2", "stance": "supports"}]}]
+        with patch("news_agent.app.model_json", side_effect=[
+            {"sentences": [{"text": "甲以四比一赢得决赛，并因此获得金牌。", "fact_ids": ["F1", "F2"]}]},
+            {"sentences": []},
+        ]):
+            lines = draft("决赛", "flash", 60, facts)
+        self.assertEqual(lines[0]["fact_ids"], ["F1", "F2"])
+        self.assertEqual(lines[0]["source_ids"], ["S1", "S2"])
+
     def test_career_milestone_does_not_replace_match_result(self):
         from news_agent.app import without_restatements
 

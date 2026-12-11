@@ -64,5 +64,5 @@ def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
         sentences = check_script(draft(topic, style, duration, approved), approved)
         for position, sentence in enumerate(sentences, 1):
             store.add_sentence(revision_id, position, sentence["text"],
-                               [ledger_claim_ids[sentence["fact_id"]]])
+                               [ledger_claim_ids[i] for i in sentence.get("fact_ids", [sentence["fact_id"]])])
     return episode_id, revision_id

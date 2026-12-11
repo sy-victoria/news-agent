@@ -239,7 +239,8 @@ def write_report(path: Path, topic: str, checked: str, claims: list[dict], sourc
 
 def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[dict]:
     result = model_json("你是客观中立的中文新闻主持人。按重要性排序，写连贯、自然、适合口播的新闻稿句子。"
-        "每句话围绕一个给定事实展开，可以加入不包含新事实的承接语，句长通常为三十五至五十五个汉字。"
+        "每句话可连接一至两条相关且已核实的事实，写出结果与经过的联系；不得改变事实含义。"
+        "可以加入不包含新事实的承接语，句长通常为三十五至五十五个汉字。"
         "避免每句重复事件全称，用播报顺序形成清晰叙事。"
         "仅使用给出的事实，不得添加解释、推断或新数字。"
         "同一结果有多种表述时只选信息最完整的一条；证据不足时允许短于目标时长。"
@@ -250,16 +251,20 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
     sentences = []
     for item in result.get("sentences", []):
         ids = item.get("fact_ids", [])
-        if len(ids) != 1 or ids[0] not in by_id:
+        if not isinstance(ids, list) or not 1 <= len(ids) <= 2 or len(set(ids)) != len(ids) or any(i not in by_id for i in ids):
             continue
         text = item.get("text", "").strip()
         if text and len(text) <= 100:
-            if not rewrite_supported_by_fact(text, by_id[ids[0]]["fact"]):
-                text = by_id[ids[0]]["fact"]
-            source_ids = list(dict.fromkeys(e["source_id"] for e in by_id[ids[0]]["evidence"] if e["stance"] == "supports"))
-            sentences.append({"text": text, "fact_id": ids[0], "source_ids": source_ids})
+            combined = "；".join(by_id[i]["fact"] for i in ids)
+            if not rewrite_supported_by_fact(text, combined):
+                text = combined
+            source_ids = list(dict.fromkeys(e["source_id"] for i in ids for e in by_id[i]["evidence"] if e["stance"] == "supports"))
+            sentence = {"text": text, "fact_id": ids[0], "source_ids": source_ids}
+            if len(ids) > 1:
+                sentence.update(fact_ids=ids, fallback_fact=True)
+            sentences.append(sentence)
     if sum(len(sentence["text"]) for sentence in sentences) < duration * 2:
-        used = {sentence["fact_id"] for sentence in sentences}
+        used = {i for sentence in sentences for i in sentence.get("fact_ids", [sentence["fact_id"]])}
         for claim in approved:
             if claim["id"] in used or len(claim["fact"]) > 100:
                 continue
@@ -276,6 +281,8 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
         rewrites = {item.get("fact_id"): item.get("text") for item in polished.get("sentences", [])
                     if isinstance(item, dict) and isinstance(item.get("fact_id"), str)}
         for sentence in sentences:
+            if len(sentence.get("fact_ids", [sentence["fact_id"]])) > 1:
+                continue
             rewrite = rewrites.get(sentence["fact_id"])
             if (isinstance(rewrite, str) and len(sentence["text"]) < len(rewrite.strip()) <= 100
                     and rewrite_supported_by_fact(rewrite, by_id[sentence["fact_id"]]["fact"])):
@@ -331,22 +338,24 @@ def check_script(sentences: list[dict], approved: list[dict]) -> list[dict]:
     if not sentences:
         return []
     facts = {item["id"]: item["fact"] for item in approved}
+    def basis(sentence):
+        return "；".join(facts[i] for i in sentence.get("fact_ids", [sentence["fact_id"]]))
     result = model_json("你是新闻事实核查员。逐句判断是否严格由指定事实支持，包括数字、日期和限定词。"
         "不包含新增事实的播报承接语可以接受，任何额外的可核查断言都必须判为false。"
         "只返回JSON对象 {\"decisions\":[{\"index\":0,\"supported\":true}]}。"
         "只要有额外断言就判为false。", {"sentences": [{"index": i, "text": s["text"],
-        "fact": facts[s["fact_id"]]} for i, s in enumerate(sentences)]})
+        "fact": basis(s)} for i, s in enumerate(sentences)]})
     accepted = {item.get("index") for item in result.get("decisions", []) if item.get("supported") is True}
     accepted = {index for index in accepted if isinstance(index, int) and 0 <= index < len(sentences)
-                and rewrite_supported_by_fact(sentences[index]["text"], facts[sentences[index]["fact_id"]])}
+                and rewrite_supported_by_fact(sentences[index]["text"], basis(sentences[index]))}
     accepted.update(index for index, sentence in enumerate(sentences)
-                    if sentence["text"].strip("。！？ ") == facts[sentence["fact_id"]].strip("。！？ "))
+                    if sentence["text"].strip("。！？ ") == basis(sentence).strip("。！？ "))
     checked = []
     for index, sentence in enumerate(sentences):
         if index in accepted:
             checked.append(sentence)
         elif sentence.get("fallback_fact"):
-            checked.append({**sentence, "text": facts[sentence["fact_id"]]})
+            checked.append({**sentence, "text": basis(sentence)})
     if len(checked) < 2:
         return checked
     edited = model_json("从通过核查的稿句中选择播报顺序。相同事件的结果即使措辞不同也只播一次，保留其中"
