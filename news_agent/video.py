@@ -56,6 +56,20 @@ def wrap(draw: ImageDraw.ImageDraw, text: str, face: ImageFont.FreeTypeFont, wid
     return lines
 
 
+def table_tennis_schematic(draw: ImageDraw.ImageDraw) -> None:
+    """Draw an original sports diagram; it does not depict a real match scene."""
+    draw.rounded_rectangle((1225, 385, 1755, 780), radius=28, fill="#16334a", outline="#456a81", width=3)
+    draw.text((1265, 410), "乒乓球示意图", font=font(29), fill="#a8c5d5")
+    draw.polygon([(1280, 675), (1690, 675), (1605, 515), (1365, 515)], fill="#2c8795")
+    draw.line([(1280, 675), (1690, 675), (1605, 515), (1365, 515), (1280, 675)],
+              fill="#d8eff0", width=5, joint="curve")
+    draw.line((1485, 675, 1485, 515), fill="#d8eff0", width=3)
+    draw.line((1330, 575, 1640, 575), fill="#f0f5f3", width=6)
+    draw.line((1330, 548, 1640, 548), fill="#b4cdd5", width=3)
+    draw.ellipse((1548, 476, 1598, 526), fill="#e8b75b", outline="#fff3d0", width=3)
+    draw.arc((1508, 460, 1630, 582), 205, 295, fill="#e8b75b", width=4)
+
+
 def card(path: Path, topic: str, text: str, source_label: str, checked: str, index: int, total: int,
          chart: dict | None = None) -> None:
     image = Image.new("RGB", (1920, 1080), "#101d2d")
@@ -73,9 +87,12 @@ def card(path: Path, topic: str, text: str, source_label: str, checked: str, ind
         draw.text((110, 150 + row * 68), line, font=font(51), fill="white")
     draw.rounded_rectangle((105, 335, 1815, 815), radius=26, fill="#24384f")
     draw.rounded_rectangle((105, 335, 118, 815), radius=6, fill="#e8b75b")
+    sports_schematic = chart is None and "乒乓球" in topic
+    if sports_schematic:
+        table_tennis_schematic(draw)
     for size in (66, 56, 48, 40):
         face = font(size)
-        lines = wrap(draw, text, face, 1550)
+        lines = wrap(draw, text, face, 1020 if sports_schematic else 1550)
         if len(lines) * (size + 18) <= 330:
             break
     for row, line in enumerate(lines):

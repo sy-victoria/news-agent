@@ -273,6 +273,9 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
             continue
         text = item.get("text", "").strip()
         if text and len(text) <= 100:
+            if len(ids) == 2 and same_game_result(by_id[ids[0]]["fact"], by_id[ids[1]]["fact"]):
+                ids = [max(ids, key=lambda i: len(by_id[i]["fact"]))]
+                text = by_id[ids[0]]["fact"]
             combined = "；".join(by_id[i]["fact"] for i in ids)
             if not rewrite_supported_by_fact(text, combined):
                 text = combined
@@ -310,6 +313,19 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
                 sentence["text"] = rewrite.strip()
                 sentence["fallback_fact"] = True
     return sentences
+
+
+def same_game_result(left: str, right: str) -> bool:
+    """Treat reverse descriptions of one game score as the same fact."""
+    def signature(value):
+        game = re.search(r"首局|第([一二三四五六七])局", value)
+        score = re.search(r"(\d{1,2})\s*[比:∶]\s*(\d{1,2})", value)
+        if not game or not score:
+            return None
+        stage = game[1] or "一"
+        return stage, tuple(sorted((int(score[1]), int(score[2]))))
+    a, b = signature(left), signature(right)
+    return a is not None and a == b
 
 
 def rewrite_supported_by_fact(text: str, fact: str) -> bool:

@@ -191,6 +191,12 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(lines[0]["fact_ids"], ["F1", "F2"])
         self.assertEqual(lines[0]["source_ids"], ["S1", "S2"])
 
+    def test_reverse_descriptions_of_one_game_are_not_combined(self):
+        from news_agent.app import same_game_result
+
+        self.assertTrue(same_game_result("甲在第一局以7比11输给乙", "乙在首局以11比7战胜甲"))
+        self.assertFalse(same_game_result("甲在第三局以11比9获胜", "甲在第四局以11比9获胜"))
+
     def test_final_match_result_leads_round_recap(self):
         from news_agent.app import lead_with_result
 

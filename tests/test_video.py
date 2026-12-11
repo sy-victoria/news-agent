@@ -87,6 +87,13 @@ class VideoTests(unittest.TestCase):
             card(image, "暴雨通报", "安置点已经开放。", "官方通报", "2026-12-04T00:00:00", 1, 1)
             self.assertTrue(image.is_file())
 
+    def test_sports_diagram_is_labeled_and_drawn_without_external_footage(self):
+        with tempfile.TemporaryDirectory() as folder:
+            image = Path(folder) / "sports.png"
+            card(image, "乒乓球男单决赛", "比赛结果已有两家来源证实。", "官方发布", "2026-12-04", 1, 1)
+            with Image.open(image) as rendered:
+                self.assertEqual(rendered.getpixel((1573, 501)), (232, 183, 91))
+
 
 if __name__ == "__main__":
     unittest.main()
