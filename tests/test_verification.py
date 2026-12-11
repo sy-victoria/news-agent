@@ -238,6 +238,15 @@ class VerificationTests(unittest.TestCase):
         with patch("news_agent.app.model_json", return_value={"new_ids": ["F2"]}):
             self.assertEqual(add_uncovered_facts(lines, facts, 80), lines)
 
+    def test_new_fact_selector_cannot_repeat_final_win(self):
+        from news_agent.app import same_match_result
+
+        self.assertTrue(same_match_result(
+            "樊振东在巴黎奥运会男单决赛以4比1击败莫雷加德",
+            "樊振东在巴黎奥运会男单决赛中战胜莫雷加德"))
+        self.assertFalse(same_match_result(
+            "樊振东在1/4决赛击败张本智和", "樊振东在决赛以4比1击败莫雷加德"))
+
     def test_career_milestone_does_not_replace_match_result(self):
         from news_agent.app import without_restatements
 

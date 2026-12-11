@@ -431,8 +431,10 @@ def add_uncovered_facts(sentences: list[dict], approved: list[dict], target_char
     candidates = [claim for claim in approved if claim["id"] not in used and claim.get("evidence")]
     if not candidates:
         return sentences
-    verdict = model_json("判断每条已核实候选事实是否为现有播报增加了不同的新信息。"
-        "同一赛果、同一局比分的换说法判false；不同阶段、具体动作或后续影响判true。"
+    verdict = model_json("逐条判断候选事实相对于已播报稿件是否增加可单独核查的新信息。"
+        "同一人击败同一对手、同一局比分的换说法，即使增加年份或赛事全称也判false。"
+        "比赛胜利和所获奖牌可分别报道；具体一分如何赢得属于新细节，即使该局最终比分已经播报，也判true。"
+        "只按事实含义判断，不要为了凑时长保留重复项。"
         '只返回 {"new_ids":["F1"]}；不改写事实。',
         {"script": [s["text"] for s in sentences],
          "candidates": [{"id": c["id"], "fact": c["fact"]} for c in candidates]})
@@ -440,13 +442,28 @@ def add_uncovered_facts(sentences: list[dict], approved: list[dict], target_char
     for claim in candidates:
         if claim["id"] not in novel:
             continue
-        if any(same_game_result(claim["fact"], sentence["text"]) for sentence in sentences):
+        if any(same_game_result(claim["fact"], sentence["text"])
+               or same_match_result(claim["fact"], sentence["text"]) for sentence in sentences):
             continue
         source_ids = list(dict.fromkeys(e["source_id"] for e in claim["evidence"] if e["stance"] == "supports"))
         sentences.append({"text": claim["fact"], "fact_id": claim["id"], "source_ids": source_ids})
         if sum(len(s["text"]) for s in sentences) >= target_chars:
             break
     return sentences
+
+
+def same_match_result(left: str, right: str) -> bool:
+    """Catch another wording of the same overall win, without dropping point details."""
+    if any(re.search(r"1/4决赛|半决赛|16强|32强|第[一二三四五六七]局|首局", text)
+           for text in (left, right)):
+        return False
+    if not all(re.search(r"击败|战胜", text) for text in (left, right)):
+        return False
+    if not any(re.search(r"[4-9]\s*[比:∶]\s*[0-3]", text) for text in (left, right)):
+        return False
+    bigrams = lambda text: set(re.findall(r"(?=([\u3400-\u9fff]{2}))", text))
+    a, b = bigrams(left), bigrams(right)
+    return bool(a and b and len(a & b) / len(a | b) >= 0.2)
 
 
 def retain_key_outcome(sentences: list[dict], approved: list[dict]) -> list[dict]:
