@@ -264,13 +264,16 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
             if len(ids) > 1:
                 sentence.update(fact_ids=ids, fallback_fact=True)
             sentences.append(sentence)
-    if sum(len(sentence["text"]) for sentence in sentences) < duration * 3.2:
+    target_chars = duration * 3.8
+    if sum(len(sentence["text"]) for sentence in sentences) < target_chars:
         used = {i for sentence in sentences for i in sentence.get("fact_ids", [sentence["fact_id"]])}
         for claim in approved:
             if claim["id"] in used or len(claim["fact"]) > 100:
                 continue
             source_ids = list(dict.fromkeys(e["source_id"] for e in claim["evidence"] if e["stance"] == "supports"))
             sentences.append({"text": claim["fact"], "fact_id": claim["id"], "source_ids": source_ids})
+            if sum(len(sentence["text"]) for sentence in sentences) >= target_chars:
+                break
     if sentences and sum(len(sentence["text"]) for sentence in sentences) / len(sentences) < 36:
         polished = model_json("将每条已经核实的新闻事实改写成自然连贯的中文主持人口播句。"
             "每句约三十五至五十五字，保留原有数字、日期、主体和限定词。"
@@ -388,6 +391,20 @@ def check_script(sentences: list[dict], approved: list[dict]) -> list[dict]:
 
 def lead_with_result(sentences: list[dict]) -> list[dict]:
     """Put a clearly identified final match outcome before its round-by-round recap."""
+    if sum(bool(re.search(r"第[一二三四五六七]局|首局", s["text"])) for s in sentences) >= 2:
+        games = {"首": 1, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7}
+        def rank(sentence):
+            text = sentence["text"]
+            if (re.search(r"[4-9]\s*[比:∶]\s*[0-3]", text) and re.search(r"战胜|击败|夺冠", text)
+                    and not re.search(r"1/4决赛|半决赛|第[一二三四五六七]局|首局", text)):
+                return 0
+            if re.search(r"大满贯|全满贯|金牌|冠军", text):
+                return 1
+            if "1/4决赛" in text or "半决赛" in text:
+                return 2
+            game = re.search(r"第([一二三四五六七])局|首局", text)
+            return 2 + games[game[1] or "首"] if game else 10
+        return sorted(sentences, key=rank)
     for index, sentence in enumerate(sentences):
         text = sentence["text"]
         if (re.search(r"[4-9]\s*[比:∶]\s*[0-3]", text) and re.search(r"战胜|击败|夺冠", text)

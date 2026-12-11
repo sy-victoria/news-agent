@@ -196,8 +196,10 @@ class VerificationTests(unittest.TestCase):
 
         lines = [{"text": "甲在1/4决赛以4比3战胜乙。"},
                  {"text": "甲在决赛以4比1击败丙。"},
+                 {"text": "甲在决赛第五局以11比8战胜丙。"},
                  {"text": "甲在决赛第一局以11比7战胜丙。"}]
         self.assertEqual(lead_with_result(lines)[0], lines[1])
+        self.assertEqual(lead_with_result(lines), [lines[1], lines[0], lines[3], lines[2]])
 
     def test_career_milestone_does_not_replace_match_result(self):
         from news_agent.app import without_restatements
