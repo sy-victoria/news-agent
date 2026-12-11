@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from difflib import SequenceMatcher
 from itertools import combinations
 import json
 import os
@@ -292,13 +293,25 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
 
 
 def rewrite_supported_by_fact(text: str, fact: str) -> bool:
-    """Reject added numbers, stages and outcome claims before model review."""
+    """Allow only short neutral bridges around the verified factual wording."""
     if not set(re.findall(r"\d+", text)).issubset(re.findall(r"\d+", fact)):
         return False
     guarded_terms = ("扳平", "追平", "领先", "赛点", "逆转", "晋级", "淘汰", "金牌",
                      "夺冠", "首次", "纪录", "大满贯", "调整状态", "连得", "半决赛", "1/4决赛",
                      "掌控", "节奏", "锁定胜局", "闯入决赛", "关键", "压力", "反击", "突破")
-    return all(term not in text or term in fact for term in guarded_terms)
+    if not all(term not in text or term in fact for term in guarded_terms):
+        return False
+    # A second model can overlook plausible sounding invented detail. Keep only
+    # short, explicitly neutral connective wording outside the supplied facts.
+    neutral = {"在", "的", "并", "也", "以", "和", "由", "并且", "其中", "这场", "并因此", "是"}
+    clean = lambda value: re.sub(r"[\s，。；：、！？“”'\"·:∶]", "", value)
+    original, candidate = clean(fact), clean(text)
+    for tag, _start, _end, left, right in SequenceMatcher(None, original, candidate, autojunk=False).get_opcodes():
+        if tag in {"insert", "replace"}:
+            added = candidate[left:right]
+            if added and added not in neutral:
+                return False
+    return True
 
 
 def without_restatements(sentences: list[dict]) -> list[dict]:
