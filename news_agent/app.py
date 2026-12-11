@@ -440,6 +440,8 @@ def add_uncovered_facts(sentences: list[dict], approved: list[dict], target_char
     for claim in candidates:
         if claim["id"] not in novel:
             continue
+        if any(same_game_result(claim["fact"], sentence["text"]) for sentence in sentences):
+            continue
         source_ids = list(dict.fromkeys(e["source_id"] for e in claim["evidence"] if e["stance"] == "supports"))
         sentences.append({"text": claim["fact"], "fact_id": claim["id"], "source_ids": source_ids})
         if sum(len(s["text"]) for s in sentences) >= target_chars:

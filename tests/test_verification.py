@@ -229,6 +229,15 @@ class VerificationTests(unittest.TestCase):
             result = add_uncovered_facts(lines, facts, 80)
         self.assertEqual([s["fact_id"] for s in result], ["F1", "F2"])
 
+    def test_new_fact_selector_cannot_repeat_same_game_score(self):
+        from news_agent.app import add_uncovered_facts
+
+        lines = [{"text": "甲在首局以11比7战胜乙", "fact_id": "F1", "source_ids": ["S1"]}]
+        facts = [{"id": "F2", "fact": "乙在第一局以7比11输给甲", "evidence": [
+            {"source_id": "S2", "stance": "supports"}]}]
+        with patch("news_agent.app.model_json", return_value={"new_ids": ["F2"]}):
+            self.assertEqual(add_uncovered_facts(lines, facts, 80), lines)
+
     def test_career_milestone_does_not_replace_match_result(self):
         from news_agent.app import without_restatements
 
