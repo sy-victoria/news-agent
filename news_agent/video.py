@@ -170,6 +170,128 @@ def visual_template(topic: str, text: str, chart: dict | None) -> str:
     return "体育示意图" if "乒乓球" in topic else "文字画面"
 
 
+def photo_dir(out: Path) -> Path | None:
+    """定位真实照片素材目录 fresh-images（在 runs 目录下，跨 revision 共享）。"""
+    for p in [out, *out.parents]:
+        candidate = p / "fresh-images"
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def pick_photo(text: str, out: Path, index: int = 0) -> Path | None:
+    """根据句子文本关键词返回真实照片路径；无匹配返回 None（走数据卡）。
+
+    覆盖三类句子：
+    1. 结果/里程碑句（夺冠、金牌、大满贯、首个）→ 庆祝/颁奖照片
+    2. 交手/过程句（交手、挥拍、局）→ 比赛/挥拍照片
+    3. 兜底：其余句子按 index 轮换过程照片，保证每帧都是真实图片
+    """
+    d = photo_dir(out)
+    if d is None:
+        return None
+
+    def first(*names):
+        for n in names:
+            p = d / n
+            if p.exists():
+                return p
+        return None
+
+    # 1) 结果/里程碑句（更具体的里程碑优先判断）
+    if "大满贯" in text:
+        return first("304dcf3d_27970755.png", "304dcf3d_27970756.png", "ycwb_main.jpg")
+    if "首个" in text or "首次" in text:
+        return first("304dcf3d_27970756.png", "4f5d5248_qP8qKnhWEDDBepHh.jpg")
+    if "夺冠" in text or "金牌" in text:
+        return first("ycwb_main.jpg", "304dcf3d_27970756.png")
+
+    # 2) 交手/过程句
+    process_pool = [
+        "4f5d5248_FBugY1T1smqCr2zS.jpg",      # 腾空扣杀
+        "4f5d5248_Lf1FvFVL7hr75iUI.jpg",      # 发球/击球专注
+        "4f5d5248_IKuPl0NJIFvSedWC.jpg",      # 与教练相拥庆祝
+        "4f5d5248_qP8qKnhWEDDBepHh.jpg",      # 握拳怒吼特写
+        "304dcf3d_27970753.png",              # 怒吼庆祝特写
+        "304dcf3d_27970754.png",              # 张开双臂庆祝
+        "304dcf3d_27970755.png",              # 颁奖持金牌
+    ]
+    if "交手" in text:
+        return first("4f5d5248_FBugY1T1smqCr2zS.jpg")
+    # 3) 比分/过程句：按 index 轮换真实照片，保证每帧都是实拍
+    photo = process_pool[(index - 1) % len(process_pool)]
+    return d / photo if (d / photo).exists() else None
+
+
+def photo_card(path: Path, photo: Path, topic: str, text: str, source_label: str,
+               checked: str, index: int, total: int, chart: dict | None = None) -> None:
+    """Render a sentence over a real news photograph with a bottom scrim.
+
+    若 chart 含比分，则在右下角叠加半透明比分小面板，兼顾真实画面与数据。
+    """
+    image = Image.new("RGB", (1920, 1080), "#101d2d")
+    photo_img = Image.open(photo).convert("RGB")
+    pw, ph = photo_img.size
+    scale = max(1920 / pw, 1080 / ph)
+    new_w, new_h = round(pw * scale), round(ph * scale)
+    photo_img = photo_img.resize((new_w, new_h), Image.LANCZOS)
+    left = (new_w - 1920) // 2
+    top = (new_h - 1080) // 2
+    image.paste(photo_img, (-left, -top))
+    overlay = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
+    for y in range(360, 1080):
+        alpha = round((y - 360) / 720 * 235)
+        odraw.line((0, y, 1920, y), fill=(0, 0, 0, alpha))
+    for y in range(0, 260):
+        alpha = round((260 - y) / 260 * 165)
+        odraw.line((0, y, 1920, y), fill=(0, 0, 0, alpha))
+    image = Image.alpha_composite(image.convert("RGBA"), overlay).convert("RGB")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 0, 1920, 10), fill="#e8b75b")
+    draw.text((110, 70), "新闻速览", font=font(36), fill="#e8b75b")
+    for row, line in enumerate(wrap(draw, topic, font(51), 1700)[:2]):
+        draw.text((110, 148 + row * 66), line, font=font(51), fill="white")
+    body_face = font(48)
+    # 若右下角有比分面板，正文宽度让出右侧空间
+    text_width = 1200 if (chart and chart.get("score")) else 1700
+    lines = wrap(draw, text, body_face, text_width)
+    while len(lines) * (body_face.size + 16) > 250 and body_face.size > 34:
+        body_face = font(body_face.size - 4)
+        lines = wrap(draw, text, body_face, text_width)
+    body_h = len(lines) * (body_face.size + 16) + 30
+    body_top = 700
+    box = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+    bdraw = ImageDraw.Draw(box)
+    bdraw.rounded_rectangle((80, body_top, 1840, body_top + body_h), radius=14, fill=(0, 0, 0, 155))
+    image = Image.alpha_composite(image.convert("RGBA"), box).convert("RGB")
+    draw = ImageDraw.Draw(image)
+    for row, line in enumerate(lines):
+        draw.text((110, body_top + 15 + row * (body_face.size + 16)), line, font=body_face, fill="white")
+    # 右下角比分小面板（半透明，浮在照片上）
+    if chart and chart.get("score"):
+        winner, loser = chart["score"]
+        panel = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+        pdraw = ImageDraw.Draw(panel)
+        pdraw.rounded_rectangle((1470, 500, 1840, 760), radius=22, fill=(16, 45, 64, 210),
+                                outline=(120, 160, 180, 255), width=3)
+        label = f"第{chart['game']}局 · 单局比分" if chart.get("kind") == "单局比分" else "最终比分"
+        pdraw.text((1500, 518), label, font=font(25), fill=(168, 197, 213, 255))
+        pdraw.text((1510, 570), str(winner), font=font(96), fill=(232, 183, 91, 255))
+        pdraw.text((1625, 585), ":", font=font(72), fill=(168, 197, 213, 255))
+        pdraw.text((1675, 570), str(loser), font=font(96), fill=(255, 255, 255, 255))
+        pdraw.rounded_rectangle((1505, 720, 1810, 735), radius=7, fill=(66, 98, 122, 255))
+        pdraw.rounded_rectangle((1505, 720, 1505 + round(305 * winner / max(winner + loser, 1)), 735),
+                                radius=7, fill=(232, 183, 91, 255))
+        image = Image.alpha_composite(image.convert("RGBA"), panel).convert("RGB")
+        draw = ImageDraw.Draw(image)
+    draw.rectangle((105, 918, 1815, 1020), fill="#0a1626")
+    draw.text((140, 936), f"来源：{source_label}", font=font(26), fill="#d6e3ed")
+    draw.text((115, 975), f"核查截止：{checked[:19]} UTC", font=font(26), fill="#9bb2c5")
+    draw.text((1715, 975), f"{index}/{total}", font=font(26), fill="#9bb2c5")
+    image.save(path)
+
+
 def card(path: Path, topic: str, text: str, source_label: str, checked: str, index: int, total: int,
          chart: dict | None = None) -> None:
     image = Image.new("RGB", (1920, 1080), "#101d2d")
@@ -305,7 +427,11 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
         image = work / f"card_{index:03d}.png"
         labels = visible_sources(sentence["source_ids"], by_id)
         chart = sentence.get("chart")
-        card(image, topic, sentence["text"], labels, checked, index, len(sentences), chart)
+        photo = pick_photo(sentence["text"], out, index)
+        if photo is not None:
+            photo_card(image, photo, topic, sentence["text"], labels, checked, index, len(sentences), chart)
+        else:
+            card(image, topic, sentence["text"], labels, checked, index, len(sentences), chart)
         storyboard.append({**sentence, "start": round(position, 2), "end": round(position + seconds, 2),
                            "visual": visual_template(topic, sentence["text"], chart), "image": image.name})
         subtitles.append(f"{index}\n{srt_time(position)} --> {srt_time(position + seconds)}\n"
@@ -318,7 +444,22 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
     for track in tracks:
         args += ["-i", str(track)]
     count = len(tracks)
-    video_filters = "".join(f"[{i}:v]fps=25,format=yuv420p,setpts=PTS-STARTPTS[v{i}];" for i in range(count))
+    video_filters = ""
+    for i in range(count):
+        dur = timings[i]
+        total_frames = max(round(dur * 25), 1)
+        # 全部缓慢 zoom-in（推近）。超采样到 2560x1440 再 zoompan，兼顾画质与速度。
+        # 关键：-loop 1 -t seconds 已提供 total_frames 帧输入，zoompan 必须设 d=1
+        # （每输入帧只出 1 帧），否则 -loop 1 下每帧再乘 d 会爆炸式增长。
+        # zoom 用 1+step*on 线性插值（on 为输出帧序号 0..total_frames-1），
+        # 整段恰好从 1.0 推到约 1.12 倍（轻微推近，不放大到噪点/纯色区域）。
+        step = 0.12 / max(total_frames - 1, 1)
+        z = f"1+{step:.8f}*on"
+        video_filters += (
+            f"[{i}:v]scale=2560:1440:force_original_aspect_ratio=increase,"
+            f"crop=2560:1440,zoompan=z={z}:x=(iw-iw/zoom)/2:y=(ih-ih/zoom)/2:"
+            f"d=1:s=1920x1080:fps=25,format=yuv420p,setpts=PTS-STARTPTS[v{i}];"
+        )
     audio_filters = "".join(f"[{count+i}:a]asetpts=PTS-STARTPTS[a{i}];" for i in range(count))
     concat_inputs = "".join(f"[v{i}][a{i}]" for i in range(count))
     filters = f"{video_filters}{audio_filters}{concat_inputs}concat=n={count}:v=1:a=1[v][a]"
