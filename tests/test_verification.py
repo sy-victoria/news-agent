@@ -191,6 +191,21 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(lines[0]["fact_ids"], ["F1", "F2"])
         self.assertEqual(lines[0]["source_ids"], ["S1", "S2"])
 
+    def test_draft_reduces_two_wordings_of_same_final_result(self):
+        from news_agent.app import draft
+
+        facts = [{"id": "F1", "fact": "樊振东在巴黎奥运会男单决赛击败莫雷加德并实现大满贯",
+                  "evidence": [{"source_id": "S1", "stance": "supports"}]},
+                 {"id": "F2", "fact": "樊振东在巴黎奥运会男单决赛以4比1战胜莫雷加德",
+                  "evidence": [{"source_id": "S2", "stance": "supports"}]}]
+        with patch("news_agent.app.model_json", side_effect=[
+            {"sentences": [{"text": "樊振东赢得比赛并完成大满贯。", "fact_ids": ["F1", "F2"]}]},
+            {"sentences": []},
+        ]):
+            lines = draft("决赛", "flash", 60, facts)
+        self.assertEqual(lines[0]["text"], facts[0]["fact"])
+        self.assertNotIn("fact_ids", lines[0])
+
     def test_reverse_descriptions_of_one_game_are_not_combined(self):
         from news_agent.app import same_game_result
 
@@ -259,6 +274,9 @@ class VerificationTests(unittest.TestCase):
             "樊振东在巴黎奥运会男单决赛中战胜莫雷加德"))
         self.assertFalse(same_match_result(
             "樊振东在1/4决赛击败张本智和", "樊振东在决赛以4比1击败莫雷加德"))
+        self.assertTrue(same_match_result(
+            "樊振东在巴黎奥运会男单决赛中击败莫雷加德，实现大满贯",
+            "樊振东在巴黎奥运会男单决赛中以4比1战胜莫雷加德"))
 
     def test_repeated_medal_and_milestone_keep_more_complete_sentence(self):
         from news_agent.app import collapse_repeated_awards

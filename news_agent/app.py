@@ -274,8 +274,10 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
             continue
         text = item.get("text", "").strip()
         if text and len(text) <= 100:
-            if len(ids) == 2 and same_game_result(by_id[ids[0]]["fact"], by_id[ids[1]]["fact"]):
-                ids = [max(ids, key=lambda i: len(by_id[i]["fact"]))]
+            if len(ids) == 2 and (same_game_result(by_id[ids[0]]["fact"], by_id[ids[1]]["fact"])
+                                  or same_match_result(by_id[ids[0]]["fact"], by_id[ids[1]]["fact"])):
+                ids = [max(ids, key=lambda i: (
+                    bool(re.search(r"大满贯|金牌|冠军", by_id[i]["fact"])), len(by_id[i]["fact"])))]
                 text = by_id[ids[0]]["fact"]
             combined = "；".join(by_id[i]["fact"] for i in ids)
             if not rewrite_supported_by_fact(text, combined):
