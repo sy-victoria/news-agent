@@ -430,12 +430,44 @@ def check_script(sentences: list[dict], approved: list[dict], target_chars: int 
 
 
 def finish_script(sentences: list[dict], approved: list[dict], target_chars: int) -> list[dict]:
+    sentences = trim_redundant_claims(sentences, approved)
     sentences = retain_key_outcome(sentences, approved)
     sentences = collapse_repeated_awards(sentences)
     sentences = add_uncovered_facts(sentences, approved, target_chars)
     sentences = collapse_repeated_awards(sentences)
     sentences = retain_earlier_round(sentences, approved)
     return lead_with_result(collapse_repeated_games(sentences))
+
+
+def trim_redundant_claims(sentences: list[dict], approved: list[dict]) -> list[dict]:
+    """Remove a repeated fact from a composite line while keeping its new fact."""
+    by_id = {claim["id"]: claim for claim in approved}
+    seen_scores: set[tuple[str, tuple[int, int]]] = set()
+    output = []
+    for sentence in sentences:
+        ids = sentence.get("fact_ids", [sentence["fact_id"]])
+        kept = []
+        for claim_id in ids:
+            fact = by_id[claim_id]["fact"]
+            scores = game_results(fact)
+            process = bool(re.search(r"平后|领先后|连得|暂停|反手|正手|追至", fact))
+            if scores and scores <= seen_scores and not process:
+                continue
+            kept.append(claim_id)
+            seen_scores.update(scores)
+        if not kept:
+            continue
+        if kept == ids:
+            output.append(sentence)
+            continue
+        sources = list(dict.fromkeys(e["source_id"] for i in kept for e in by_id[i]["evidence"]
+                                     if e["stance"] == "supports"))
+        revised = {"text": "；".join(by_id[i]["fact"] for i in kept), "fact_id": kept[0],
+                   "source_ids": sources}
+        if len(kept) > 1:
+            revised["fact_ids"] = kept
+        output.append(revised)
+    return output
 
 
 def collapse_repeated_games(sentences: list[dict]) -> list[dict]:

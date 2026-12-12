@@ -222,6 +222,22 @@ class VerificationTests(unittest.TestCase):
                  {"text": "第二局9比9平后甲连得2分"}]
         self.assertEqual(collapse_repeated_games(lines), [lines[0], lines[2]])
 
+    def test_composite_line_drops_repeated_fact_not_new_process(self):
+        from news_agent.app import trim_redundant_claims
+
+        facts = [{"id": "F1", "fact": "甲在第二局以11比9获胜", "evidence": [
+                     {"source_id": "S1", "stance": "supports"}]},
+                 {"id": "F2", "fact": "第二局9比9平后甲连得2分", "evidence": [
+                     {"source_id": "S2", "stance": "supports"}]},
+                 {"id": "F3", "fact": "甲在第二局以11比9赢得该局", "evidence": [
+                     {"source_id": "S3", "stance": "supports"}]}]
+        lines = [{"text": facts[0]["fact"], "fact_id": "F1", "source_ids": ["S1"]},
+                 {"text": "第二局9比9后连得2分；甲11比9赢下该局", "fact_id": "F2",
+                  "fact_ids": ["F2", "F3"], "source_ids": ["S2", "S3"]}]
+        result = trim_redundant_claims(lines, facts)
+        self.assertEqual([line["fact_id"] for line in result], ["F1", "F2"])
+        self.assertEqual(result[1]["source_ids"], ["S2"])
+
     def test_final_match_result_leads_round_recap(self):
         from news_agent.app import lead_with_result
 
