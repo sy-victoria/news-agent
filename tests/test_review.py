@@ -36,6 +36,14 @@ class ReviewTests(unittest.TestCase):
                  "stance": "supports", "origin": "other.example"},
             ], "two independent reports")
             sentence_id = store.add_sentence(revision_id, 1, "Reported fact.", [claim_id])
+            shot_id = store.add_shot(revision_id, sentence_id, 0, 1000, "example.org")
+            visual = root / episode_id / "revisions" / revision_id / "render_work" / "card_001.png"
+            visual.parent.mkdir(parents=True)
+            visual.write_bytes(b"reviewed-graphic")
+            with store.connection:
+                store.connection.execute("INSERT INTO generated_visual VALUES (?, ?, ?, ?, ?)",
+                    (shot_id, "render_work/card_001.png", hashlib.sha256(visual.read_bytes()).hexdigest(),
+                     "文字画面", "null"))
             store.close()
 
             with patch.dict(os.environ, {"NEWS_AGENT_RUNS_DIR": folder,
@@ -58,12 +66,19 @@ class ReviewTests(unittest.TestCase):
                 self.assertEqual(screenshot.status_code, 200)
                 self.assertEqual(screenshot.content, b"png-bytes")
                 self.assertEqual(screenshot.headers["content-type"], "image/png")
+                self.assertEqual(client.get(f"/revisions/{revision_id}/shots/{shot_id}/image",
+                                            headers={"Authorization": auth}).content, b"reviewed-graphic")
+                approved_shot = client.post("/review/shot", headers={"Authorization": auth}, data={
+                    "revision_id": revision_id, "shot_id": shot_id, "decision": "approve",
+                }, follow_redirects=False)
+                self.assertEqual(approved_shot.status_code, 303)
                 reviewed = client.post("/review/sentence", headers={"Authorization": auth}, data={
                     "revision_id": revision_id, "sentence_id": sentence_id, "decision": "approve",
                 }, follow_redirects=False)
                 self.assertEqual(reviewed.status_code, 303)
                 store = EpisodeStore(root)
                 self.assertEqual(store.manifest(revision_id)["sentences"][0]["review_status"], "approved")
+                self.assertEqual(store.manifest(revision_id)["sentences"][0]["shots"][0]["review_status"], "approved")
                 store.close()
 
 

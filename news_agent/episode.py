@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS shot (
     sentence_id TEXT NOT NULL REFERENCES sentence(id),
     asset_id TEXT REFERENCES asset(id), start_ms INTEGER NOT NULL,
     end_ms INTEGER NOT NULL, source_label TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'pending', reviewed_at TEXT, reviewed_by TEXT,
     CHECK (end_ms > start_ms)
 );
 """
@@ -175,6 +176,13 @@ class EpisodeStore:
                 self.connection.execute("ALTER TABLE sentence ADD COLUMN reviewed_at TEXT")
             if "reviewed_by" not in sentence_columns:
                 self.connection.execute("ALTER TABLE sentence ADD COLUMN reviewed_by TEXT")
+            shot_columns = {row["name"] for row in self.connection.execute("PRAGMA table_info(shot)")}
+            if "review_status" not in shot_columns:
+                self.connection.execute("ALTER TABLE shot ADD COLUMN review_status TEXT NOT NULL DEFAULT 'pending'")
+            if "reviewed_at" not in shot_columns:
+                self.connection.execute("ALTER TABLE shot ADD COLUMN reviewed_at TEXT")
+            if "reviewed_by" not in shot_columns:
+                self.connection.execute("ALTER TABLE shot ADD COLUMN reviewed_by TEXT")
             revision_columns = {row["name"] for row in self.connection.execute("PRAGMA table_info(revision)")}
             if "video_sha256" not in revision_columns:
                 self.connection.execute("ALTER TABLE revision ADD COLUMN video_sha256 TEXT")
@@ -410,6 +418,17 @@ class EpisodeStore:
                 self.connection.execute("""UPDATE revision SET status='needs_review', approved_at=NULL, approved_by=NULL
                     WHERE status='approved' AND id IN (SELECT revision_id FROM shot WHERE asset_id=?)""", (asset_id,))
 
+    def review_shot(self, shot_id: str, approved: bool, reviewer: str) -> None:
+        shot = self.connection.execute("SELECT revision_id FROM shot WHERE id=?", (shot_id,)).fetchone()
+        if shot is None:
+            raise ValueError("Unknown shot")
+        with self.connection:
+            self.connection.execute("UPDATE shot SET review_status=?, reviewed_at=?, reviewed_by=? WHERE id=?",
+                                    ("approved" if approved else "rejected", timestamp(), reviewer, shot_id))
+            if not approved:
+                self.connection.execute("""UPDATE revision SET status='needs_review', approved_at=NULL,
+                    approved_by=NULL WHERE id=? AND status='approved'""", (shot["revision_id"],))
+
     def add_shot(self, revision_id: str, sentence_id: str, start_ms: int, end_ms: int,
                  source_label: str, asset_id: str | None = None) -> str:
         revision = self.connection.execute("SELECT episode_id, status FROM revision WHERE id=?", (revision_id,)).fetchone()
@@ -431,7 +450,9 @@ class EpisodeStore:
                 raise ValueError("External visual asset must be approved for this episode")
         shot_id = uuid4().hex
         with self.connection:
-            self.connection.execute("INSERT INTO shot VALUES (?, ?, ?, ?, ?, ?, ?)",
+            self.connection.execute("""INSERT INTO shot
+                (id, revision_id, sentence_id, asset_id, start_ms, end_ms, source_label)
+                VALUES (?, ?, ?, ?, ?, ?, ?)""",
                                     (shot_id, revision_id, sentence_id, asset_id, start_ms, end_ms, source_label))
         return shot_id
 
@@ -458,7 +479,8 @@ class EpisodeStore:
         for row in rows:
             if row["review_status"] != "approved":
                 raise ValueError("Every script sentence must pass editorial review")
-            shots = self.connection.execute("""SELECT shot.id, shot.asset_id, asset.review_status AS asset_review,
+            shots = self.connection.execute("""SELECT shot.id, shot.review_status AS shot_review,
+                shot.asset_id, asset.review_status AS asset_review,
                 generated_visual.path, generated_visual.sha256
                 FROM shot LEFT JOIN asset ON asset.id=shot.asset_id
                 LEFT JOIN generated_visual ON generated_visual.shot_id=shot.id
@@ -466,6 +488,8 @@ class EpisodeStore:
             if not shots:
                 raise ValueError("Every sentence needs a reviewed shot")
             for shot in shots:
+                if shot["shot_review"] != "approved":
+                    raise ValueError("Every shot must pass editorial review")
                 if shot["asset_id"] and shot["asset_review"] != "approved":
                     raise ValueError("External visual asset must remain approved")
                 if shot["path"]:
@@ -534,7 +558,8 @@ class EpisodeStore:
             claim_ids = self.connection.execute("SELECT claim_id FROM sentence_claim WHERE sentence_id=?",
                                                 (sentence["id"],)).fetchall()
             shots = self.connection.execute("""SELECT shot.*, asset.path AS asset_path,
-                asset.origin_url, asset.license_text, asset.attribution, asset.review_status
+                asset.origin_url, asset.license_text, asset.attribution,
+                asset.review_status AS asset_review_status
                 FROM shot LEFT JOIN asset ON asset.id=shot.asset_id
                 WHERE shot.sentence_id=? ORDER BY shot.start_ms""", (sentence["id"],)).fetchall()
             shot_records = []

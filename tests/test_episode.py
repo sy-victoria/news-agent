@@ -165,6 +165,10 @@ class EpisodeTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "script sentence"):
                     store.approve_revision(revision_id, "editor")
                 store.review_sentence(sentence_id, True, "editor")
+                shot_id = store.manifest(revision_id)["sentences"][0]["shots"][0]["id"]
+                with self.assertRaisesRegex(ValueError, "Every shot must pass editorial review"):
+                    store.approve_revision(revision_id, "editor")
+                store.review_shot(shot_id, True, "editor")
                 with self.assertRaisesRegex(ValueError, "capture review"):
                     store.approve_revision(revision_id, "editor")
                 for source_id in source_ids:

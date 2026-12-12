@@ -113,7 +113,18 @@ def revision_page(revision_id: str, _reviewer: str = Depends(authenticate)) -> s
                     if evidence["origin_review"] != "rejected":
                         lines.append(form("/review/origin", "驳回原始出处", {**fields, "decision": "reject"}))
             for shot in sentence["shots"]:
-                lines.append(f"<small>镜头 {safe(shot['start_ms'])}–{safe(shot['end_ms'])} ms · 来源 {safe(shot['source_label'])}</small>")
+                lines.append(f"<p>镜头 {safe(shot['start_ms'])}–{safe(shot['end_ms'])} ms · "
+                             f"来源 {safe(shot['source_label'])} · 审核 {safe(shot['review_status'])}</p>")
+                if shot.get("generated_visual"):
+                    lines.append(f"<p><a href='/revisions/{safe(revision_id)}/shots/{safe(shot['id'])}/image' "
+                                 "target='_blank'>单独查看镜头图形</a></p>")
+                if shot.get("asset_id"):
+                    lines.append(f"<p>素材许可：{safe(shot['license_text'])}；署名：{safe(shot['attribution'])}</p>")
+                fields = {"revision_id": revision_id, "shot_id": shot["id"]}
+                if shot["review_status"] != "approved":
+                    lines.append(form("/review/shot", "确认镜头画面", {**fields, "decision": "approve"}))
+                if shot["review_status"] != "rejected":
+                    lines.append(form("/review/shot", "驳回镜头画面", {**fields, "decision": "reject"}))
             lines.append("</section>")
         lines.append("</html>")
         return "".join(lines)
@@ -129,6 +140,24 @@ def source_screenshot(source_id: str, _reviewer: str = Depends(authenticate)):
         if not screenshot.is_file():
             raise HTTPException(status_code=404, detail="Screenshot missing")
         return FileResponse(screenshot, media_type="image/png")
+
+
+@app.get("/revisions/{revision_id}/shots/{shot_id}/image")
+def shot_image(revision_id: str, shot_id: str, _reviewer: str = Depends(authenticate)):
+    with opened_store() as store:
+        row = store.connection.execute("""SELECT revision.episode_id, generated_visual.path
+            FROM shot JOIN revision ON revision.id=shot.revision_id
+            JOIN generated_visual ON generated_visual.shot_id=shot.id
+            WHERE shot.id=? AND shot.revision_id=?""", (shot_id, revision_id)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Shot image not found")
+        relative = Path(row["path"])
+        if relative.is_absolute() or relative.parts[:1] != ("render_work",) or ".." in relative.parts:
+            raise HTTPException(status_code=404, detail="Invalid shot path")
+        image = store.root / row["episode_id"] / "revisions" / revision_id / relative
+        if not image.is_file():
+            raise HTTPException(status_code=404, detail="Shot image missing")
+        return FileResponse(image, media_type="image/png")
 
 
 @app.get("/revisions/{revision_id}/video")
@@ -205,6 +234,20 @@ def review_sentence(revision_id: str = Form(), sentence_id: str = Form(),
         if sentence is None:
             raise HTTPException(status_code=404, detail="Sentence is outside this revision")
         store.review_sentence(sentence_id, decision == "approve", reviewer)
+    return RedirectResponse(f"/revisions/{revision_id}", status_code=303)
+
+
+@app.post("/review/shot")
+def review_shot(revision_id: str = Form(), shot_id: str = Form(), decision: str = Form(),
+                reviewer: str = Depends(authenticate)):
+    if decision not in {"approve", "reject"}:
+        raise HTTPException(status_code=422, detail="Unknown review decision")
+    with opened_store() as store:
+        shot = store.connection.execute("SELECT 1 FROM shot WHERE id=? AND revision_id=?",
+                                        (shot_id, revision_id)).fetchone()
+        if shot is None:
+            raise HTTPException(status_code=404, detail="Shot is outside this revision")
+        store.review_shot(shot_id, decision == "approve", reviewer)
     return RedirectResponse(f"/revisions/{revision_id}", status_code=303)
 
 
