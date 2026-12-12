@@ -141,26 +141,30 @@ def stage_supported(statement: str, quote: str) -> bool:
                for stage, alternatives in required.items() if stage in statement)
 
 
-def extract_claims(sources: list[dict], topic: str = "") -> list[dict]:
+def extract_claims(sources: list[dict], topic: str = "", already_covered: list[str] | None = None) -> list[dict]:
+    already_covered = already_covered or []
     result = model_json("你是中文新闻编辑。通读资料，列出最多28个值得单独核查的中文事实句，"
         "优先各篇独立报道共同提及的时间、地点和观测。各篇资料权重相同。"
         "覆盖事件结果、事发前背景和过程中的不同阶段及关键转折。"
+        "特别检查准确日期、参与者或对手、首次达成的成就以及事件后续；已有稿件可能漏掉这些事实。"
         "同一比赛结果或同一局比分只提出一次，不得用改写凑数。"
         "日期、路径和机制分别成句，避免把多个断言拼在一起。"
         "每句写明主体和动作；记者署名、电头、标题和图注标签本身不可成稿。"
-        '返回 {"facts":["事实句","另一事实句"]}。', {"topic": topic, "sources": sources})
+        '返回 {"facts":["事实句","另一事实句"]}。',
+        {"topic": topic, "sources": sources, "already_covered": already_covered})
     shared = []
     for left, right in paired_passages(sources):
         proposal = model_json("为给定新闻主题提取最多三个具体而简短的中文事实句。只取两段报道共同明确支持的信息。"
             "同一阶段的开局比分、追平过程和最终比分是可分别核查的事实。"
             "每句只写一个动作或一个结果，写明主体。不一致或无交集时返回空数组。"
-            "优先选择已有选题未涵盖的细节；同义改写不能作为新事实。"
-            '只返回 {"facts":["一句话"]}。', {"topic": topic, "already_covered": shared,
+            "优先选择已有选题未涵盖的日期、人物、背景、过程和后续；同义改写不能作为新事实。"
+            '只返回 {"facts":["一句话"]}。', {"topic": topic, "already_covered": [*already_covered, *shared],
                                         "passage_a": left, "passage_b": right})
         proposed = proposal.get("facts", [proposal.get("fact")])
         if isinstance(proposed, list):
             shared.extend(fact.strip() for fact in proposed[:3] if isinstance(fact, str) and fact.strip())
-    statements = list(dict.fromkeys(text.strip() for text in [*shared, *result.get("facts", [])]
+    proposed = [*result.get("facts", []), *shared] if already_covered else [*shared, *result.get("facts", [])]
+    statements = list(dict.fromkeys(text.strip() for text in proposed
                                     if isinstance(text, str) and text.strip()))[:28]
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
     if not claims:

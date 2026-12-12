@@ -13,7 +13,44 @@ from news_agent.research import run
 
 
 class CliTests(unittest.TestCase):
-    def test_research_followup_only_rechecks_new_sources(self):
+    def test_short_draft_triggers_context_recovery_without_new_urls(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "attempt"
+            calls = []
+
+            async def graph(_state, _config):
+                captures = output / "evidence"
+                captures.mkdir(exist_ok=True)
+                (captures / "source.json").write_text(json.dumps({"url": "https://source.example"}))
+                return {}
+
+            def prepare(topic, _captures, store, **options):
+                calls.append(options)
+                return (options["episode_id"], store.new_revision(options["episode_id"])) if options.get(
+                    "episode_id") else store.new_episode(topic)
+
+            drafts = [
+                {"sentences": [{"text": "已核实。" * 35}],
+                 "claims": [{"statement": "背景事实", "status": "verified"}]},
+                {"sentences": [{"text": "已核实。" * 60}],
+                 "claims": [{"statement": "背景事实", "status": "verified"},
+                            {"statement": "新增事实", "status": "verified"}]},
+            ]
+            with patch("news_agent.research.deep_researcher.ainvoke", side_effect=graph):
+                with patch("news_agent.research.prepare_episode", side_effect=prepare):
+                    with patch("news_agent.research.EpisodeStore.manifest", side_effect=drafts):
+                        with patch("news_agent.research.script_markdown", return_value="script"):
+                            with patch("news_agent.research.verification_markdown", return_value="report"):
+                                asyncio.run(run("event", output, duration=60))
+            summary = json.loads((output / "research.json").read_text())
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(calls[1]["already_covered"], ["背景事实"])
+            self.assertEqual(summary["status"], "awaiting_review")
+            self.assertEqual(summary["script_chars"], 240)
+            self.assertEqual(summary["followup"]["new_urls"], [])
+            self.assertEqual(summary["revision_id"], summary["followup"]["attempted_revision"])
+
+    def test_short_research_rechecks_saved_sources_even_without_new_urls(self):
         for found_new in [False, True]:
             with self.subTest(found_new=found_new), tempfile.TemporaryDirectory() as folder:
                 output = Path(folder) / "attempt"
@@ -33,8 +70,9 @@ class CliTests(unittest.TestCase):
                 summary = json.loads((output / "research.json").read_text())
                 self.assertEqual(len(seen), 2)
                 self.assertIn("https://original.example", seen[1])
-                self.assertEqual(checked.call_count, 2 if found_new else 1)
+                self.assertEqual(checked.call_count, 2)
                 self.assertEqual(summary["status"], "insufficient_evidence")
+                self.assertEqual(summary["target_chars"], round(90 * 3.8))
 
     def test_unreachable_supplied_url_leaves_other_captures_available_to_research(self):
         urls = ["https://one.example/report", "https://two.example/report"]

@@ -77,34 +77,51 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
                                                       style=style, duration=duration,
                                                       episode_id=episode_id)
             manifest = store.manifest(revision_id)
-            # Give the supervisor one evidence-driven follow-up. Preserve the
-            # original draft if discovery fails or yields only repeat URLs.
+            # A short but nonempty script can still be too brief to render.
+            # Search again, then recheck overlooked details in saved articles.
             recovery = None
             chars = sum(len(sentence["text"]) for sentence in manifest["sentences"])
-            if chars < duration * 2:
+            target_chars = round(duration * 3.8)
+            if chars < target_chars:
                 folder = output / "evidence"
                 before = captured_urls(folder)
                 gaps = [c["statement"] for c in manifest["claims"] if c["status"] != "verified"]
+                covered = [c["statement"] for c in manifest["claims"] if c["status"] == "verified"]
                 recovery = {"previous_revision": revision_id, "candidate_chars": chars,
-                            "new_urls": [], "unresolved_claims": gaps}
+                            "target_chars": target_chars, "new_urls": [], "unresolved_claims": gaps}
                 followup = (prompt + f"\n当前可追溯稿件约 {chars} 字。"
                             "寻找并实际调用 capture_source 保存新的独立原始报道，优先补查下列事实。"
+                            "也要查找尚未覆盖的事件日期、参与者、背景、过程和后续。"
                             "核对已知报道的原始出处，勿重复采集同一通稿。\n"
-                            + json.dumps({"existing_urls": sorted(before), "claims": gaps[:12]}, ensure_ascii=False))
+                            + json.dumps({"existing_urls": sorted(before), "claims": gaps[:12],
+                                          "covered": covered[:16]}, ensure_ascii=False))
                 try:
                     await deep_researcher.ainvoke({"messages": [HumanMessage(content=followup)]},
                                                   {"configurable": configurable})
                 except Exception as exc:
                     recovery["error"] = f"{type(exc).__name__}: {exc}"
                 recovery["new_urls"] = sorted(captured_urls(folder) - before)
-                if recovery["new_urls"]:
-                    episode_id, revision_id = prepare_episode(topic, folder, store, style=style,
-                                                              duration=duration, episode_id=episode_id)
-                    manifest = store.manifest(revision_id)
+                try:
+                    _episode_id, alternative_id = prepare_episode(
+                        topic, folder, store, style=style, duration=duration,
+                        episode_id=episode_id, already_covered=covered)
+                    alternative = store.manifest(alternative_id)
+                    alternative_chars = sum(len(s["text"]) for s in alternative["sentences"])
+                    recovery["attempted_revision"] = alternative_id
+                    recovery["attempted_chars"] = alternative_chars
+                    if (alternative_chars > chars and
+                            sum(c["status"] == "verified" for c in alternative["claims"])
+                            >= sum(c["status"] == "verified" for c in manifest["claims"])):
+                        revision_id, manifest, chars = alternative_id, alternative, alternative_chars
+                except Exception as exc:
+                    recovery["preparation_error"] = f"{type(exc).__name__}: {exc}"
+                recovery["selected_revision"] = revision_id
             verified_count = sum(claim["status"] == "verified" for claim in manifest["claims"])
             status = "awaiting_review"
             if not manifest["sentences"]:
                 status = "no_supported_sentences" if verified_count else "insufficient_evidence"
+            elif chars < target_chars:
+                status = "short_script_needs_research"
             (output / "candidate_script.md").write_text(
                 "# 未审核草稿，不可发布\n\n" + script_markdown(manifest), encoding="utf-8")
             (output / "candidate_verification.md").write_text(
@@ -117,6 +134,7 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
                     "report_status": "unverified_research_notes",
                     "followup": recovery,
                     "status": status, "verified_claims": verified_count, "script_sentences": len(manifest["sentences"]),
+                    "script_chars": chars, "target_chars": target_chars,
                     "episode_id": episode_id, "revision_id": revision_id},
                    ensure_ascii=False, indent=2), encoding="utf-8")
     return result

@@ -12,7 +12,8 @@ from .episode import EpisodeStore
 
 def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
                     style: str = "flash", duration: int = 90,
-                    episode_id: str | None = None) -> tuple[str, str]:
+                    episode_id: str | None = None,
+                    already_covered: list[str] | None = None) -> tuple[str, str]:
     """Import captured passages, then write model candidates into the evidence ledger."""
     captures = []
     for path in sorted(capture_dir.glob("*.json")):
@@ -43,7 +44,8 @@ def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
                                  "retrieved": snapshot.get("retrieved") or "",
                                  "text": "\n".join(item["text"] for item in snapshot["paragraphs"])})
 
-    facts = verify(extract_claims(research_sources, topic=topic), research_sources)
+    facts = verify(extract_claims(research_sources, topic=topic,
+                                  already_covered=already_covered), research_sources)
     ledger_claim_ids = {}
     for fact in facts:
         evidence = []
