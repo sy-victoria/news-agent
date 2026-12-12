@@ -46,7 +46,7 @@ export OPENAI_API_KEY=local-experiment
 python -m news_agent --runs-dir runs research "新闻主题" --search-api none
 ```
 
-调查较短时，研究主管最多再检索一轮，将缺少独立证据的事实带入下一轮。若成功取得新的来源网址，会在同一事件下建立新版本。调查摘要记录上轮版本、新网址、未解决事项、已核实事实数与稿句数。`insufficient_evidence` 表示没有通过双源核查的事实，`no_supported_sentences` 表示有事实通过核查，但没有稿句通过逐句检查。时长验收在实际配音后执行。
+稿件低于按约每秒 3.8 字估算的目标时长时，研究主管最多再检索一轮，并重新检查已保存报道中遗漏的日期、人物、背景和过程；新事实仍须经过逐条双源核查。调查摘要记录原稿字数、目标字数、补查版本、新网址和未解决事项。`short_script_needs_research` 表示补查后仍不足目标字数；`insufficient_evidence` 表示没有通过双源核查的事实，`no_supported_sentences` 表示有事实通过核查，但没有稿句通过逐句检查。最终时长以实际配音为准。
 
 ```bash
 python -m news_agent --runs-dir runs research "某地暴雨最新情况" --duration 90 --style flash
@@ -55,9 +55,13 @@ python -m news_agent --runs-dir runs research --file report.txt --search-api non
 python -m news_agent --runs-dir runs research --episode-id EPISODE_ID
 python -m news_agent --runs-dir runs mark-checked REVISION_ID
 python -m news_agent --runs-dir runs render REVISION_ID --duration 90
+# 修改画面或配音时先复制一个新版本，保留旧版供对比。
+python -m news_agent --runs-dir runs fork REVISION_ID
+python -m news_agent --runs-dir runs mark-checked NEW_REVISION_ID
+python -m news_agent --runs-dir runs render NEW_REVISION_ID --duration 90
 ```
 
-`research` 输出 `episode_id` 和 `revision_id`。`--episode-id` 为既有事件创建新版本，旧来源只作为搜索线索，必须重新采集核查。每次调查写入独立的 `runs/attempts/<id>`，其中 `candidate_script.md` 标注为不可发布草稿，`candidate_verification.md` 保留冲突和未核实事项。证据库位于 `runs/episodes.sqlite3`，版本产物位于 `runs/<episode_id>/revisions/<revision_id>`。配音当前使用 Edge TTS 网络服务；如果实际音频不在 60–180 秒之间，渲染会失败，需要调整稿件后重新渲染。
+`research` 输出 `episode_id` 和 `revision_id`。`--episode-id` 为既有事件创建新调查版本，旧来源只作为搜索线索，必须重新采集核查。`fork` 为已经保存的稿件和证据创建一个新制作版本；新版本的句子和证据出处仍需重新审核，且来源时效规则照常生效。每次调查写入独立的 `runs/attempts/<id>`，其中 `candidate_script.md` 标注为不可发布草稿，`candidate_verification.md` 保留冲突和未核实事项。证据库位于 `runs/episodes.sqlite3`，版本产物位于 `runs/<episode_id>/revisions/<revision_id>`。配音当前使用 Edge TTS 神经语音服务；如果实际音频不在 60–180 秒之间，渲染会失败，需要调整稿件后重新渲染。
 
 审核页需要设置 `NEWS_AGENT_REVIEW_USER` 与 `NEWS_AGENT_REVIEW_PASSWORD`：
 
@@ -68,4 +72,4 @@ python -m news_agent --runs-dir runs export REVISION_ID --output output/episode-
 ```
 
 早期 CLI 原型仍保留在 `news_agent/app.py` 供迁移参考；正式入口 `python -m news_agent` 只执行上述版本化流程。
-默认 `render REVISION_ID` 调用 Edge 神经语音模型生成逐句配音，音频按真实时长对齐字幕，并封装为双声道 AAC。`narration.json` 记录逐句输入文本哈希、语音服务、声音、生成音频和实际渲染音频的哈希与时长；正式批准会逐句核对稿件、字幕及这些音频文件，导出时一并保存。语音服务短暂失败时会重试并复用同文、同声音的已完成音频；如需完全离线运行，可显式指定 `--voice espeak:cmn`，但它仅用于功能验证，不能通过正式版本批准。
+默认 `render REVISION_ID` 调用 Edge 神经语音模型生成逐句配音，音频按真实时长对齐字幕，并封装为双声道 AAC。渲染和正式批准都会解码成片并检查音轨时长与音量，静音文件不能进入正式版本。`narration.json` 记录逐句输入文本哈希、语音服务、声音、生成音频和实际渲染音频的哈希与时长；正式批准会逐句核对稿件、字幕及这些音频文件，导出时一并保存。语音服务短暂失败时会重试并复用同文、同声音的已完成音频；如需完全离线运行，可显式指定 `--voice espeak:cmn`，但它仅用于功能验证，不能通过正式版本批准。
