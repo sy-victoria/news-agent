@@ -45,6 +45,10 @@ def parser() -> argparse.ArgumentParser:
     fork = commands.add_parser("fork", help="Create an editable version of a reviewed script")
     fork.add_argument("revision_id")
 
+    refresh = commands.add_parser("refresh-evidence", help="Copy a script onto unchanged fresh article captures")
+    refresh.add_argument("revision_id")
+    refresh.add_argument("--captures", type=Path, required=True)
+
     checked = commands.add_parser("mark-checked", help="Set the information cutoff time")
     checked.add_argument("revision_id")
 
@@ -130,6 +134,8 @@ def main(argv: list[str] | None = None) -> int:
             render_revision(store, arguments.revision_id, topic, arguments.duration, arguments.voice)
         elif arguments.command == "fork":
             print(store.fork_revision(arguments.revision_id))
+        elif arguments.command == "refresh-evidence":
+            print(store.refresh_revision(arguments.revision_id, arguments.captures))
         elif arguments.command == "status":
             print(json.dumps(store.manifest(arguments.revision_id), ensure_ascii=False, indent=2))
         elif arguments.command == "export":

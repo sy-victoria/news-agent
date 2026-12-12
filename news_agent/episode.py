@@ -206,7 +206,7 @@ class EpisodeStore:
         (self.root / episode_id / "revisions" / revision_id).mkdir(parents=True)
         return revision_id
 
-    def fork_revision(self, base_revision_id: str) -> str:
+    def fork_revision(self, base_revision_id: str, source_ids: dict[str, str] | None = None) -> str:
         """Create a fresh reviewable version with the same script and evidence links."""
         base = self.connection.execute("SELECT episode_id FROM revision WHERE id=?", (base_revision_id,)).fetchone()
         if base is None:
@@ -219,6 +219,9 @@ class EpisodeStore:
             evidence = [dict(item) for item in self.connection.execute(
                 "SELECT source_id, passage_id, quote, stance, origin FROM evidence WHERE claim_id=? ORDER BY rowid",
                 (row["id"],)).fetchall()]
+            if source_ids is not None:
+                for item in evidence:
+                    item["source_id"] = source_ids[item["source_id"]]
             claim_ids[row["id"]] = self.add_claim(revision_id, row["statement"], evidence, row["reasoning"])
         for row in self.connection.execute(
                 "SELECT id, position, text FROM sentence WHERE revision_id=? ORDER BY position",
@@ -227,6 +230,43 @@ class EpisodeStore:
                 "SELECT claim_id FROM sentence_claim WHERE sentence_id=? ORDER BY rowid", (row["id"],)).fetchall()]
             self.add_sentence(revision_id, row["position"], row["text"], [claim_ids[item] for item in links])
         return revision_id
+
+    def refresh_revision(self, base_revision_id: str, capture_dir: Path) -> str:
+        """Rebase a script only when every cited passage is unchanged in fresh captures."""
+        base = self.connection.execute("SELECT episode_id FROM revision WHERE id=?", (base_revision_id,)).fetchone()
+        if base is None:
+            raise ValueError("Unknown base revision")
+        fresh = {}
+        for path in capture_dir.glob("*.json"):
+            snapshot = json.loads(path.read_text(encoding="utf-8"))
+            html_path = path.with_suffix(".html")
+            screenshot = path.with_suffix(".png")
+            if not html_path.is_file() or not screenshot.is_file() or not screenshot.stat().st_size:
+                raise ValueError("Fresh capture is missing HTML or screenshot")
+            html = html_path.read_bytes()
+            expected = hashlib.sha256((snapshot["url"] + html.decode("utf-8")).encode("utf-8")).hexdigest()[:16]
+            if snapshot["id"] != expected:
+                raise ValueError("Fresh capture hash mismatch")
+            if snapshot["url"] in fresh:
+                raise ValueError("Fresh captures contain a duplicate URL")
+            fresh[snapshot["url"]] = (snapshot, html_path, hashlib.sha256(html).hexdigest())
+        cited = self.connection.execute("""SELECT DISTINCT e.source_id, s.url, e.passage_id, p.text
+            FROM evidence e JOIN claim c ON c.id=e.claim_id JOIN source s ON s.id=e.source_id
+            JOIN passage p ON p.source_id=e.source_id AND p.id=e.passage_id
+            WHERE c.revision_id=?""", (base_revision_id,)).fetchall()
+        if not cited:
+            raise ValueError("Base revision has no cited evidence")
+        for row in cited:
+            snapshot = fresh.get(row["url"])
+            if snapshot is None or not any(p["id"] == row["passage_id"] and p["text"] == row["text"]
+                                           for p in snapshot[0]["paragraphs"]):
+                raise ValueError("A cited passage changed or was not recaptured")
+        source_ids = {}
+        for row in cited:
+            if row["source_id"] not in source_ids:
+                snapshot, path, digest = fresh[row["url"]]
+                source_ids[row["source_id"]] = self.add_source(base["episode_id"], snapshot, path, digest)
+        return self.fork_revision(base_revision_id, source_ids)
 
     def prior_source_leads(self, episode_id: str, limit: int = 10) -> list[dict]:
         """Return historical URLs as leads only; callers must recapture before citing."""

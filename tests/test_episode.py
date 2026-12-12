@@ -13,6 +13,45 @@ from news_agent.production import render_revision
 
 
 class EpisodeTests(unittest.TestCase):
+    def test_refresh_requires_unchanged_cited_passage(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            store = EpisodeStore(root)
+            try:
+                episode_id, base = store.new_episode("Flood update")
+                captures = root / "fresh"
+                captures.mkdir()
+                old_sources = []
+                for index in range(2):
+                    url = f"https://source-{index}.example"
+                    html = f"<article>{index}</article>"
+                    snapshot_id = hashlib.sha256((url + html).encode()).hexdigest()[:16]
+                    snapshot = {"id": snapshot_id, "url": url, "paragraphs": [
+                        {"id": "P1", "text": "Ten people rescued."}]}
+                    path = captures / f"{snapshot_id}.json"
+                    path.write_text(json.dumps(snapshot), encoding="utf-8")
+                    path.with_suffix(".html").write_text(html, encoding="utf-8")
+                    path.with_suffix(".png").write_bytes(b"screenshot")
+                    old_sources.append(store.add_source(episode_id, snapshot, path.with_suffix(".html"),
+                                                        hashlib.sha256(html.encode()).hexdigest()))
+                claim_id = store.add_claim(base, "Ten people rescued", [
+                    {"source_id": source_id, "passage_id": "P1", "quote": "Ten people rescued",
+                     "stance": "supports", "origin": f"reporter-{index}"}
+                    for index, source_id in enumerate(old_sources)], "two reports")
+                store.add_sentence(base, 1, "Ten people rescued.", [claim_id])
+                refreshed = store.refresh_revision(base, captures)
+                new_claim = store.manifest(refreshed)["sentences"][0]["claims"][0]
+                self.assertEqual(new_claim["status"], "verified")
+                self.assertTrue(all(e["source_id"] not in old_sources for e in new_claim["evidence"]))
+                first = next(captures.glob("*.json"))
+                changed = json.loads(first.read_text(encoding="utf-8"))
+                changed["paragraphs"][0]["text"] = "Nine people rescued."
+                first.write_text(json.dumps(changed), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "passage changed"):
+                    store.refresh_revision(base, captures)
+            finally:
+                store.close()
+
     def test_fork_preserves_evidence_and_script_but_requires_fresh_review(self):
         with tempfile.TemporaryDirectory() as folder:
             store = EpisodeStore(Path(folder))
