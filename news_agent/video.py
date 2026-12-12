@@ -48,13 +48,29 @@ def wrap(draw: ImageDraw.ImageDraw, text: str, face: ImageFont.FreeTypeFont, wid
     lines, line = [], ""
     for character in text:
         if draw.textlength(line + character, font=face) > width and line:
-            lines.append(line)
-            line = character
+            if character in "，。；：！？、,.!?;:" and len(line) > 3:
+                lines.append(line[:-3])
+                line = line[-3:] + character
+            else:
+                lines.append(line)
+                line = character
         else:
             line += character
     if line:
         lines.append(line)
     return lines
+
+
+def visible_sources(source_ids: list[str], by_id: dict[str, dict], limit: int = 3) -> str:
+    """Keep on-screen credits readable; the script carries every passage citation."""
+    available = list(dict.fromkeys(sid for sid in source_ids if sid in by_id))
+    preferred = ("sport.gov.cn", "xinhuanet.com", "people.com.cn")
+    available.sort(key=lambda sid: next(
+        (index for index, host in enumerate(preferred) if host in by_id[sid]["publisher"]), len(preferred)))
+    labels = " / ".join(f"{sid[:8]} {by_id[sid]['publisher']}" for sid in available[:limit])
+    if len(available) > limit:
+        labels += f" / 另{len(available) - limit}家见新闻稿"
+    return labels
 
 
 def table_tennis_schematic(draw: ImageDraw.ImageDraw) -> None:
@@ -191,7 +207,7 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
     video_inputs = []
     for index, (sentence, seconds) in enumerate(zip(sentences, timings), 1):
         image = work / f"card_{index:03d}.png"
-        labels = " / ".join(f"{sid[:8]} {by_id[sid]['publisher']}" for sid in sentence["source_ids"] if sid in by_id)
+        labels = visible_sources(sentence["source_ids"], by_id)
         chart = sentence.get("chart")
         card(image, topic, sentence["text"], labels, checked, index, len(sentences), chart)
         storyboard.append({**sentence, "start": round(position, 2), "end": round(position + seconds, 2),

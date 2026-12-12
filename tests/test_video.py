@@ -7,13 +7,30 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
-from news_agent.video import card, duration, render, speak, srt_time
+from news_agent.video import card, duration, font, render, speak, srt_time, visible_sources, wrap
 from news_agent.production import supported_game_score, supported_share, supported_score
 
 
 class VideoTests(unittest.TestCase):
+    def test_on_screen_sources_remain_readable_with_full_citations_elsewhere(self):
+        sources = {f"S{i}": {"publisher": publisher} for i, publisher in enumerate([
+            "www.thepaper.cn", "szb.qzwb.com", "www.sport.gov.cn", "www.xinhuanet.com",
+            "paper.people.com.cn", "www.nbd.com.cn", "sports.ycwb.com", "another.example",
+        ], 1)}
+        label = visible_sources(list(sources), sources)
+        self.assertIn("sport.gov.cn", label)
+        self.assertIn("xinhuanet.com", label)
+        self.assertIn("另5家见新闻稿", label)
+        self.assertEqual(len([item for item in label.split(" / ") if "见新闻稿" not in item]), 3)
+
+    def test_chinese_sentence_does_not_leave_punctuation_alone(self):
+        canvas = ImageDraw.Draw(Image.new("RGB", (1920, 1080)))
+        lines = wrap(canvas, "樊振东在第五局以11比8锁定胜局。", font(66), 1020)
+        self.assertEqual("".join(lines), "樊振东在第五局以11比8锁定胜局。")
+        self.assertFalse(any(line in "，。；：！？、,.!?;:" for line in lines))
+
     def test_model_audio_cache_changes_with_script_text(self):
         calls = []
 
