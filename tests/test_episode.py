@@ -44,7 +44,8 @@ class EpisodeTests(unittest.TestCase):
             finally:
                 store.close()
 
-    def test_reviewed_evidence_and_assets_gate_approval(self):
+    @patch("news_agent.video.validate_video_audio", return_value={"codec": "aac"})
+    def test_reviewed_evidence_and_assets_gate_approval(self, _audio_probe):
         with tempfile.TemporaryDirectory() as folder:
             store = EpisodeStore(Path(folder))
             try:

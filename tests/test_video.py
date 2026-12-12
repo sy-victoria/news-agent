@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 
-from news_agent.video import card, duration, font, render, speak, srt_time, visible_sources, wrap
+from news_agent.video import card, duration, font, render, speak, srt_time, validate_video_audio, visible_sources, wrap
 from news_agent.production import supported_game_score, supported_share, supported_score
 
 
@@ -106,7 +106,7 @@ class VideoTests(unittest.TestCase):
             output = Path(folder)
             audio = output / "fixture.wav"
             subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
-                            "anullsrc=r=22050:cl=mono", "-t", "58.3", "-c:a", "pcm_s16le",
+                            "sine=frequency=440:sample_rate=22050", "-t", "58.3", "-c:a", "pcm_s16le",
                             str(audio)], check=True)
 
             async def fixture_speech(_sentences, _work, _voice):
@@ -123,6 +123,7 @@ class VideoTests(unittest.TestCase):
             adjusted = duration(output / "render_work/timed_voice_001.wav")
             self.assertTrue(60 <= adjusted <= 61)
             self.assertAlmostEqual(duration(output / "news.mp4"), adjusted, delta=0.1)
+            self.assertGreater(validate_video_audio(output / "news.mp4")["max_volume"], -25)
             subtitle_track = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "s:0",
                 "-show_entries", "stream=codec_name:stream_tags=language", "-of", "json",
                 str(output / "news.mp4")])
@@ -138,6 +139,17 @@ class VideoTests(unittest.TestCase):
             subtitles = (output / "subtitles.srt").read_text(encoding="utf-8")
             self.assertIn(f"00:00:00,000 --> {srt_time(adjusted)}", subtitles)
             self.assertIn("A verified sentence.", subtitles)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg required")
+    def test_silent_delivered_video_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            silent = Path(folder) / "silent.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                            "color=c=black:s=320x180:r=25", "-f", "lavfi", "-i",
+                            "anullsrc=r=48000:cl=stereo", "-t", "60", "-c:v", "libx264",
+                            "-c:a", "aac", "-shortest", str(silent)], check=True)
+            with self.assertRaisesRegex(ValueError, "effectively silent"):
+                validate_video_audio(silent)
 
     def test_chinese_card_renders_with_installed_font(self):
         with tempfile.TemporaryDirectory() as folder:

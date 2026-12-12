@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import math
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -23,6 +25,35 @@ def duration(path: Path) -> float:
                              "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
                             check=True, capture_output=True, text=True)
     return float(result.stdout.strip())
+
+
+def validate_video_audio(path: Path) -> dict:
+    """Decode the delivered file and reject missing or effectively silent narration."""
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0",
+         "-show_entries", "stream=codec_name,channels,duration", "-of", "json", str(path)],
+        check=True, capture_output=True, text=True, timeout=30)
+    streams = json.loads(probe.stdout).get("streams", [])
+    if len(streams) != 1 or streams[0].get("codec_name") != "aac":
+        raise ValueError("Delivered video requires a decodable AAC narration track")
+    stream = streams[0]
+    if int(stream.get("channels", 0)) < 1 or float(stream.get("duration", 0)) < 59:
+        raise ValueError("Delivered narration track is missing or too short")
+    decoded = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-map", "0:a:0",
+         "-af", "volumedetect", "-f", "null", "-"],
+        check=True, capture_output=True, text=True, timeout=120)
+    levels = {}
+    for key in ("mean_volume", "max_volume"):
+        match = re.search(rf"\b{key}:\s*(-?(?:inf|\d+(?:\.\d+)?))\s*dB", decoded.stderr)
+        if not match:
+            raise ValueError(f"Could not measure delivered narration {key}")
+        levels[key] = float(match.group(1))
+    if (not all(math.isfinite(level) for level in levels.values())
+            or levels["mean_volume"] < -45 or levels["max_volume"] < -25):
+        raise ValueError("Delivered narration is effectively silent")
+    return {"codec": stream["codec_name"], "channels": stream["channels"],
+            "duration": float(stream["duration"]), **levels}
 
 
 def srt_time(seconds: float) -> str:
@@ -260,6 +291,7 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
             "-ac", "2", "-ar", "48000", "-b:a", "192k",
             "-c:s", "mov_text", "-metadata:s:s:0", "language=zho",
             "-movflags", "+faststart", str(out / "news.mp4"))
+    validate_video_audio(out / "news.mp4")
     narration = {"provider": "espeak-ng-diagnostic" if voice.startswith("espeak:") else "edge-neural",
                  "voice": voice, "rate": None if voice.startswith("espeak:") else "-10%", "segments": []}
     for index, (sentence, generated, rendered, shot) in enumerate(

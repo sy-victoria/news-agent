@@ -391,6 +391,8 @@ class EpisodeStore:
             "SELECT text FROM sentence WHERE revision_id=? ORDER BY position", (revision_id,))]
         validate_subtitles(subtitles, script_texts)
         validate_narration(narration, script_texts)
+        from .video import validate_video_audio
+        validate_video_audio(video)
         for row in rows:
             if row["review_status"] != "approved":
                 raise ValueError("Every script sentence must pass editorial review")
