@@ -5,6 +5,17 @@ from news_agent.app import verify, check_script
 
 
 class VerificationTests(unittest.TestCase):
+    def test_recap_orders_date_and_game_process_before_result(self):
+        from news_agent.app import lead_with_result
+
+        lines = [{"text": text} for text in [
+            "甲在第三局以11比9取胜。", "2024年8月4日甲与乙交手。",
+            "甲在第三局7比3领先后被追至6比7。", "甲以4比1战胜乙夺冠。",
+            "甲在第三局暂停后以11比9反超。", "甲获得职业生涯首个冠军。"]]
+        self.assertEqual([line["text"] for line in lead_with_result(lines)], [
+            lines[3]["text"], lines[1]["text"], lines[5]["text"],
+            lines[2]["text"], lines[4]["text"], lines[0]["text"]])
+
     def test_verified_date_and_first_title_survive_script_shortening(self):
         from news_agent.app import retain_key_context
 

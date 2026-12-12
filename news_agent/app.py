@@ -623,13 +623,18 @@ def lead_with_result(sentences: list[dict]) -> list[dict]:
             text = sentence["text"]
             if (re.search(r"[4-9]\s*[比:∶]\s*[0-3]", text) and re.search(r"战胜|击败|夺冠", text)
                     and not re.search(r"1/4决赛|四分之一决赛|半决赛|第[一二三四五六七]局|首局", text)):
-                return 0
+                return (0, 0)
+            if re.search(r"20\d{2}年\s*\d{1,2}月\s*\d{1,2}日", text):
+                return (1, 0)
             if re.search(r"大满贯|全满贯|金牌|冠军", text):
-                return 1
+                return (2, 0)
             if "1/4决赛" in text or "四分之一决赛" in text or "半决赛" in text:
-                return 2
+                return (3, 0)
             game = re.search(r"第([一二三四五六七])局|首局", text)
-            return 2 + games[game[1] or "首"] if game else 10
+            if game:
+                phase = 0 if re.search(r"领先后|追至|平后", text) else 1 if "暂停后" in text else 2
+                return (3 + games[game[1] or "首"], phase)
+            return (11, 0)
         return sorted(sentences, key=rank)
     for index, sentence in enumerate(sentences):
         text = sentence["text"]
