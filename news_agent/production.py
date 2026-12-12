@@ -94,6 +94,12 @@ def render_revision(store: EpisodeStore, revision_id: str, topic: str,
     render(destination, topic, revision["checked_at"], sentences,
            list(sources.values()), target_seconds, voice)
     storyboard = json.loads((destination / "storyboard.json").read_text(encoding="utf-8"))
+    if len(storyboard) != len(manifest["sentences"]):
+        raise ValueError("Storyboard must contain exactly one shot per script sentence")
+    with store.connection:
+        store.connection.execute("DELETE FROM generated_visual WHERE shot_id IN (SELECT id FROM shot WHERE revision_id=?)",
+                                 (revision_id,))
+        store.connection.execute("DELETE FROM shot WHERE revision_id=?", (revision_id,))
     for index, (sentence, shot) in enumerate(zip(manifest["sentences"], storyboard, strict=True), start=1):
         image_name = f"card_{index:03d}.png"
         if shot["image"] != image_name:

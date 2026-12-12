@@ -70,7 +70,7 @@ class EpisodeTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "rendered video"):
                     store.approve_revision(revision_id, "editor")
                 def fake_render(destination, _topic, _checked, sentences, _sources, _target, _voice):
-                    (destination / "render_work").mkdir()
+                    (destination / "render_work").mkdir(exist_ok=True)
                     (destination / "render_work/card_001.png").write_bytes(b"test-image")
                     (destination / "storyboard.json").write_text(json.dumps([{
                         "start": 0, "end": 4, "source_ids": sentences[0]["source_ids"],
@@ -81,6 +81,8 @@ class EpisodeTests(unittest.TestCase):
 
                 with patch("news_agent.production.render", side_effect=fake_render):
                     render_revision(store, revision_id, "暴雨进展")
+                    render_revision(store, revision_id, "暴雨进展")
+                self.assertEqual(len(store.manifest(revision_id)["sentences"][0]["shots"]), 1)
                 with self.assertRaisesRegex(ValueError, "script sentence"):
                     store.approve_revision(revision_id, "editor")
                 store.review_sentence(sentence_id, True, "editor")
