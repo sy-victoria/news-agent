@@ -458,8 +458,22 @@ class EpisodeStore:
         for row in rows:
             if row["review_status"] != "approved":
                 raise ValueError("Every script sentence must pass editorial review")
-            if not self.connection.execute("SELECT 1 FROM shot WHERE sentence_id=?", (row["id"],)).fetchone():
+            shots = self.connection.execute("""SELECT shot.id, shot.asset_id, asset.review_status AS asset_review,
+                generated_visual.path, generated_visual.sha256
+                FROM shot LEFT JOIN asset ON asset.id=shot.asset_id
+                LEFT JOIN generated_visual ON generated_visual.shot_id=shot.id
+                WHERE shot.sentence_id=?""", (row["id"],)).fetchall()
+            if not shots:
                 raise ValueError("Every sentence needs a reviewed shot")
+            for shot in shots:
+                if shot["asset_id"] and shot["asset_review"] != "approved":
+                    raise ValueError("External visual asset must remain approved")
+                if shot["path"]:
+                    visual = video.parent / shot["path"]
+                    if not visual.is_file() or file_sha256(visual) != shot["sha256"]:
+                        raise ValueError("Generated visual differs from its reviewed version")
+                elif not shot["asset_id"]:
+                    raise ValueError("A shot has no recorded visual or approved asset")
         unreviewed = self.connection.execute("""SELECT 1 FROM source JOIN evidence ON source.id=evidence.source_id
             JOIN sentence_claim ON evidence.claim_id=sentence_claim.claim_id
             JOIN sentence ON sentence.id=sentence_claim.sentence_id

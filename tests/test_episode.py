@@ -210,6 +210,11 @@ class EpisodeTests(unittest.TestCase):
                     store.approve_revision(revision_id, "editor")
                 subtitles_path.write_text(
                     "1\n00:00:00,000 --> 00:00:04,000\n安置点已经开放。\n", encoding="utf-8")
+                image_path = audio_path.parent / "card_001.png"
+                image_path.write_bytes(b"tampered-image")
+                with self.assertRaisesRegex(ValueError, "Generated visual differs"):
+                    store.approve_revision(revision_id, "editor")
+                image_path.write_bytes(b"test-image")
                 store.approve_revision(revision_id, "editor")
                 manifest = store.manifest(revision_id)
                 self.assertEqual(manifest["revision"]["status"], "approved")
