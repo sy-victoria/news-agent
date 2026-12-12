@@ -417,11 +417,53 @@ def check_script(sentences: list[dict], approved: list[dict], target_chars: int 
     by_id = {f"S{i}": sentence for i, sentence in enumerate(checked, 1)}
     order = edited.get("order")
     if not isinstance(order, list) or not order or any(not isinstance(i, str) or i not in by_id for i in order):
-        return lead_with_result(add_uncovered_facts(retain_key_outcome(without_restatements(checked), approved), approved, target_chars))
+        return finish_script(without_restatements(checked), approved, target_chars)
     selected = list(dict.fromkeys(order))
     selected.extend(key for key in by_id if key not in selected)
-    return lead_with_result(add_uncovered_facts(retain_key_outcome(
-        without_restatements([by_id[key] for key in selected]), approved), approved, target_chars))
+    return finish_script(without_restatements([by_id[key] for key in selected]), approved, target_chars)
+
+
+def finish_script(sentences: list[dict], approved: list[dict], target_chars: int) -> list[dict]:
+    sentences = retain_key_outcome(sentences, approved)
+    sentences = collapse_repeated_awards(sentences)
+    sentences = add_uncovered_facts(sentences, approved, target_chars)
+    sentences = collapse_repeated_awards(sentences)
+    sentences = retain_earlier_round(sentences, approved)
+    return lead_with_result(sentences)
+
+
+def collapse_repeated_awards(sentences: list[dict]) -> list[dict]:
+    """Keep the most informative mention of one athlete's medal and milestone."""
+    selected = set(range(len(sentences)))
+    for term in ("金牌", "大满贯"):
+        groups = {}
+        for index, sentence in enumerate(sentences):
+            text = sentence["text"]
+            if term not in text:
+                continue
+            athlete = re.search(r"[\u3400-\u9fff]{2,4}(?=在|以|赢得|获得|实现|完成)", text)
+            if athlete:
+                groups.setdefault(athlete[0], []).append(index)
+        for indexes in groups.values():
+            if len(indexes) < 2:
+                continue
+            best = max(indexes, key=lambda i: (bool(re.search(r"第\d+位|\d+\s*[比:∶]\s*\d+", sentences[i]["text"])),
+                                               len(sentences[i]["text"])))
+            selected.difference_update(i for i in indexes if i != best)
+    return [sentence for i, sentence in enumerate(sentences) if i in selected]
+
+
+def retain_earlier_round(sentences: list[dict], approved: list[dict]) -> list[dict]:
+    """Preserve a verified preceding round as context for a multi-game final recap."""
+    if sum(bool(re.search(r"第[一二三四五六七]局|首局", s["text"])) for s in sentences) < 2:
+        return sentences
+    if any(re.search(r"1/4决赛|四分之一决赛", s["text"]) for s in sentences):
+        return sentences
+    for claim in approved:
+        if re.search(r"1/4决赛|四分之一决赛", claim["fact"]) and claim.get("evidence"):
+            sources = list(dict.fromkeys(e["source_id"] for e in claim["evidence"] if e["stance"] == "supports"))
+            return [*sentences, {"text": claim["fact"], "fact_id": claim["id"], "source_ids": sources}]
+    return sentences
 
 
 def add_uncovered_facts(sentences: list[dict], approved: list[dict], target_chars: int) -> list[dict]:

@@ -250,6 +250,24 @@ class VerificationTests(unittest.TestCase):
         self.assertFalse(same_match_result(
             "樊振东在1/4决赛击败张本智和", "樊振东在决赛以4比1击败莫雷加德"))
 
+    def test_repeated_medal_and_milestone_keep_more_complete_sentence(self):
+        from news_agent.app import collapse_repeated_awards
+
+        lines = [{"text": "樊振东以4比1击败莫雷加德，赢得男单金牌。"},
+                 {"text": "樊振东赢得男单金牌。"},
+                 {"text": "樊振东完成大满贯。"},
+                 {"text": "樊振东完成大满贯，成为第11位达成该成就的选手。"}]
+        self.assertEqual(collapse_repeated_awards(lines), [lines[0], lines[3]])
+
+    def test_verified_quarterfinal_context_survives_final_recap(self):
+        from news_agent.app import retain_earlier_round
+
+        lines = [{"text": "甲在第一局失利", "fact_id": "F1"},
+                 {"text": "甲在第二局获胜", "fact_id": "F2"}]
+        facts = [{"id": "F3", "fact": "甲在四分之一决赛战胜丙", "evidence": [
+            {"source_id": "S1", "stance": "supports"}]}]
+        self.assertEqual(retain_earlier_round(lines, facts)[-1]["fact_id"], "F3")
+
     def test_career_milestone_does_not_replace_match_result(self):
         from news_agent.app import without_restatements
 
