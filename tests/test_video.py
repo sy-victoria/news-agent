@@ -1,3 +1,4 @@
+import asyncio
 import json
 import shutil
 import subprocess
@@ -8,11 +9,33 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from news_agent.video import card, duration, render, srt_time
+from news_agent.video import card, duration, render, speak, srt_time
 from news_agent.production import supported_game_score, supported_share, supported_score
 
 
 class VideoTests(unittest.TestCase):
+    def test_model_audio_cache_changes_with_script_text(self):
+        calls = []
+
+        class FakeSpeech:
+            def __init__(self, text, voice, rate):
+                calls.append((text, voice, rate))
+                self.text = text
+
+            async def save(self, path):
+                Path(path).write_bytes(self.text.encode("utf-8"))
+
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            with patch("news_agent.video.edge_tts.Communicate", side_effect=FakeSpeech):
+                first = asyncio.run(speak([{"text": "第一版新闻稿"}], work, "zh-CN-XiaoxiaoNeural"))[0]
+                cached = asyncio.run(speak([{"text": "第一版新闻稿"}], work, "zh-CN-XiaoxiaoNeural"))[0]
+                changed = asyncio.run(speak([{"text": "修订后的新闻稿"}], work, "zh-CN-XiaoxiaoNeural"))[0]
+            self.assertEqual(first, cached)
+            self.assertNotEqual(first, changed)
+            self.assertEqual(changed.read_text(encoding="utf-8"), "修订后的新闻稿")
+            self.assertEqual(len(calls), 2)
+
     def test_individual_game_score_chart_requires_two_independent_sources(self):
         refs = [{"source_id": domain, "url": f"https://{domain}.example", "origin": domain,
                  "passage_id": "P1", "stance": "supports", "quote": "甲第二局11比9获胜"}

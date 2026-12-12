@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import shutil
 import subprocess
@@ -140,17 +141,21 @@ async def speak(sentences: list[dict], work: Path, voice: str) -> list[Path]:
                 input=sentence["text"].encode("utf-8"), check=True, timeout=60)
             tracks.append(path)
             continue
-        path = work / f"voice_{index:03d}.mp3"
-        # Preserve completed model output when a remote TTS request fails mid-render.
+        rate = "-10%"
+        key = hashlib.sha256(f"edge-tts\0{voice}\0{rate}\0{sentence['text']}".encode("utf-8")).hexdigest()[:16]
+        path = work / f"voice_{index:03d}_{key}.mp3"
+        # Cache only the exact voice, rate and script text used by the model.
         if not path.exists() or path.stat().st_size == 0:
             for attempt in range(5):
+                partial = path.with_suffix(".part.mp3")
                 try:
-                    await edge_tts.Communicate(sentence["text"], voice, rate="-10%").save(str(path))
-                    if path.stat().st_size == 0:
+                    await edge_tts.Communicate(sentence["text"], voice, rate=rate).save(str(partial))
+                    if partial.stat().st_size == 0:
                         raise RuntimeError("语音模型返回了空音频")
+                    partial.replace(path)
                     break
                 except (ClientError, asyncio.TimeoutError, RuntimeError):
-                    path.unlink(missing_ok=True)
+                    partial.unlink(missing_ok=True)
                     if attempt == 4:
                         raise
                     await asyncio.sleep(min(2 ** attempt, 8))
