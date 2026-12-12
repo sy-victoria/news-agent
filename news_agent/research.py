@@ -11,6 +11,7 @@ from pathlib import Path
 from langchain_core.messages import HumanMessage
 
 from open_deep_research.deep_researcher import deep_researcher
+from .agent_policy import SKILLS, assess_gaps, choose_skill, evidence_score
 from .app import NARRATION_CHARS_PER_SECOND
 from .delivery import script_markdown, verification_markdown
 from .episode import EpisodeStore
@@ -39,6 +40,8 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
         configurable.update({"research_model": model, "compression_model": model,
                              "final_report_model": model, "summarization_model": model})
     prompt = research_prompt or topic
+    skill = choose_skill(topic)
+    prompt += f"\nNews research skill ({skill}): {SKILLS[skill]}"
     if episode_id:
         memory = EpisodeStore(store_root or output.parent)
         try:
@@ -83,18 +86,20 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
             recovery = None
             chars = sum(len(sentence["text"]) for sentence in manifest["sentences"])
             target_chars = round(duration * NARRATION_CHARS_PER_SECOND)
-            if chars < target_chars:
+            gaps_report = assess_gaps(topic, manifest, target_chars)
+            if gaps_report["needs_followup"]:
                 folder = output / "evidence"
                 before = captured_urls(folder)
-                gaps = [c["statement"] for c in manifest["claims"] if c["status"] != "verified"]
-                covered = [c["statement"] for c in manifest["claims"] if c["status"] == "verified"]
+                gaps = gaps_report["unresolved_claims"]
+                covered = gaps_report["covered_claims"]
                 recovery = {"previous_revision": revision_id, "candidate_chars": chars,
-                            "target_chars": target_chars, "new_urls": [], "unresolved_claims": gaps}
+                            "target_chars": target_chars, "new_urls": [], "unresolved_claims": gaps,
+                            "missing": gaps_report["missing"], "skill": skill}
                 followup = (prompt + f"\n当前可追溯稿件约 {chars} 字。"
                             "寻找并实际调用 capture_source 保存新的独立原始报道，优先补查下列事实。"
                             "也要查找尚未覆盖的事件日期、参与者、背景、过程和后续。"
                             "核对已知报道的原始出处，勿重复采集同一通稿。\n"
-                            + json.dumps({"existing_urls": sorted(before), "claims": gaps[:12],
+                            + json.dumps({"missing": gaps_report["missing"], "existing_urls": sorted(before), "claims": gaps[:12],
                                           "covered": covered[:16]}, ensure_ascii=False))
                 try:
                     await deep_researcher.ainvoke({"messages": [HumanMessage(content=followup)]},
@@ -108,15 +113,18 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
                         episode_id=episode_id, already_covered=covered)
                     alternative = store.manifest(alternative_id)
                     alternative_chars = sum(len(s["text"]) for s in alternative["sentences"])
+                    alternative_gaps = assess_gaps(topic, alternative, target_chars)
                     recovery["attempted_revision"] = alternative_id
                     recovery["attempted_chars"] = alternative_chars
-                    if (alternative_chars > chars and
-                            sum(c["status"] == "verified" for c in alternative["claims"])
-                            >= sum(c["status"] == "verified" for c in manifest["claims"])):
+                    recovery["evidence_progress"] = evidence_score(alternative_gaps) > evidence_score(gaps_report)
+                    if recovery["evidence_progress"]:
                         revision_id, manifest, chars = alternative_id, alternative, alternative_chars
+                        gaps_report = alternative_gaps
                 except Exception as exc:
                     recovery["preparation_error"] = f"{type(exc).__name__}: {exc}"
                 recovery["selected_revision"] = revision_id
+            (output / "research_policy.json").write_text(
+                json.dumps(gaps_report, ensure_ascii=False, indent=2), encoding="utf-8")
             verified_count = sum(claim["status"] == "verified" for claim in manifest["claims"])
             status = "awaiting_review"
             if not manifest["sentences"]:
@@ -134,6 +142,7 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
                     "notes": result.get("notes", []), "report": result.get("final_report"),
                     "report_status": "unverified_research_notes",
                     "followup": recovery,
+                    "research_skill": skill, "research_gaps": gaps_report,
                     "status": status, "verified_claims": verified_count, "script_sentences": len(manifest["sentences"]),
                     "script_chars": chars, "target_chars": target_chars,
                     "episode_id": episode_id, "revision_id": revision_id},
