@@ -11,6 +11,7 @@ from uuid import uuid4
 from .delivery import export_revision
 from .comparison import compare_drafts
 from .evaluation import evaluate_set
+from .jobs import JobStore, run_once
 from .episode import EpisodeStore
 from .production import render_revision
 from .research import run as run_research
@@ -83,6 +84,30 @@ def parser() -> argparse.ArgumentParser:
     evaluate = commands.add_parser("evaluate-set", help="Run blinded A/B writing evaluation cases")
     evaluate.add_argument("--manifest", type=Path, required=True)
     evaluate.add_argument("--output", type=Path, required=True)
+
+    submit_research = commands.add_parser("job-research", help="Queue a durable research task")
+    submit_research.add_argument("topic")
+    submit_research.add_argument("--url", action="append", default=[])
+    submit_research.add_argument("--file", type=Path)
+    submit_research.add_argument("--episode-id")
+    submit_research.add_argument("--style", choices=["flash", "analysis"], default="flash")
+    submit_research.add_argument("--duration", type=int, default=90)
+    submit_research.add_argument("--search-api", choices=["none", "tavily", "openai"])
+    submit_research.add_argument("--idempotency-key")
+    submit_render = commands.add_parser("job-render", help="Queue a durable video rendering task")
+    submit_render.add_argument("revision_id")
+    submit_render.add_argument("--duration", type=int, default=90)
+    submit_render.add_argument("--voice", default="zh-CN-XiaoxiaoNeural")
+    submit_render.add_argument("--asset-map", type=Path)
+    submit_render.add_argument("--idempotency-key")
+    job_status = commands.add_parser("job-status", help="Inspect a queued or completed task")
+    job_status.add_argument("job_id")
+    job_cancel = commands.add_parser("job-cancel", help="Cancel a queued task or request running cancellation")
+    job_cancel.add_argument("job_id")
+    job_retry = commands.add_parser("job-retry", help="Retry a failed or cancelled task")
+    job_retry.add_argument("job_id")
+    worker = commands.add_parser("job-worker", help="Run durable tasks from the queue")
+    worker.add_argument("--once", action="store_true")
     return root
 
 
@@ -91,6 +116,46 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.command == "evaluate-set":
         summary = evaluate_set(arguments.manifest, arguments.output)
         print(json.dumps({key: value for key, value in summary.items() if key != "cases"}, ensure_ascii=False))
+        return 0
+    if arguments.command in {"job-research", "job-render", "job-status", "job-cancel",
+                             "job-retry", "job-worker"}:
+        if arguments.command == "job-worker":
+            import time
+
+            while True:
+                result = run_once(arguments.runs_dir)
+                if result:
+                    print(json.dumps(result, ensure_ascii=False))
+                if arguments.once:
+                    break
+                if result is None:
+                    time.sleep(5)
+            return 0
+        queue = JobStore(arguments.runs_dir)
+        try:
+            if arguments.command == "job-status":
+                print(json.dumps(queue.get(arguments.job_id), ensure_ascii=False, indent=2))
+            elif arguments.command == "job-cancel":
+                print(json.dumps(queue.cancel(arguments.job_id), ensure_ascii=False, indent=2))
+            elif arguments.command == "job-retry":
+                print(json.dumps(queue.retry(arguments.job_id), ensure_ascii=False, indent=2))
+            elif arguments.command == "job-research":
+                if not 60 <= arguments.duration <= 180:
+                    parser().error("Duration must be between 60 and 180 seconds")
+                payload = {"topic": arguments.topic, "urls": arguments.url,
+                           "file": str(arguments.file.resolve()) if arguments.file else None,
+                           "episode_id": arguments.episode_id, "style": arguments.style,
+                           "duration": arguments.duration, "search_api": arguments.search_api}
+                print(queue.submit("research", payload, idempotency_key=arguments.idempotency_key))
+            elif arguments.command == "job-render":
+                if not 60 <= arguments.duration <= 180:
+                    parser().error("Duration must be between 60 and 180 seconds")
+                asset_map = json.loads(arguments.asset_map.read_text(encoding="utf-8")) if arguments.asset_map else {}
+                payload = {"revision_id": arguments.revision_id, "duration": arguments.duration,
+                           "voice": arguments.voice, "asset_map": asset_map}
+                print(queue.submit("render", payload, idempotency_key=arguments.idempotency_key))
+        finally:
+            queue.close()
         return 0
     if arguments.command == "search":
         print(news_search.invoke({"query": arguments.query, "max_results": arguments.limit}))

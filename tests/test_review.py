@@ -96,6 +96,18 @@ class ReviewTests(unittest.TestCase):
                 self.assertIsNone(new_manifest["revision"]["checked_at"])
                 store.close()
 
+                submitted = client.post("/jobs", headers={"Authorization": auth}, json={
+                    "kind": "render", "payload": {"revision_id": new_revision, "duration": 90},
+                    "idempotency_key": "review-render"})
+                self.assertEqual(submitted.status_code, 200)
+                job_id = submitted.json()["id"]
+                self.assertEqual(client.get(f"/jobs/{job_id}", headers={"Authorization": auth}).json()["status"],
+                                 "queued")
+                self.assertEqual(client.post(f"/jobs/{job_id}/cancel", headers={"Authorization": auth})
+                                 .json()["status"], "cancelled")
+                self.assertEqual(client.post(f"/jobs/{job_id}/retry", headers={"Authorization": auth})
+                                 .json()["status"], "queued")
+
 
 if __name__ == "__main__":
     unittest.main()

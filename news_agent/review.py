@@ -11,9 +11,11 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Form, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from pydantic import BaseModel
 
 from .episode import EpisodeStore
 from .editorial import validate_editor_edit
+from .jobs import JobStore
 
 
 app = FastAPI(title="新闻视频审核")
@@ -43,6 +45,63 @@ def opened_store():
 
 def safe(value: object) -> str:
     return html.escape(str(value if value is not None else ""), quote=True)
+
+
+class JobRequest(BaseModel):
+    kind: str
+    payload: dict
+    idempotency_key: str | None = None
+
+
+@app.post("/jobs")
+def submit_job(request: JobRequest, _reviewer: str = Depends(authenticate)) -> dict:
+    if request.kind == "research" and request.payload.get("file"):
+        raise HTTPException(status_code=422, detail="Submit local source files from the server CLI")
+    queue = JobStore(Path(os.environ.get("NEWS_AGENT_RUNS_DIR", "runs")))
+    try:
+        try:
+            return queue.get(queue.submit(request.kind, request.payload,
+                                          idempotency_key=request.idempotency_key))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        queue.close()
+
+
+@app.get("/jobs/{job_id}")
+def job_status(job_id: str, _reviewer: str = Depends(authenticate)) -> dict:
+    queue = JobStore(Path(os.environ.get("NEWS_AGENT_RUNS_DIR", "runs")))
+    try:
+        try:
+            return queue.get(job_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+    finally:
+        queue.close()
+
+
+@app.post("/jobs/{job_id}/cancel")
+def cancel_job(job_id: str, _reviewer: str = Depends(authenticate)) -> dict:
+    queue = JobStore(Path(os.environ.get("NEWS_AGENT_RUNS_DIR", "runs")))
+    try:
+        try:
+            return queue.cancel(job_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+    finally:
+        queue.close()
+
+
+@app.post("/jobs/{job_id}/retry")
+def retry_job(job_id: str, _reviewer: str = Depends(authenticate)) -> dict:
+    queue = JobStore(Path(os.environ.get("NEWS_AGENT_RUNS_DIR", "runs")))
+    try:
+        try:
+            return queue.retry(job_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+    finally:
+        queue.close()
 
 
 def form(action: str, label: str, fields: dict[str, str]) -> str:

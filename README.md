@@ -108,4 +108,18 @@ python -m news_agent --runs-dir runs render REVISION_ID --duration 90 --asset-ma
 ```
 
 `assets.json` 的格式是 `{"1":"ASSET_ID"}`，数字表示稿句顺序。不得将无关照片用作事件现场，也不得使用生成的仿真现场图像。
+
+### 持久任务
+
+长时间的研究与渲染可以交给后台 worker。任务保存在 `runs/jobs.sqlite3`，提交时可提供幂等键；worker 定期写心跳，异常退出后会重新领取超时任务。失败任务按 30/60/120 秒退避，最多尝试三次。每次研究尝试使用独立产物目录，已完成的 `research.json` 可在重试时复用。任务状态和错误可通过命令或已认证的 `/jobs` API 查询。
+
+```bash
+python -m news_agent --runs-dir runs job-research "某地暴雨最新情况" --duration 90 --idempotency-key storm-20261213
+python -m news_agent --runs-dir runs job-worker
+python -m news_agent --runs-dir runs job-status JOB_ID
+python -m news_agent --runs-dir runs job-cancel JOB_ID
+python -m news_agent --runs-dir runs job-retry JOB_ID
+```
+
+排队任务可立即取消；运行中的取消会留下请求标记，当前模型或媒体调用可能继续到完成。研究任务在写入最终 `research.json` 前崩溃时，重试可能产生另一个草稿版本，因此发布仍必须选择并审核明确的版本。worker 进程需要配置与前台命令相同的模型、检索和配音环境变量。
 默认 `render REVISION_ID` 调用 Edge 神经语音模型生成逐句配音，音频按真实时长对齐字幕，并封装为双声道 AAC。渲染和正式批准都会解码成片并检查音轨时长与音量，静音文件不能进入正式版本。`narration.json` 记录逐句输入文本哈希、语音服务、声音、生成音频和实际渲染音频的哈希与时长；正式批准会逐句核对稿件、字幕及这些音频文件，导出时一并保存。语音服务短暂失败时会重试并复用同文、同声音的已完成音频；如需完全离线运行，可显式指定 `--voice espeak:cmn`，但它仅用于功能验证，不能通过正式版本批准。
