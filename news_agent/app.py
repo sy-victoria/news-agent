@@ -318,15 +318,19 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
 
 def same_game_result(left: str, right: str) -> bool:
     """Treat reverse descriptions of one game score as the same fact."""
-    def signature(value):
-        game = re.search(r"首局|第([一二三四五六七])局", value)
-        score = re.search(r"(\d{1,2})\s*[比:∶]\s*(\d{1,2})", value)
-        if not game or not score:
-            return None
-        stage = game[1] or "一"
-        return stage, tuple(sorted((int(score[1]), int(score[2]))))
-    a, b = signature(left), signature(right)
-    return a is not None and a == b
+    return bool(game_results(left) & game_results(right))
+
+
+def game_results(text: str) -> set[tuple[str, tuple[int, int]]]:
+    """Extract every stage/score pair, including two games in one narration line."""
+    stages = list(re.finditer(r"首局|第([一二三四五六七])局", text))
+    results = set()
+    for index, stage in enumerate(stages):
+        segment = text[stage.end():stages[index + 1].start() if index + 1 < len(stages) else len(text)]
+        score = re.search(r"(\d{1,2})\s*[比:∶]\s*(\d{1,2})", segment)
+        if score:
+            results.add((stage[1] or "一", tuple(sorted((int(score[1]), int(score[2]))))))
+    return results
 
 
 def rewrite_supported_by_fact(text: str, fact: str) -> bool:
@@ -429,7 +433,20 @@ def finish_script(sentences: list[dict], approved: list[dict], target_chars: int
     sentences = add_uncovered_facts(sentences, approved, target_chars)
     sentences = collapse_repeated_awards(sentences)
     sentences = retain_earlier_round(sentences, approved)
-    return lead_with_result(sentences)
+    return lead_with_result(collapse_repeated_games(sentences))
+
+
+def collapse_repeated_games(sentences: list[dict]) -> list[dict]:
+    """Drop a plain score restatement already covered by an earlier sentence."""
+    seen, output = set(), []
+    for sentence in sentences:
+        scores = game_results(sentence["text"])
+        has_process_detail = bool(re.search(r"平后|领先后|连得|暂停|反手|正手|追至", sentence["text"]))
+        if scores and scores <= seen and not has_process_detail:
+            continue
+        output.append(sentence)
+        seen.update(scores)
+    return output
 
 
 def collapse_repeated_awards(sentences: list[dict]) -> list[dict]:

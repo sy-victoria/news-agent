@@ -196,6 +196,16 @@ class VerificationTests(unittest.TestCase):
 
         self.assertTrue(same_game_result("甲在第一局以7比11输给乙", "乙在首局以11比7战胜甲"))
         self.assertFalse(same_game_result("甲在第三局以11比9获胜", "甲在第四局以11比9获胜"))
+        self.assertTrue(same_game_result(
+            "甲在首局7比11告负；第二局以11比9扳平大比分", "甲在第二局以11比9获胜"))
+
+    def test_plain_score_restatement_drops_but_process_detail_remains(self):
+        from news_agent.app import collapse_repeated_games
+
+        lines = [{"text": "甲在首局7比11告负；第二局以11比9扳平大比分"},
+                 {"text": "甲在第二局以11比9获胜"},
+                 {"text": "第二局9比9平后甲连得2分"}]
+        self.assertEqual(collapse_repeated_games(lines), [lines[0], lines[2]])
 
     def test_final_match_result_leads_round_recap(self):
         from news_agent.app import lead_with_result
