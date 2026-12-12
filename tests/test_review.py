@@ -81,6 +81,21 @@ class ReviewTests(unittest.TestCase):
                 self.assertEqual(store.manifest(revision_id)["sentences"][0]["shots"][0]["review_status"], "approved")
                 store.close()
 
+                edited = client.post(f"/revisions/{revision_id}/sentences/{sentence_id}/edit",
+                                     headers={"Authorization": auth},
+                                     data={"text": "Reported fact!"}, follow_redirects=False)
+                self.assertEqual(edited.status_code, 303)
+                new_revision = edited.headers["location"].rsplit("/", 1)[-1]
+                self.assertNotEqual(new_revision, revision_id)
+                store = EpisodeStore(root)
+                self.assertEqual(store.manifest(revision_id)["sentences"][0]["text"], "Reported fact.")
+                new_manifest = store.manifest(new_revision)
+                self.assertEqual(new_manifest["sentences"][0]["text"], "Reported fact!")
+                self.assertEqual(new_manifest["sentences"][0]["review_status"], "pending")
+                self.assertEqual(new_manifest["sentences"][0]["shots"], [])
+                self.assertIsNone(new_manifest["revision"]["checked_at"])
+                store.close()
+
 
 if __name__ == "__main__":
     unittest.main()

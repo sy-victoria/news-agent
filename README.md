@@ -86,4 +86,18 @@ python -m news_agent --runs-dir runs compare-drafts REVISION_ID --output runs/co
 ```
 
 比较结果写入 `comparison.json` 和 `review.md`。后者有编辑偏好、修改耗时、事实错误和自然度评分栏；统计改进前应由编辑盲评多个题材，不能仅凭字数判断质量。
+
+编辑可以在私有 `review` 页面修改任意稿句。保存时系统核查新措辞并创建新版本；旧版本仍可追溯，新版本的稿句、镜头、音频、字幕及成片都要重新制作和审阅。模型语义核查的结果随稿句保存，最终仍由编辑逐句确认。
+
+### 授权画面
+
+默认画面使用自制图表和文字。外部照片必须先登记原始网址、许可和署名，再由编辑审核；审核时记录文件哈希。渲染时按句子位置指定已审核素材，画面显示署名，成片批准时再次校验原图哈希。未指定素材的句子仍使用自制画面。
+
+```bash
+python -m news_agent --runs-dir runs asset-add EPISODE_ID --path licensed/photo.jpg --origin-url https://example.org/photo --license "CC BY 4.0" --attribution "摄影：示例机构"
+python -m news_agent --runs-dir runs asset-review ASSET_ID --decision approve
+python -m news_agent --runs-dir runs render REVISION_ID --duration 90 --asset-map assets.json
+```
+
+`assets.json` 的格式是 `{"1":"ASSET_ID"}`，数字表示稿句顺序。不得将无关照片用作事件现场，也不得使用生成的仿真现场图像。
 默认 `render REVISION_ID` 调用 Edge 神经语音模型生成逐句配音，音频按真实时长对齐字幕，并封装为双声道 AAC。渲染和正式批准都会解码成片并检查音轨时长与音量，静音文件不能进入正式版本。`narration.json` 记录逐句输入文本哈希、语音服务、声音、生成音频和实际渲染音频的哈希与时长；正式批准会逐句核对稿件、字幕及这些音频文件，导出时一并保存。语音服务短暂失败时会重试并复用同文、同声音的已完成音频；如需完全离线运行，可显式指定 `--voice espeak:cmn`，但它仅用于功能验证，不能通过正式版本批准。

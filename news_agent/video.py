@@ -170,61 +170,9 @@ def visual_template(topic: str, text: str, chart: dict | None) -> str:
     return "体育示意图" if "乒乓球" in topic else "文字画面"
 
 
-def photo_dir(out: Path) -> Path | None:
-    """定位真实照片素材目录 fresh-images（在 runs 目录下，跨 revision 共享）。"""
-    for p in [out, *out.parents]:
-        candidate = p / "fresh-images"
-        if candidate.exists():
-            return candidate
-    return None
-
-
-def pick_photo(text: str, out: Path, index: int = 0) -> Path | None:
-    """根据句子文本关键词返回真实照片路径；无匹配返回 None（走数据卡）。
-
-    覆盖三类句子：
-    1. 结果/里程碑句（夺冠、金牌、大满贯、首个）→ 庆祝/颁奖照片
-    2. 交手/过程句（交手、挥拍、局）→ 比赛/挥拍照片
-    3. 兜底：其余句子按 index 轮换过程照片，保证每帧都是真实图片
-    """
-    d = photo_dir(out)
-    if d is None:
-        return None
-
-    def first(*names):
-        for n in names:
-            p = d / n
-            if p.exists():
-                return p
-        return None
-
-    # 1) 结果/里程碑句（更具体的里程碑优先判断）
-    if "大满贯" in text:
-        return first("304dcf3d_27970755.png", "304dcf3d_27970756.png", "ycwb_main.jpg")
-    if "首个" in text or "首次" in text:
-        return first("304dcf3d_27970756.png", "4f5d5248_qP8qKnhWEDDBepHh.jpg")
-    if "夺冠" in text or "金牌" in text:
-        return first("ycwb_main.jpg", "304dcf3d_27970756.png")
-
-    # 2) 交手/过程句
-    process_pool = [
-        "4f5d5248_FBugY1T1smqCr2zS.jpg",      # 腾空扣杀
-        "4f5d5248_Lf1FvFVL7hr75iUI.jpg",      # 发球/击球专注
-        "4f5d5248_IKuPl0NJIFvSedWC.jpg",      # 与教练相拥庆祝
-        "4f5d5248_qP8qKnhWEDDBepHh.jpg",      # 握拳怒吼特写
-        "304dcf3d_27970753.png",              # 怒吼庆祝特写
-        "304dcf3d_27970754.png",              # 张开双臂庆祝
-        "304dcf3d_27970755.png",              # 颁奖持金牌
-    ]
-    if "交手" in text:
-        return first("4f5d5248_FBugY1T1smqCr2zS.jpg")
-    # 3) 比分/过程句：按 index 轮换真实照片，保证每帧都是实拍
-    photo = process_pool[(index - 1) % len(process_pool)]
-    return d / photo if (d / photo).exists() else None
-
-
 def photo_card(path: Path, photo: Path, topic: str, text: str, source_label: str,
-               checked: str, index: int, total: int, chart: dict | None = None) -> None:
+               checked: str, index: int, total: int, chart: dict | None = None,
+               attribution: str = "") -> None:
     """Render a sentence over a real news photograph with a bottom scrim.
 
     若 chart 含比分，则在右下角叠加半透明比分小面板，兼顾真实画面与数据。
@@ -287,6 +235,7 @@ def photo_card(path: Path, photo: Path, topic: str, text: str, source_label: str
         draw = ImageDraw.Draw(image)
     draw.rectangle((105, 918, 1815, 1020), fill="#0a1626")
     draw.text((140, 936), f"来源：{source_label}", font=font(26), fill="#d6e3ed")
+    draw.text((620, 975), f"画面：{attribution[:44]}", font=font(23), fill="#9bb2c5")
     draw.text((115, 975), f"核查截止：{checked[:19]} UTC", font=font(26), fill="#9bb2c5")
     draw.text((1715, 975), f"{index}/{total}", font=font(26), fill="#9bb2c5")
     image.save(path)
@@ -427,13 +376,15 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
         image = work / f"card_{index:03d}.png"
         labels = visible_sources(sentence["source_ids"], by_id)
         chart = sentence.get("chart")
-        photo = pick_photo(sentence["text"], out, index)
+        photo = Path(sentence["photo"]) if sentence.get("photo") else None
         if photo is not None:
-            photo_card(image, photo, topic, sentence["text"], labels, checked, index, len(sentences), chart)
+            photo_card(image, photo, topic, sentence["text"], labels, checked, index, len(sentences),
+                       chart, sentence["asset_attribution"])
         else:
             card(image, topic, sentence["text"], labels, checked, index, len(sentences), chart)
         storyboard.append({**sentence, "start": round(position, 2), "end": round(position + seconds, 2),
-                           "visual": visual_template(topic, sentence["text"], chart), "image": image.name})
+                            "visual": "licensed_photo" if photo else visual_template(topic, sentence["text"], chart),
+                            "image": image.name})
         subtitles.append(f"{index}\n{srt_time(position)} --> {srt_time(position + seconds)}\n"
                          f"{sentence['text']}\n")
         position += seconds

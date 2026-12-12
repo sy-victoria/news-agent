@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from .episode import EpisodeStore
+from .editorial import validate_editor_edit
 
 
 app = FastAPI(title="新闻视频审核")
@@ -80,6 +81,10 @@ def revision_page(revision_id: str, _reviewer: str = Depends(authenticate)) -> s
             if sentence["review_status"] != "rejected":
                 lines.append(form("/review/sentence", "驳回稿句",
                                   {**sentence_fields, "decision": "reject"}))
+            lines.append(f'<form method="post" action="/revisions/{safe(revision_id)}/sentences/{safe(sentence["id"])}/edit">'
+                         f'<label>修改口播稿句<textarea name="text" rows="3" style="display:block;width:100%">'
+                         f'{safe(sentence["text"])}</textarea></label>'
+                         '<button>保存为新版本并重新审核</button></form>')
             for claim in sentence["claims"]:
                 lines.append(f"<p>事实 {safe(claim['statement'])} · {safe(claim['status'])}</p>")
                 for evidence in claim["evidence"]:
@@ -193,6 +198,30 @@ def checked_context(store: EpisodeStore, revision_id: str, claim_id: str, source
         AND source.episode_id=revision.episode_id""", (revision_id, claim_id, source_id)).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Evidence is outside this revision")
+
+
+@app.post("/revisions/{revision_id}/sentences/{sentence_id}/edit")
+def edit_sentence(revision_id: str, sentence_id: str, text: str = Form(),
+                  _reviewer: str = Depends(authenticate)):
+    text = text.strip()
+    if not 1 <= len(text) <= 100:
+        raise HTTPException(status_code=422, detail="Sentence must have 1 to 100 characters")
+    with opened_store() as store:
+        try:
+            manifest = store.manifest(revision_id)
+            sentence = next(item for item in manifest["sentences"] if item["id"] == sentence_id)
+        except (ValueError, StopIteration) as exc:
+            raise HTTPException(status_code=404, detail="Sentence not found in revision") from exc
+        basis = "；".join(claim["statement"] for claim in sentence["claims"])
+        try:
+            validation = validate_editor_edit(text, basis)
+            new_revision = store.fork_revision(revision_id)
+            new_sentence = store.connection.execute("""SELECT id FROM sentence
+                WHERE revision_id=? AND position=?""", (new_revision, sentence["position"])).fetchone()
+            store.edit_sentence(new_revision, new_sentence["id"], text, validation)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return RedirectResponse(f"/revisions/{new_revision}", status_code=303)
 
 
 @app.post("/review/source")

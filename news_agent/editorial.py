@@ -141,6 +141,23 @@ def semantic_certificate(text: str, basis: str, reason: str) -> dict:
             "reason": reason[:500]}
 
 
+def validate_editor_edit(text: str, basis: str) -> dict | None:
+    """Check a human rewrite before storing it in a new, unreviewed revision."""
+    if rewrite_supported_by_fact(text, basis):
+        return None
+    if not semantic_surface_guard(text, basis):
+        raise ValueError("Edited sentence adds an unsupported number or outcome term")
+    decision = model_json(
+        "你是独立的新闻事实核查员。只依据给定的已核实事实，逐项检查编辑改写句中的人物、"
+        "数字、时间、事件、结果、因果、限定词。任何新增或无法直接支持的断言都判 false。"
+        '仅返回 JSON：{"supported":true,"reason":"逐项依据"}。',
+        {"sentence": text, "verified_facts": basis},
+    )
+    if not isinstance(decision, dict) or decision.get("supported") is not True:
+        raise ValueError("Edited sentence is not supported by its linked facts")
+    return semantic_certificate(text, basis, str(decision.get("reason", "")))
+
+
 def editorial_draft(topic: str, style: str, duration: int, approved: list[dict]) -> tuple[list[dict], dict]:
     """Return a checked script and the intermediate editorial decisions."""
     brief = make_brief(topic, style, duration, approved)

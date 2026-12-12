@@ -42,6 +42,17 @@ def parser() -> argparse.ArgumentParser:
     render.add_argument("revision_id")
     render.add_argument("--duration", type=int, default=90)
     render.add_argument("--voice", default="zh-CN-XiaoxiaoNeural")
+    render.add_argument("--asset-map", type=Path, help="JSON object mapping 1-based sentence positions to approved asset IDs")
+
+    asset_add = commands.add_parser("asset-add", help="Register a licensed still image for an episode")
+    asset_add.add_argument("episode_id")
+    asset_add.add_argument("--path", type=Path, required=True)
+    asset_add.add_argument("--origin-url", required=True)
+    asset_add.add_argument("--license", required=True)
+    asset_add.add_argument("--attribution", required=True)
+    asset_review = commands.add_parser("asset-review", help="Approve or reject a registered visual asset")
+    asset_review.add_argument("asset_id")
+    asset_review.add_argument("--decision", choices=["approve", "reject"], required=True)
 
     fork = commands.add_parser("fork", help="Create an editable version of a reviewed script")
     fork.add_argument("revision_id")
@@ -145,7 +156,21 @@ def main(argv: list[str] | None = None) -> int:
             revision = store.manifest(arguments.revision_id)["revision"]
             topic = store.connection.execute("SELECT topic FROM episode WHERE id=?",
                                              (revision["episode_id"],)).fetchone()[0]
-            render_revision(store, arguments.revision_id, topic, arguments.duration, arguments.voice)
+            asset_map = None
+            if arguments.asset_map:
+                raw = json.loads(arguments.asset_map.read_text(encoding="utf-8"))
+                if not isinstance(raw, dict) or any(not str(key).isdigit() or not isinstance(value, str)
+                                                    for key, value in raw.items()):
+                    parser().error("Asset map must be a JSON object of sentence positions to asset IDs")
+                asset_map = {int(key): value for key, value in raw.items()}
+            render_revision(store, arguments.revision_id, topic, arguments.duration, arguments.voice, asset_map)
+        elif arguments.command == "asset-add":
+            if not arguments.path.is_file():
+                parser().error("Visual asset file is missing")
+            print(store.add_asset(arguments.episode_id, arguments.path.resolve(), arguments.origin_url,
+                                  arguments.license, arguments.attribution))
+        elif arguments.command == "asset-review":
+            store.review_asset(arguments.asset_id, arguments.decision == "approve")
         elif arguments.command == "fork":
             print(store.fork_revision(arguments.revision_id))
         elif arguments.command == "refresh-evidence":

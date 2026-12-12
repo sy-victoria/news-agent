@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from pathlib import Path
 
 from .episode import EpisodeStore, file_sha256, independently_supported
 from .video import render
@@ -66,7 +67,8 @@ def supported_game_score(sentence: dict) -> dict | None:
 
 
 def render_revision(store: EpisodeStore, revision_id: str, topic: str,
-                    target_seconds: int = 90, voice: str = "zh-CN-XiaoxiaoNeural") -> None:
+                    target_seconds: int = 90, voice: str = "zh-CN-XiaoxiaoNeural",
+                    asset_map: dict[int, str] | None = None) -> None:
     manifest = store.manifest(revision_id)
     revision = manifest["revision"]
     if revision["status"] != "draft":
@@ -75,10 +77,14 @@ def render_revision(store: EpisodeStore, revision_id: str, topic: str,
         raise ValueError("Mark the evidence cutoff before rendering")
     if not manifest["sentences"]:
         raise ValueError("No evidence-linked sentences to render")
+    asset_map = asset_map or {}
+    if any(not isinstance(position, int) or position < 1 or position > len(manifest["sentences"])
+           for position in asset_map):
+        raise ValueError("Asset map contains an invalid sentence position")
     destination = store.root / revision["episode_id"] / "revisions" / revision_id
     sources = {}
     sentences = []
-    for sentence in manifest["sentences"]:
+    for index, sentence in enumerate(manifest["sentences"], 1):
         source_ids = []
         for claim in sentence["claims"]:
             for evidence in claim["evidence"]:
@@ -88,9 +94,19 @@ def render_revision(store: EpisodeStore, revision_id: str, topic: str,
                 sources[source_id] = {"id": source_id, "publisher": evidence["publisher"] or "来源"}
                 if source_id not in source_ids:
                     source_ids.append(source_id)
-        sentences.append({"text": sentence["text"], "fact_id": sentence["claims"][0]["id"],
-                          "source_ids": source_ids, "chart": supported_share(sentence) or supported_score(sentence)
-                          or supported_game_score(sentence)})
+        entry = {"text": sentence["text"], "fact_id": sentence["claims"][0]["id"],
+                 "source_ids": source_ids, "chart": supported_share(sentence) or supported_score(sentence)
+                 or supported_game_score(sentence)}
+        if index in asset_map:
+            asset = store.connection.execute("SELECT * FROM asset WHERE id=? AND episode_id=?",
+                                             (asset_map[index], revision["episode_id"])).fetchone()
+            if (asset is None or asset["review_status"] != "approved" or not asset["sha256"]
+                    or not asset["license_text"] or not asset["attribution"]
+                    or not Path(asset["path"]).is_file()
+                    or file_sha256(Path(asset["path"])) != asset["sha256"]):
+                raise ValueError(f"Visual asset for sentence {index} is not approved or has changed")
+            entry.update(photo=asset["path"], asset_attribution=asset["attribution"])
+        sentences.append(entry)
     render(destination, topic, revision["checked_at"], sentences,
            list(sources.values()), target_seconds, voice)
     storyboard = json.loads((destination / "storyboard.json").read_text(encoding="utf-8"))
@@ -107,7 +123,8 @@ def render_revision(store: EpisodeStore, revision_id: str, topic: str,
         relative_path = f"render_work/{image_name}"
         digest = file_sha256(destination / relative_path)
         shot_id = store.add_shot(revision_id, sentence["id"], round(shot["start"] * 1000),
-                                 round(shot["end"] * 1000), ", ".join(source_id[:8] for source_id in shot["source_ids"]))
+                                  round(shot["end"] * 1000), ", ".join(source_id[:8] for source_id in shot["source_ids"]),
+                                  asset_id=asset_map.get(index))
         with store.connection:
             store.connection.execute("""INSERT OR REPLACE INTO generated_visual
                 (shot_id, path, sha256, kind, chart_json) VALUES (?, ?, ?, ?, ?)""",

@@ -193,6 +193,9 @@ class EpisodeStore:
                     WHERE status='approved'""")
             if "narration_sha256" not in revision_columns:
                 self.connection.execute("ALTER TABLE revision ADD COLUMN narration_sha256 TEXT")
+            asset_columns = {row["name"] for row in self.connection.execute("PRAGMA table_info(asset)")}
+            if "sha256" not in asset_columns:
+                self.connection.execute("ALTER TABLE asset ADD COLUMN sha256 TEXT")
 
     def close(self) -> None:
         self.connection.close()
@@ -405,6 +408,42 @@ class EpisodeStore:
             self.connection.execute("UPDATE revision SET checked_at=NULL WHERE id=?", (revision_id,))
         return sentence_id
 
+    def edit_sentence(self, revision_id: str, sentence_id: str, text: str,
+                      validation: dict | None = None) -> None:
+        """Edit a draft sentence; invalidate its review and all timed media."""
+        row = self.connection.execute("""SELECT sentence.id, revision.status, revision.episode_id
+            FROM sentence JOIN revision ON revision.id=sentence.revision_id
+            WHERE sentence.id=? AND sentence.revision_id=?""", (sentence_id, revision_id)).fetchone()
+        if row is None or row["status"] != "draft":
+            raise ValueError("Only a draft sentence can be edited")
+        media = self.root / row["episode_id"] / "revisions" / revision_id / "news.mp4"
+        if media.exists():
+            raise ValueError("Fork the revision before editing rendered media")
+        text = text.strip()
+        if not 1 <= len(text) <= 100:
+            raise ValueError("Edited sentence must have 1 to 100 characters")
+        statements = [item["statement"] for item in self.connection.execute("""SELECT claim.statement
+            FROM sentence_claim JOIN claim ON claim.id=sentence_claim.claim_id
+            WHERE sentence_claim.sentence_id=? ORDER BY sentence_claim.rowid""", (sentence_id,))]
+        basis = "；".join(statements)
+        from .app import rewrite_supported_by_fact
+        from .editorial import semantic_surface_guard
+        if not rewrite_supported_by_fact(text, basis):
+            if (not isinstance(validation, dict) or validation.get("mode") != "model_entailment"
+                    or validation.get("supported") is not True
+                    or validation.get("text_sha256") != hashlib.sha256(text.encode("utf-8")).hexdigest()
+                    or validation.get("facts_sha256") != hashlib.sha256(basis.encode("utf-8")).hexdigest()
+                    or not semantic_surface_guard(text, basis)):
+                raise ValueError("Edited sentence must be supported by its linked facts")
+        with self.connection:
+            self.connection.execute("DELETE FROM generated_visual WHERE shot_id IN "
+                                    "(SELECT id FROM shot WHERE revision_id=?)", (revision_id,))
+            self.connection.execute("DELETE FROM shot WHERE revision_id=?", (revision_id,))
+            self.connection.execute("""UPDATE sentence SET text=?, validation_json=?,
+                review_status='pending', reviewed_at=NULL, reviewed_by=NULL WHERE id=?""",
+                (text, json.dumps(validation, ensure_ascii=False) if validation else None, sentence_id))
+            self.connection.execute("UPDATE revision SET checked_at=NULL WHERE id=?", (revision_id,))
+
     def review_sentence(self, sentence_id: str, approved: bool, reviewer: str) -> None:
         with self.connection:
             changed = self.connection.execute("""UPDATE sentence
@@ -418,16 +457,31 @@ class EpisodeStore:
 
     def add_asset(self, episode_id: str, path: Path, origin_url: str | None = None,
                   license_text: str | None = None, attribution: str | None = None) -> str:
+        if self.connection.execute("SELECT 1 FROM episode WHERE id=?", (episode_id,)).fetchone() is None:
+            raise ValueError("Unknown episode")
         asset_id = uuid4().hex
         with self.connection:
-            self.connection.execute("INSERT INTO asset VALUES (?, ?, ?, ?, ?, ?, 'pending')",
+            self.connection.execute("""INSERT INTO asset
+                (id, episode_id, path, origin_url, license_text, attribution, review_status)
+                VALUES (?, ?, ?, ?, ?, ?, 'pending')""",
                                     (asset_id, episode_id, str(path), origin_url, license_text, attribution))
         return asset_id
 
     def review_asset(self, asset_id: str, approved: bool) -> None:
+        asset = self.connection.execute("SELECT path, origin_url, license_text, attribution FROM asset WHERE id=?",
+                                        (asset_id,)).fetchone()
+        if asset is None:
+            raise ValueError("Unknown asset")
+        digest = None
+        if approved:
+            path = Path(asset["path"])
+            if (not path.is_file() or path.suffix.lower() not in {".png", ".jpg", ".jpeg"}
+                    or not asset["origin_url"] or not asset["license_text"] or not asset["attribution"]):
+                raise ValueError("Approved visual requires an image, license and attribution")
+            digest = file_sha256(path)
         with self.connection:
-            self.connection.execute("UPDATE asset SET review_status=? WHERE id=?",
-                                    ("approved" if approved else "rejected", asset_id))
+            self.connection.execute("UPDATE asset SET review_status=?, sha256=? WHERE id=?",
+                                    ("approved" if approved else "rejected", digest, asset_id))
             if not approved:
                 self.connection.execute("""UPDATE revision SET status='needs_review', approved_at=NULL, approved_by=NULL
                     WHERE status='approved' AND id IN (SELECT revision_id FROM shot WHERE asset_id=?)""", (asset_id,))
@@ -459,8 +513,12 @@ class EpisodeStore:
                 raise ValueError("Existing shot has different source or asset")
             return existing["id"]
         if asset_id:
-            asset = self.connection.execute("SELECT episode_id, review_status FROM asset WHERE id=?", (asset_id,)).fetchone()
-            if asset is None or asset["episode_id"] != revision["episode_id"] or asset["review_status"] != "approved":
+            asset = self.connection.execute("SELECT episode_id, review_status, path, sha256 FROM asset WHERE id=?",
+                                            (asset_id,)).fetchone()
+            if (asset is None or asset["episode_id"] != revision["episode_id"]
+                    or asset["review_status"] != "approved" or not asset["sha256"]
+                    or not Path(asset["path"]).is_file()
+                    or file_sha256(Path(asset["path"])) != asset["sha256"]):
                 raise ValueError("External visual asset must be approved for this episode")
         shot_id = uuid4().hex
         with self.connection:
@@ -494,7 +552,8 @@ class EpisodeStore:
             if row["review_status"] != "approved":
                 raise ValueError("Every script sentence must pass editorial review")
             shots = self.connection.execute("""SELECT shot.id, shot.review_status AS shot_review,
-                shot.asset_id, asset.review_status AS asset_review,
+                shot.asset_id, asset.review_status AS asset_review, asset.path AS asset_path,
+                asset.sha256 AS asset_sha256,
                 generated_visual.path, generated_visual.sha256
                 FROM shot LEFT JOIN asset ON asset.id=shot.asset_id
                 LEFT JOIN generated_visual ON generated_visual.shot_id=shot.id
@@ -506,6 +565,10 @@ class EpisodeStore:
                     raise ValueError("Every shot must pass editorial review")
                 if shot["asset_id"] and shot["asset_review"] != "approved":
                     raise ValueError("External visual asset must remain approved")
+                if shot["asset_id"] and (not shot["asset_sha256"]
+                        or not Path(shot["asset_path"]).is_file()
+                        or file_sha256(Path(shot["asset_path"])) != shot["asset_sha256"]):
+                    raise ValueError("External visual asset changed after approval")
                 if shot["path"]:
                     visual = video.parent / shot["path"]
                     if not visual.is_file() or file_sha256(visual) != shot["sha256"]:
