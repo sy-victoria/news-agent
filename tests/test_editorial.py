@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from news_agent.editorial import make_brief, write_from_brief, semantic_certificate
+from news_agent.editorial import make_brief, write_from_brief, semantic_certificate, semantic_surface_guard
 from news_agent.episode import EpisodeStore
 
 
@@ -35,7 +35,7 @@ class EditorialTests(unittest.TestCase):
         self.assertEqual(sentences[0]["text"], self.facts[0]["fact"])
         self.assertEqual(sentences[0]["source_ids"], ["S1", "S2"])
         self.assertEqual([item["reason"] for item in audit["rejected"]],
-                         ["invalid_fact_links_or_length", "semantic_check_failed"])
+                         ["surface_guard_failed", "invalid_fact_links_or_length"])
 
     def test_checked_paraphrase_is_stored_and_survives_fork(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -61,6 +61,12 @@ class EditorialTests(unittest.TestCase):
                                  store.manifest(revision)["sentences"][0]["validation_json"])
             finally:
                 store.close()
+
+    def test_surface_guard_rejects_implied_lead_and_new_score(self):
+        basis = "樊振东在第四局以11比8获胜。"
+        self.assertFalse(semantic_surface_guard("樊振东扩大领先优势。", basis))
+        self.assertFalse(semantic_surface_guard("樊振东以12比8获胜。", basis))
+        self.assertTrue(semantic_surface_guard("第四局，樊振东以11比8获胜。", basis))
 
 
 if __name__ == "__main__":

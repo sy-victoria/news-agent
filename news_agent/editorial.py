@@ -9,7 +9,13 @@ from __future__ import annotations
 import hashlib
 import re
 
-from .app import NARRATION_CHARS_PER_SECOND, check_script, draft, model_json, rewrite_supported_by_fact
+from .app import (NARRATION_CHARS_PER_SECOND, check_script, draft, model_json,
+                  rewrite_supported_by_fact, same_match_result)
+
+
+GUARDED_WORDING = ("领先", "优势", "逆转", "扳平", "追平", "锁定胜局", "夺冠", "晋级",
+                   "淘汰", "赛点", "纪录", "首次", "首位", "突破", "原因", "导致",
+                   "因此", "证明", "显示", "意味着", "关键", "压力", "反击")
 
 
 def make_brief(topic: str, style: str, duration: int, approved: list[dict]) -> dict:
@@ -85,11 +91,11 @@ def write_from_brief(brief: dict, approved: list[dict]) -> tuple[list[dict], dic
         sentence = {"text": wording, "fact_id": ids[0], "fact_ids": ids,
                     "source_ids": sources, "fallback_fact": True}
         if not rewrite_supported_by_fact(wording, basis):
-            if numbers_supported(wording, basis):
+            if semantic_surface_guard(wording, basis):
                 pending.append((len(sentences), wording, basis, item))
             else:
                 sentence["text"] = basis
-                rejected.append({"candidate": item, "reason": "new_number"})
+                rejected.append({"candidate": item, "reason": "surface_guard_failed"})
         sentences.append(sentence)
     verdict = {}
     if pending:
@@ -120,6 +126,12 @@ def numbers_supported(text: str, basis: str) -> bool:
     """A semantic rewrite cannot introduce a new Arabic number."""
     return set(re.findall(r"\d+(?:\.\d+)?", text)).issubset(
         re.findall(r"\d+(?:\.\d+)?", basis))
+
+
+def semantic_surface_guard(text: str, basis: str) -> bool:
+    """Block common inference and outcome language absent from the cited facts."""
+    return numbers_supported(text, basis) and all(word not in text or word in basis
+                                                   for word in GUARDED_WORDING)
 
 
 def semantic_certificate(text: str, basis: str, reason: str) -> dict:
@@ -154,5 +166,49 @@ def editorial_draft(topic: str, style: str, duration: int, approved: list[dict])
         elif candidate and rewrite_supported_by_fact(candidate["text"],
                 "；".join(by_id[identifier]["fact"] for identifier in key)):
             sentence["text"] = candidate["text"]
+    script = merge_repeated_lead(script, by_id)
     return script, {"brief": brief, "writing": audit,
                     "checked_sentences": script}
+
+
+def merge_repeated_lead(script: list[dict], by_id: dict[str, dict]) -> list[dict]:
+    """Combine complementary score/date leads only after a fresh entailment check."""
+    if len(script) < 2:
+        return script
+    left, right = script[:2]
+    left_ids = left.get("fact_ids", [left["fact_id"]])
+    right_ids = right.get("fact_ids", [right["fact_id"]])
+    if (set(left_ids) & set(right_ids) or len(left_ids) + len(right_ids) > 2
+            or not same_match_result(left["text"], right["text"])):
+        return script
+    ids = left_ids + right_ids
+    basis = "；".join(by_id[identifier]["fact"] for identifier in ids)
+    proposal = model_json(
+        "将两句报道同一赛果的口播合成一句自然、简洁的导语，保留全部数字、日期和奖项，"
+        "不要加入新的事实或推断。仅返回 JSON：{\"text\":\"完整一句话。\"}。",
+        {"first": left["text"], "second": right["text"], "verified_facts": basis},
+    )
+    text = proposal.get("text", "") if isinstance(proposal, dict) else ""
+    if not isinstance(text, str) or not 1 <= len(text.strip()) <= 100:
+        return script
+    text = text.strip()
+    if not semantic_surface_guard(text, basis):
+        return script
+    if rewrite_supported_by_fact(text, basis):
+        validation = None
+    else:
+        decision = model_json(
+            "新闻事实核查。判断句子中的每一项事实是否都由给定事实直接支持，"
+            "只要增加了任何关系、因果、结果或数字就判 false。"
+            '仅返回 JSON：{"supported":true,"reason":"依据"}。',
+            {"sentence": text, "verified_facts": basis},
+        )
+        if not isinstance(decision, dict) or decision.get("supported") is not True:
+            return script
+        validation = semantic_certificate(text, basis, str(decision.get("reason", "")))
+    merged = {"text": text, "fact_id": ids[0], "fact_ids": ids,
+              "source_ids": list(dict.fromkeys(left.get("source_ids", []) + right.get("source_ids", []))),
+              "fallback_fact": True}
+    if validation:
+        merged["validation"] = validation
+    return [merged, *script[2:]]

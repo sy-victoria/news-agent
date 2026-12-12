@@ -389,12 +389,12 @@ class EpisodeStore:
 
             basis = "；".join(statements)
             if not rewrite_supported_by_fact(text, basis):
-                from .editorial import numbers_supported
+                from .editorial import semantic_surface_guard
                 if (not isinstance(validation, dict) or validation.get("mode") != "model_entailment"
                         or validation.get("supported") is not True
                         or validation.get("text_sha256") != hashlib.sha256(text.encode("utf-8")).hexdigest()
                         or validation.get("facts_sha256") != hashlib.sha256(basis.encode("utf-8")).hexdigest()
-                        or not numbers_supported(text, basis)):
+                        or not semantic_surface_guard(text, basis)):
                     raise ValueError("A script sentence must be supported by its verified fact wording")
             self.connection.execute("""INSERT INTO sentence (id, revision_id, position, text, validation_json)
                 VALUES (?, ?, ?, ?, ?)""",
