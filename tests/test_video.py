@@ -31,6 +31,18 @@ class VideoTests(unittest.TestCase):
         self.assertEqual("".join(lines), "樊振东在第五局以11比8锁定胜局。")
         self.assertFalse(any(line in "，。；：！？、,.!?;:" for line in lines))
 
+    def test_verified_score_and_milestone_have_distinct_visual_panels(self):
+        with tempfile.TemporaryDirectory() as folder:
+            score = Path(folder) / "score.png"
+            milestone = Path(folder) / "milestone.png"
+            card(score, "乒乓球男单决赛", "甲以4比1战胜乙。", "官方来源", "2026-12-12", 1, 2,
+                 {"kind": "比分对比", "score": [4, 1]})
+            card(milestone, "乒乓球男单决赛", "甲实现大满贯，成为第11位达成者。",
+                 "官方来源", "2026-12-12", 2, 2)
+            with Image.open(score) as a, Image.open(milestone) as b:
+                self.assertNotEqual(a.crop((1225, 385, 1755, 780)).tobytes(),
+                                    b.crop((1225, 385, 1755, 780)).tobytes())
+
     def test_model_audio_cache_changes_with_script_text(self):
         calls = []
 

@@ -87,6 +87,27 @@ def table_tennis_schematic(draw: ImageDraw.ImageDraw) -> None:
     draw.arc((1508, 460, 1630, 582), 205, 295, fill="#e8b75b", width=4)
 
 
+def score_panel(draw: ImageDraw.ImageDraw, chart: dict) -> None:
+    """Highlight a corroborated score without depicting an invented match scene."""
+    winner, loser = chart["score"]
+    draw.rounded_rectangle((1225, 385, 1755, 780), radius=28, fill="#18374d", outline="#456a81", width=3)
+    label = f"第{chart['game']}局 · 单局比分" if chart.get("kind") == "单局比分" else "最终比分"
+    draw.text((1265, 414), label, font=font(29), fill="#a8c5d5")
+    draw.text((1280, 490), str(winner), font=font(124), fill="#e8b75b")
+    draw.text((1450, 512), ":", font=font(96), fill="#a8c5d5")
+    draw.text((1520, 490), str(loser), font=font(124), fill="white")
+    draw.rounded_rectangle((1275, 692, 1705, 710), radius=9, fill="#42627a")
+    draw.rounded_rectangle((1275, 692, 1275 + round(430 * winner / max(winner + loser, 1)), 710),
+                           radius=9, fill="#e8b75b")
+
+
+def milestone_panel(draw: ImageDraw.ImageDraw) -> None:
+    draw.rounded_rectangle((1225, 385, 1755, 780), radius=28, fill="#173449", outline="#456a81", width=3)
+    draw.text((1265, 414), "乒乓球大满贯", font=font(30), fill="#a8c5d5")
+    draw.text((1270, 485), "11", font=font(154), fill="#e8b75b")
+    draw.text((1285, 680), "第 11 位达成者", font=font(39), fill="white")
+
+
 def card(path: Path, topic: str, text: str, source_label: str, checked: str, index: int, total: int,
          chart: dict | None = None) -> None:
     image = Image.new("RGB", (1920, 1080), "#101d2d")
@@ -104,12 +125,18 @@ def card(path: Path, topic: str, text: str, source_label: str, checked: str, ind
         draw.text((110, 150 + row * 68), line, font=font(51), fill="white")
     draw.rounded_rectangle((105, 335, 1815, 815), radius=26, fill="#24384f")
     draw.rounded_rectangle((105, 335, 118, 815), radius=6, fill="#e8b75b")
-    sports_schematic = chart is None and "乒乓球" in topic
+    score_graphic = bool(chart and "score" in chart)
+    milestone_graphic = chart is None and "第11位" in text and "大满贯" in text
+    sports_schematic = chart is None and not milestone_graphic and "乒乓球" in topic
     if sports_schematic:
         table_tennis_schematic(draw)
+    elif score_graphic:
+        score_panel(draw, chart)
+    elif milestone_graphic:
+        milestone_panel(draw)
     for size in (66, 56, 48, 40):
         face = font(size)
-        lines = wrap(draw, text, face, 1020 if sports_schematic else 1550)
+        lines = wrap(draw, text, face, 1020 if sports_schematic or score_graphic or milestone_graphic else 1550)
         if len(lines) * (size + 18) <= 330:
             break
     for row, line in enumerate(lines):
@@ -122,7 +149,7 @@ def card(path: Path, topic: str, text: str, source_label: str, checked: str, ind
             y = 700 + row * 45
             draw.text((175, y - 8), f"{label} {value}", font=font(30), fill="#d6e3ed")
             if value:
-                draw.rounded_rectangle((350, y, 349 + round(1200 * value / max(winner, loser)), y + 23), radius=11,
+                draw.rounded_rectangle((350, y, 349 + round((720 if score_graphic else 1200) * value / max(winner, loser)), y + 23), radius=11,
                                fill="#e8b75b" if row == 0 else "#8ba8c8")
     elif chart:
         draw.rectangle((175, 740, 1675, 765), fill="#425670")
