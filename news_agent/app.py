@@ -356,7 +356,7 @@ def rewrite_supported_by_fact(text: str, fact: str) -> bool:
     # A second model can overlook plausible sounding invented detail. Keep only
     # short, explicitly neutral connective wording outside the supplied facts.
     neutral = {"在", "的", "并", "也", "以", "和", "由", "并且", "其中", "这场", "并因此", "是"}
-    clean = lambda value: re.sub(r"[\s，。；：、！？“”'\"·:∶]", "", value)
+    clean = lambda value: re.sub(r"[\s，。；：、！？“”'\"·:∶.,;!?]", "", value)
     original, candidate = clean(fact), clean(text)
     for tag, _start, _end, left, right in SequenceMatcher(None, original, candidate, autojunk=False).get_opcodes():
         if tag in {"insert", "replace"}:
