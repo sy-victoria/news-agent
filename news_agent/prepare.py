@@ -7,13 +7,15 @@ import json
 from pathlib import Path
 
 from .app import NARRATION_CHARS_PER_SECOND, check_script, draft, extract_claims, verify
+from .editorial import editorial_draft
 from .episode import EpisodeStore
 
 
 def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
                     style: str = "flash", duration: int = 90,
                     episode_id: str | None = None,
-                    already_covered: list[str] | None = None) -> tuple[str, str]:
+                    already_covered: list[str] | None = None,
+                    writing_mode: str = "editorial") -> tuple[str, str]:
     """Import captured passages, then write model candidates into the evidence ledger."""
     captures = []
     for path in sorted(capture_dir.glob("*.json")):
@@ -63,8 +65,16 @@ def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
     approved = [fact for fact in facts if store.connection.execute(
         "SELECT status FROM claim WHERE id=?", (ledger_claim_ids[fact["id"]],)).fetchone()["status"] == "verified"]
     if approved:
-        sentences = check_script(draft(topic, style, duration, approved), approved,
-                                 round(duration * NARRATION_CHARS_PER_SECOND))
+        if writing_mode == "editorial":
+            sentences, audit = editorial_draft(topic, style, duration, approved)
+            revision_dir = store.root / episode_id / "revisions" / revision_id
+            (revision_dir / "editorial.json").write_text(
+                json.dumps(audit, ensure_ascii=False, indent=2), encoding="utf-8")
+        elif writing_mode == "legacy":
+            sentences = check_script(draft(topic, style, duration, approved), approved,
+                                     round(duration * NARRATION_CHARS_PER_SECOND))
+        else:
+            raise ValueError("Unknown writing mode")
         for position, sentence in enumerate(sentences, 1):
             store.add_sentence(revision_id, position, sentence["text"],
                                [ledger_claim_ids[i] for i in sentence.get("fact_ids", [sentence["fact_id"]])])

@@ -9,6 +9,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .delivery import export_revision
+from .comparison import compare_drafts
 from .episode import EpisodeStore
 from .production import render_revision
 from .research import run as run_research
@@ -62,6 +63,11 @@ def parser() -> argparse.ArgumentParser:
     review = commands.add_parser("review", help="Serve the private editorial review interface")
     review.add_argument("--host", default="127.0.0.1")
     review.add_argument("--port", type=int, default=8000)
+    compare = commands.add_parser("compare-drafts", help="Compare old and editorial writing on saved evidence")
+    compare.add_argument("revision_id")
+    compare.add_argument("--output", type=Path, required=True)
+    compare.add_argument("--style", choices=["flash", "analysis"], default="flash")
+    compare.add_argument("--duration", type=int, default=90)
     return root
 
 
@@ -123,7 +129,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     store = EpisodeStore(arguments.runs_dir)
     try:
-        if arguments.command == "mark-checked":
+        if arguments.command == "compare-drafts":
+            if not 60 <= arguments.duration <= 180:
+                parser().error("Duration must be between 60 and 180 seconds")
+            result = compare_drafts(store, arguments.revision_id, arguments.output,
+                                    arguments.style, arguments.duration)
+            print(json.dumps({"baseline": {k: result["baseline"][k] for k in ("chars", "sentence_count")},
+                              "editorial": {k: result["editorial"][k] for k in ("chars", "sentence_count")},
+                              "output": str(arguments.output)}, ensure_ascii=False))
+        elif arguments.command == "mark-checked":
             store.mark_checked(arguments.revision_id)
         elif arguments.command == "render":
             if not 60 <= arguments.duration <= 180:

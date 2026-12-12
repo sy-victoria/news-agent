@@ -74,4 +74,16 @@ python -m news_agent --runs-dir runs export REVISION_ID --output output/episode-
 ```
 
 早期 CLI 原型仍保留在 `news_agent/app.py` 供迁移参考；正式入口 `python -m news_agent` 只执行上述版本化流程。
+
+### 编辑成稿实验
+
+`research` 现在先根据已核实事实生成编辑提纲，再写连贯口播稿。每句必须关联已核实事实；超出证据支持范围的模型措辞会记录在版本目录的 `editorial.json` 并回退到事实原文。稿句继续经过原有逐句核查，视频仍需人工审核。提纲不构成事实证据。
+
+在相同的证据、模型、时长和风格下比较旧成稿方式与编辑成稿方式：
+
+```bash
+python -m news_agent --runs-dir runs compare-drafts REVISION_ID --output runs/comparisons/CASE_ID --duration 90
+```
+
+比较结果写入 `comparison.json` 和 `review.md`。后者有编辑偏好、修改耗时、事实错误和自然度评分栏；统计改进前应由编辑盲评多个题材，不能仅凭字数判断质量。
 默认 `render REVISION_ID` 调用 Edge 神经语音模型生成逐句配音，音频按真实时长对齐字幕，并封装为双声道 AAC。渲染和正式批准都会解码成片并检查音轨时长与音量，静音文件不能进入正式版本。`narration.json` 记录逐句输入文本哈希、语音服务、声音、生成音频和实际渲染音频的哈希与时长；正式批准会逐句核对稿件、字幕及这些音频文件，导出时一并保存。语音服务短暂失败时会重试并复用同文、同声音的已完成音频；如需完全离线运行，可显式指定 `--voice espeak:cmn`，但它仅用于功能验证，不能通过正式版本批准。

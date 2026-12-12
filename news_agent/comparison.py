@@ -1,0 +1,60 @@
+"""Compare newsroom writing methods on an identical saved evidence set."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from .app import NARRATION_CHARS_PER_SECOND, check_script, draft
+from .editorial import editorial_draft
+from .episode import EpisodeStore
+
+
+def compare_drafts(store: EpisodeStore, revision_id: str, output: Path,
+                   style: str = "flash", duration: int = 90) -> dict:
+    manifest = store.manifest(revision_id)
+    episode_id = manifest["revision"]["episode_id"]
+    episode = store.connection.execute("SELECT topic FROM episode WHERE id=?", (episode_id,)).fetchone()
+    topic = episode["topic"]
+    claims = [item for item in manifest["claims"] if item["status"] == "verified"]
+    if not claims:
+        raise ValueError("The revision has no verified facts to compare")
+    approved = [{"id": f"F{index}", "fact": item["statement"], "evidence": item["evidence"],
+                 "ledger_claim_id": item["id"]} for index, item in enumerate(claims, 1)]
+    target = round(duration * NARRATION_CHARS_PER_SECOND)
+    baseline = check_script(draft(topic, style, duration, approved), approved, target)
+    editorial, audit = editorial_draft(topic, style, duration, approved)
+    result = {"topic": topic, "episode_id": episode_id, "revision_id": revision_id,
+              "duration_seconds": duration, "style": style, "target_chars": target,
+              "facts": [{"id": item["id"], "ledger_claim_id": item["ledger_claim_id"],
+                         "fact": item["fact"]} for item in approved],
+              "baseline": _summary(baseline), "editorial": _summary(editorial),
+              "editorial_audit": audit}
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "comparison.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    (output / "review.md").write_text(_review_sheet(result), encoding="utf-8")
+    return result
+
+
+def _summary(sentences: list[dict]) -> dict:
+    return {"chars": sum(len(item["text"]) for item in sentences),
+            "sentence_count": len(sentences),
+            "claim_ids": list(dict.fromkeys(identifier for item in sentences
+                                             for identifier in item.get("fact_ids", [item["fact_id"]]))),
+            "sentences": sentences}
+
+
+def _review_sheet(result: dict) -> str:
+    lines = [f"# 同证据稿件对比：{result['topic']}", "",
+             f"原始版本：{result['revision_id']}；目标字数：{result['target_chars']}", "",
+             "两版使用同一组已核实事实。请随机交换 A/B 顺序交给编辑评分，记录修改时间。", ""]
+    for label, key in (("A", "baseline"), ("B", "editorial")):
+        summary = result[key]
+        lines += [f"## {label}：{summary['chars']} 字，{summary['sentence_count']} 句", ""]
+        for sentence in summary["sentences"]:
+            ids = sentence.get("fact_ids", [sentence["fact_id"]])
+            lines.append(f"- {sentence['text']} 〔{', '.join(ids)}〕")
+        lines.append("")
+    lines += ["## 编辑记录", "", "- 偏好版本：", "- A 修改分钟数：", "- B 修改分钟数：",
+              "- 事实错误或遗漏：", "- 口播自然度（A/B，1–5）：", "- 结构清晰度（A/B，1–5）：", ""]
+    return "\n".join(lines)
