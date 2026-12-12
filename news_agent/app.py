@@ -164,7 +164,10 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
         proposed = proposal.get("facts", [proposal.get("fact")])
         if isinstance(proposed, list):
             shared.extend(fact.strip() for fact in proposed[:3] if isinstance(fact, str) and fact.strip())
-    proposed = [*result.get("facts", []), *shared] if already_covered else [*shared, *result.get("facts", [])]
+    priority_context = [fact for fact in already_covered if re.search(
+        r"20\d{2}年\s*\d{1,2}月\s*\d{1,2}日|首个|首次|首位", fact)][:4]
+    proposed = [*priority_context, *result.get("facts", []), *shared] if already_covered else [
+        *shared, *result.get("facts", [])]
     statements = list(dict.fromkeys(text.strip() for text in proposed
                                     if isinstance(text, str) and text.strip()))[:28]
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
@@ -449,8 +452,29 @@ def finish_script(sentences: list[dict], approved: list[dict], target_chars: int
     sentences = collapse_repeated_awards(sentences)
     sentences = add_uncovered_facts(sentences, approved, target_chars)
     sentences = collapse_repeated_awards(sentences)
+    sentences = retain_key_context(sentences, approved)
     sentences = retain_earlier_round(sentences, approved)
     return lead_with_result(collapse_repeated_games(sentences))
+
+
+def retain_key_context(sentences: list[dict], approved: list[dict]) -> list[dict]:
+    """Preserve a corroborated event date and first-time milestone in the narration."""
+    patterns = (r"20\d{2}年\s*\d{1,2}月\s*\d{1,2}日", r"首个|首次|首位")
+    position = min(1, len(sentences))
+    for pattern in patterns:
+        if any(re.search(pattern, sentence["text"]) for sentence in sentences):
+            continue
+        candidates = [claim for claim in approved if claim.get("evidence")
+                      and re.search(pattern, claim["fact"])]
+        if not candidates:
+            continue
+        claim = max(candidates, key=lambda item: len(item["fact"]))
+        sources = list(dict.fromkeys(item["source_id"] for item in claim["evidence"]
+                                     if item["stance"] == "supports"))
+        sentences.insert(position, {"text": claim["fact"], "fact_id": claim["id"],
+                                    "source_ids": sources})
+        position += 1
+    return sentences
 
 
 def trim_redundant_claims(sentences: list[dict], approved: list[dict]) -> list[dict]:

@@ -11,6 +11,13 @@ from news_agent.prepare import prepare_episode
 
 
 class PrepareTests(unittest.TestCase):
+    def test_focused_extraction_rechecks_prior_date_and_milestone(self):
+        covered = ["2024年8月4日举行决赛", "这是甲职业生涯首个单打冠军", "甲以4比1获胜"]
+        with patch("news_agent.app.model_json", return_value={"facts": []}):
+            claims = extract_claims([], already_covered=covered)
+        self.assertEqual([claim["fact"] for claim in claims], covered[:2])
+        self.assertTrue(all(claim["evidence"] == [] for claim in claims))
+
     def test_shared_news_leads_skip_exact_reprints(self):
         left = "比赛进行到第三局时，中国选手顶住压力，以十一比九赢得这一局。"
         right = "第三局比赛中，中国选手在比分落后时顶住压力，最后以十一比九取胜。"

@@ -5,6 +5,21 @@ from news_agent.app import verify, check_script
 
 
 class VerificationTests(unittest.TestCase):
+    def test_verified_date_and_first_title_survive_script_shortening(self):
+        from news_agent.app import retain_key_context
+
+        facts = [
+            {"id": "F1", "fact": "甲获胜", "evidence": [{"source_id": "S1", "stance": "supports"}]},
+            {"id": "F2", "fact": "2024年8月4日甲与乙交手", "evidence": [
+                {"source_id": "S1", "stance": "supports"}, {"source_id": "S2", "stance": "supports"}]},
+            {"id": "F3", "fact": "这是甲职业生涯首个单打冠军", "evidence": [
+                {"source_id": "S1", "stance": "supports"}, {"source_id": "S2", "stance": "supports"}]},
+        ]
+        script = [{"text": "甲获胜。", "fact_id": "F1", "source_ids": ["S1"]}]
+        result = retain_key_context(script, facts)
+        self.assertEqual([line["fact_id"] for line in result], ["F1", "F2", "F3"])
+        self.assertEqual(retain_key_context(result, facts), result)
+
     def setUp(self):
         self.sources = [
             {"id": "S1", "publisher": "official.example", "text": "截至今日，共有十人获救。"},
