@@ -20,6 +20,7 @@ from .episode import independently_supported
 
 USER_AGENT = "news-agent/1.0 (research and attribution)"
 TIMEOUT = 20
+NARRATION_CHARS_PER_SECOND = 3.8
 
 
 def now() -> str:
@@ -291,7 +292,7 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
             if len(ids) > 1:
                 sentence.update(fact_ids=ids, fallback_fact=True)
             sentences.append(sentence)
-    target_chars = duration * 3.8
+    target_chars = duration * NARRATION_CHARS_PER_SECOND
     if sum(len(sentence["text"]) for sentence in sentences) < target_chars:
         used = {i for sentence in sentences for i in sentence.get("fact_ids", [sentence["fact_id"]])}
         for claim in approved:
@@ -654,7 +655,8 @@ def run(args: argparse.Namespace) -> int:
     if not approved:
         print("证据不足，已生成核查报告。", file=sys.stderr)
         return 2
-    sentences = check_script(draft(topic, args.style, args.duration, approved), approved, int(args.duration * 3))
+    sentences = check_script(draft(topic, args.style, args.duration, approved), approved,
+                             round(args.duration * NARRATION_CHARS_PER_SECOND))
     if not sentences:
         print("没有可追溯的稿件句子，已生成核查报告。", file=sys.stderr)
         return 2

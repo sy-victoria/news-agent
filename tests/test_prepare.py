@@ -97,10 +97,11 @@ class PrepareTests(unittest.TestCase):
                 with patch("news_agent.prepare.extract_claims", return_value=[claim]):
                     with patch("news_agent.prepare.draft", return_value=[
                         {"text": "安置点已经开放。", "fact_id": "F1", "source_ids": ["S1", "S2"]}]):
-                        with patch("news_agent.prepare.check_script", side_effect=lambda sentences, _facts, _target: sentences):
+                        with patch("news_agent.prepare.check_script", side_effect=lambda sentences, _facts, _target: sentences) as checker:
                             episode_id, revision_id = prepare_episode("安置进展", captures, store)
                             same_episode, next_revision = prepare_episode(
                                 "安置进展", captures, store, episode_id=episode_id)
+                self.assertEqual([call.args[2] for call in checker.call_args_list], [342, 342])
                 manifest = store.manifest(revision_id)
                 self.assertEqual(same_episode, episode_id)
                 self.assertNotEqual(next_revision, revision_id)

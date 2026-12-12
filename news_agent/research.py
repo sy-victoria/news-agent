@@ -11,6 +11,7 @@ from pathlib import Path
 from langchain_core.messages import HumanMessage
 
 from open_deep_research.deep_researcher import deep_researcher
+from .app import NARRATION_CHARS_PER_SECOND
 from .delivery import script_markdown, verification_markdown
 from .episode import EpisodeStore
 from .prepare import prepare_episode
@@ -81,7 +82,7 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
             # Search again, then recheck overlooked details in saved articles.
             recovery = None
             chars = sum(len(sentence["text"]) for sentence in manifest["sentences"])
-            target_chars = round(duration * 3.8)
+            target_chars = round(duration * NARRATION_CHARS_PER_SECOND)
             if chars < target_chars:
                 folder = output / "evidence"
                 before = captured_urls(folder)
