@@ -13,6 +13,32 @@ from news_agent.production import render_revision
 
 
 class EpisodeTests(unittest.TestCase):
+    def test_fork_preserves_evidence_and_script_but_requires_fresh_review(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = EpisodeStore(Path(folder))
+            try:
+                episode_id, original = store.new_episode("Flood update")
+                source_ids = [store.add_source(episode_id, {
+                    "url": f"https://source-{i}.example", "paragraphs": [{"id": "P1", "text": "Ten people rescued."}]},
+                    Path(folder) / f"source-{i}.html", "hash") for i in range(2)]
+                claim = store.add_claim(original, "Ten people rescued", [
+                    {"source_id": source_id, "passage_id": "P1", "quote": "Ten people rescued",
+                     "stance": "supports", "origin": f"reporter-{i}"}
+                    for i, source_id in enumerate(source_ids)], "two independent reports")
+                store.add_sentence(original, 1, "Ten people rescued.", [claim])
+                store.review_sentence(store.manifest(original)["sentences"][0]["id"], True, "editor")
+                forked = store.fork_revision(original)
+                old, new = store.manifest(original), store.manifest(forked)
+                self.assertEqual(old["revision"]["episode_id"], new["revision"]["episode_id"])
+                self.assertNotEqual(old["sentences"][0]["id"], new["sentences"][0]["id"])
+                self.assertEqual(old["sentences"][0]["text"], new["sentences"][0]["text"])
+                self.assertEqual(new["sentences"][0]["review_status"], "pending")
+                self.assertIsNone(new["revision"]["checked_at"])
+                self.assertEqual(len(new["sentences"][0]["claims"][0]["evidence"]), 2)
+                self.assertEqual(new["sentences"][0]["claims"][0]["status"], "verified")
+            finally:
+                store.close()
+
     def test_new_revision_reuses_event_and_historical_links_are_leads(self):
         with tempfile.TemporaryDirectory() as folder:
             store = EpisodeStore(Path(folder))

@@ -139,6 +139,37 @@ def milestone_panel(draw: ImageDraw.ImageDraw) -> None:
     draw.text((1285, 680), "第 11 位达成者", font=font(39), fill="white")
 
 
+def date_panel(draw: ImageDraw.ImageDraw, date: re.Match[str]) -> None:
+    year, month, day = map(int, date.groups())
+    draw.rounded_rectangle((1225, 385, 1755, 780), radius=28, fill="#153b47", outline="#5393a0", width=3)
+    draw.text((1265, 414), "事件日期", font=font(30), fill="#a8cdd4")
+    draw.text((1265, 475), f"{year} 年", font=font(51), fill="white")
+    draw.text((1255, 555), f"{month:02d}.{day:02d}", font=font(106), fill="#e8b75b")
+    draw.line((1265, 715, 1705, 715), fill="#6baab5", width=4)
+
+
+def first_title_panel(draw: ImageDraw.ImageDraw, milestone: str) -> None:
+    draw.rounded_rectangle((1225, 385, 1755, 780), radius=28, fill="#3b2f45", outline="#9d7d9a", width=3)
+    draw.text((1265, 414), "职业生涯里程碑", font=font(30), fill="#dbbfd7")
+    draw.ellipse((1360, 485, 1610, 735), outline="#e8b75b", width=8)
+    draw.text((1413, 493), "1", font=font(160), fill="#e8b75b")
+    draw.text((1265, 725), "首个" + milestone, font=font(34 if len(milestone) <= 10 else 28), fill="white")
+
+
+def visual_template(topic: str, text: str, chart: dict | None) -> str:
+    if chart and "score" in chart:
+        return chart.get("kind", "比分对比")
+    if chart:
+        return chart.get("kind", "数据图表")
+    if "第11位" in text and "大满贯" in text:
+        return "大满贯里程碑"
+    if re.search(r"20\d{2}年\s*\d{1,2}月\s*\d{1,2}日", text):
+        return "事件日期"
+    if re.search(r"职业生涯首个([^，。；]{2,12})", text):
+        return "首次夺冠里程碑"
+    return "体育示意图" if "乒乓球" in topic else "文字画面"
+
+
 def card(path: Path, topic: str, text: str, source_label: str, checked: str, index: int, total: int,
          chart: dict | None = None) -> None:
     image = Image.new("RGB", (1920, 1080), "#101d2d")
@@ -156,18 +187,24 @@ def card(path: Path, topic: str, text: str, source_label: str, checked: str, ind
         draw.text((110, 150 + row * 68), line, font=font(51), fill="white")
     draw.rounded_rectangle((105, 335, 1815, 815), radius=26, fill="#24384f")
     draw.rounded_rectangle((105, 335, 118, 815), radius=6, fill="#e8b75b")
+    template = visual_template(topic, text, chart)
     score_graphic = bool(chart and "score" in chart)
-    milestone_graphic = chart is None and "第11位" in text and "大满贯" in text
-    sports_schematic = chart is None and not milestone_graphic and "乒乓球" in topic
-    if sports_schematic:
-        table_tennis_schematic(draw)
-    elif score_graphic:
+    side_graphic = template in {"体育示意图", "大满贯里程碑", "事件日期", "首次夺冠里程碑"} or score_graphic
+    if score_graphic:
         score_panel(draw, chart)
-    elif milestone_graphic:
+    elif template == "大满贯里程碑":
         milestone_panel(draw)
+    elif template == "事件日期":
+        date = re.search(r"(20\d{2})年\s*(\d{1,2})月\s*(\d{1,2})日", text)
+        date_panel(draw, date)
+    elif template == "首次夺冠里程碑":
+        milestone = re.search(r"职业生涯首个([^，。；]{2,12})", text)
+        first_title_panel(draw, milestone.group(1))
+    elif template == "体育示意图":
+        table_tennis_schematic(draw)
     for size in (66, 56, 48, 40):
         face = font(size)
-        lines = wrap(draw, text, face, 1020 if sports_schematic or score_graphic or milestone_graphic else 1550)
+        lines = wrap(draw, text, face, 1020 if side_graphic else 1550)
         if len(lines) * (size + 18) <= 330:
             break
     for row, line in enumerate(lines):
@@ -270,7 +307,7 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
         chart = sentence.get("chart")
         card(image, topic, sentence["text"], labels, checked, index, len(sentences), chart)
         storyboard.append({**sentence, "start": round(position, 2), "end": round(position + seconds, 2),
-                           "visual": chart.get("kind", "占比图") if chart else "文字画面", "image": image.name})
+                           "visual": visual_template(topic, sentence["text"], chart), "image": image.name})
         subtitles.append(f"{index}\n{srt_time(position)} --> {srt_time(position + seconds)}\n"
                          f"{sentence['text']}\n")
         position += seconds

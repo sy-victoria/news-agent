@@ -42,6 +42,9 @@ def parser() -> argparse.ArgumentParser:
     render.add_argument("--duration", type=int, default=90)
     render.add_argument("--voice", default="zh-CN-XiaoxiaoNeural")
 
+    fork = commands.add_parser("fork", help="Create an editable version of a reviewed script")
+    fork.add_argument("revision_id")
+
     checked = commands.add_parser("mark-checked", help="Set the information cutoff time")
     checked.add_argument("revision_id")
 
@@ -125,6 +128,8 @@ def main(argv: list[str] | None = None) -> int:
             topic = store.connection.execute("SELECT topic FROM episode WHERE id=?",
                                              (revision["episode_id"],)).fetchone()[0]
             render_revision(store, arguments.revision_id, topic, arguments.duration, arguments.voice)
+        elif arguments.command == "fork":
+            print(store.fork_revision(arguments.revision_id))
         elif arguments.command == "status":
             print(json.dumps(store.manifest(arguments.revision_id), ensure_ascii=False, indent=2))
         elif arguments.command == "export":

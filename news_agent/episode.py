@@ -206,6 +206,28 @@ class EpisodeStore:
         (self.root / episode_id / "revisions" / revision_id).mkdir(parents=True)
         return revision_id
 
+    def fork_revision(self, base_revision_id: str) -> str:
+        """Create a fresh reviewable version with the same script and evidence links."""
+        base = self.connection.execute("SELECT episode_id FROM revision WHERE id=?", (base_revision_id,)).fetchone()
+        if base is None:
+            raise ValueError("Unknown base revision")
+        revision_id = self.new_revision(base["episode_id"])
+        claim_ids = {}
+        for row in self.connection.execute(
+                "SELECT id, statement, reasoning FROM claim WHERE revision_id=? ORDER BY rowid",
+                (base_revision_id,)).fetchall():
+            evidence = [dict(item) for item in self.connection.execute(
+                "SELECT source_id, passage_id, quote, stance, origin FROM evidence WHERE claim_id=? ORDER BY rowid",
+                (row["id"],)).fetchall()]
+            claim_ids[row["id"]] = self.add_claim(revision_id, row["statement"], evidence, row["reasoning"])
+        for row in self.connection.execute(
+                "SELECT id, position, text FROM sentence WHERE revision_id=? ORDER BY position",
+                (base_revision_id,)).fetchall():
+            links = [item[0] for item in self.connection.execute(
+                "SELECT claim_id FROM sentence_claim WHERE sentence_id=? ORDER BY rowid", (row["id"],)).fetchall()]
+            self.add_sentence(revision_id, row["position"], row["text"], [claim_ids[item] for item in links])
+        return revision_id
+
     def prior_source_leads(self, episode_id: str, limit: int = 10) -> list[dict]:
         """Return historical URLs as leads only; callers must recapture before citing."""
         rows = self.connection.execute("""SELECT url, publisher, MAX(captured_at) AS captured_at
