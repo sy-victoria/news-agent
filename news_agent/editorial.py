@@ -6,6 +6,9 @@ script, and the existing sentence guard remains the final authority.
 
 from __future__ import annotations
 
+import hashlib
+import re
+
 from .app import NARRATION_CHARS_PER_SECOND, check_script, draft, model_json, rewrite_supported_by_fact
 
 
@@ -49,18 +52,21 @@ def write_from_brief(brief: dict, approved: list[dict]) -> tuple[list[dict], dic
     by_id = {item["id"]: item for item in approved}
     ordered = [identifier for beat in brief["beats"] for identifier in beat["fact_ids"]]
     raw = model_json(
-        "你是中文新闻主持人。按提纲写连贯、自然、客观的口播稿，读起来像完整报道。"
-        "重要消息在前，交代事件发生时间和进展。不要逐条照搬事实清单，避免重复完整事件名称。"
-        "每句话单独列出所用的已核实 fact_ids，最多两个；句子只能陈述这些事实。"
-        "可以使用不增加新事实的连接词。不要杜撰引语、原因、评价、趋势和现场细节。"
-        "如证据不足，稿件可短于目标时长。"
+        "你是中文新闻主持人。按提纲写一篇完整的口播报道，先讲核心进展，再交代时间和经过。"
+        "先在脑中组织段落，再拆成可配音的完整句。将相关事实合并成有主谓关系的句子，"
+        "相邻句衔接自然，避免逐条照搬事实、重复人名和比赛名称。一般每句 30 至 55 个汉字。"
+        "每句列出实际使用的 fact_ids，最多两个；只能陈述这些事实。"
+        "允许同义改写和不增加事实的承接语。不得杜撰引语、原因、评价、趋势、现场细节。"
+        "例如，事实 A 是'市气象台上午发布暴雨预警'，事实 B 是'该市部分学校下午停课'，"
+        "可写'市气象台上午发布暴雨预警。随后，该市部分学校宣布下午停课。'，分别绑定 A、B。"
+        "证据不足时稿件可以短于目标时长。"
         '仅返回 JSON：{"sentences":[{"text":"完整口播句。","fact_ids":["F1"]}]}。',
         {"brief": brief, "target_chars": round(brief["duration_seconds"] * NARRATION_CHARS_PER_SECOND),
          "facts": [{"id": identifier, "fact": by_id[identifier]["fact"]} for identifier in ordered]},
     )
     if not isinstance(raw, dict):
         raw = {}
-    sentences, rejected = [], []
+    sentences, rejected, pending = [], [], []
     for item in raw.get("sentences", []) if isinstance(raw.get("sentences"), list) else []:
         if not isinstance(item, dict):
             continue
@@ -73,15 +79,54 @@ def write_from_brief(brief: dict, approved: list[dict]) -> tuple[list[dict], dic
             continue
         wording = wording.strip()
         basis = "；".join(by_id[identifier]["fact"] for identifier in ids)
-        if not rewrite_supported_by_fact(wording, basis):
-            rejected.append({"candidate": item, "reason": "unsupported_wording"})
-            wording = basis
         sources = list(dict.fromkeys(evidence["source_id"] for identifier in ids
                                      for evidence in by_id[identifier]["evidence"]
                                      if evidence["stance"] == "supports"))
-        sentences.append({"text": wording, "fact_id": ids[0], "fact_ids": ids,
-                          "source_ids": sources, "fallback_fact": True})
-    return sentences, {"model_response": raw, "rejected": rejected}
+        sentence = {"text": wording, "fact_id": ids[0], "fact_ids": ids,
+                    "source_ids": sources, "fallback_fact": True}
+        if not rewrite_supported_by_fact(wording, basis):
+            if numbers_supported(wording, basis):
+                pending.append((len(sentences), wording, basis, item))
+            else:
+                sentence["text"] = basis
+                rejected.append({"candidate": item, "reason": "new_number"})
+        sentences.append(sentence)
+    verdict = {}
+    if pending:
+        verdict = model_json(
+            "你是独立的新闻逐句核查员。仅以给定的已核实事实为证据，判断口播句中的每一个可核查断言"
+            "是否都由对应事实直接支持，包括人物、时间、数字、结果、因果和限定词。"
+            "同义改写与无新事实的衔接词可通过；额外推论、错误关系、未经证实的现场细节一律 false。"
+            '仅返回 JSON：{"decisions":[{"index":0,"supported":true,"reason":"简述依据"}]}。',
+            {"items": [{"index": index, "sentence": wording, "verified_facts": basis}
+                       for index, wording, basis, _item in pending]},
+        )
+        if not isinstance(verdict, dict):
+            verdict = {}
+    decisions = {item.get("index"): item for item in verdict.get("decisions", [])
+                 if isinstance(item, dict) and isinstance(item.get("index"), int)}
+    for index, wording, basis, item in pending:
+        decision = decisions.get(index, {})
+        if decision.get("supported") is True:
+            sentences[index]["validation"] = semantic_certificate(wording, basis, str(decision.get("reason", "")))
+        else:
+            rejected.append({"candidate": item, "reason": "semantic_check_failed",
+                             "verdict": decision})
+            sentences[index]["text"] = basis
+    return sentences, {"model_response": raw, "semantic_verdict": verdict, "rejected": rejected}
+
+
+def numbers_supported(text: str, basis: str) -> bool:
+    """A semantic rewrite cannot introduce a new Arabic number."""
+    return set(re.findall(r"\d+(?:\.\d+)?", text)).issubset(
+        re.findall(r"\d+(?:\.\d+)?", basis))
+
+
+def semantic_certificate(text: str, basis: str, reason: str) -> dict:
+    return {"mode": "model_entailment", "supported": True,
+            "text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            "facts_sha256": hashlib.sha256(basis.encode("utf-8")).hexdigest(),
+            "reason": reason[:500]}
 
 
 def editorial_draft(topic: str, style: str, duration: int, approved: list[dict]) -> tuple[list[dict], dict]:
@@ -92,6 +137,22 @@ def editorial_draft(topic: str, style: str, duration: int, approved: list[dict])
         # A malformed writing response must not silently create an empty episode.
         candidates = draft(topic, style, duration, approved)
         audit["legacy_fallback"] = True
-    script = check_script(candidates, approved, round(duration * NARRATION_CHARS_PER_SECOND))
+    strict_candidates = []
+    by_id = {item["id"]: item for item in approved}
+    for candidate in candidates:
+        ids = candidate["fact_ids"]
+        basis = "；".join(by_id[identifier]["fact"] for identifier in ids)
+        strict_candidates.append({**candidate, "text": basis})
+    script = check_script(strict_candidates, approved, round(duration * NARRATION_CHARS_PER_SECOND))
+    proposed = {tuple(item.get("fact_ids", [item["fact_id"]])): item for item in candidates}
+    for sentence in script:
+        key = tuple(sentence.get("fact_ids", [sentence["fact_id"]]))
+        candidate = proposed.get(key)
+        if candidate and candidate.get("validation"):
+            sentence["text"] = candidate["text"]
+            sentence["validation"] = candidate["validation"]
+        elif candidate and rewrite_supported_by_fact(candidate["text"],
+                "；".join(by_id[identifier]["fact"] for identifier in key)):
+            sentence["text"] = candidate["text"]
     return script, {"brief": brief, "writing": audit,
                     "checked_sentences": script}

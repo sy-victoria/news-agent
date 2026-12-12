@@ -176,6 +176,8 @@ class EpisodeStore:
                 self.connection.execute("ALTER TABLE sentence ADD COLUMN reviewed_at TEXT")
             if "reviewed_by" not in sentence_columns:
                 self.connection.execute("ALTER TABLE sentence ADD COLUMN reviewed_by TEXT")
+            if "validation_json" not in sentence_columns:
+                self.connection.execute("ALTER TABLE sentence ADD COLUMN validation_json TEXT")
             shot_columns = {row["name"] for row in self.connection.execute("PRAGMA table_info(shot)")}
             if "review_status" not in shot_columns:
                 self.connection.execute("ALTER TABLE shot ADD COLUMN review_status TEXT NOT NULL DEFAULT 'pending'")
@@ -232,11 +234,13 @@ class EpisodeStore:
                     item["source_id"] = source_ids[item["source_id"]]
             claim_ids[row["id"]] = self.add_claim(revision_id, row["statement"], evidence, row["reasoning"])
         for row in self.connection.execute(
-                "SELECT id, position, text FROM sentence WHERE revision_id=? ORDER BY position",
+                 "SELECT id, position, text, validation_json FROM sentence WHERE revision_id=? ORDER BY position",
                 (base_revision_id,)).fetchall():
             links = [item[0] for item in self.connection.execute(
                 "SELECT claim_id FROM sentence_claim WHERE sentence_id=? ORDER BY rowid", (row["id"],)).fetchall()]
-            self.add_sentence(revision_id, row["position"], row["text"], [claim_ids[item] for item in links])
+            validation = json.loads(row["validation_json"]) if row["validation_json"] else None
+            self.add_sentence(revision_id, row["position"], row["text"],
+                              [claim_ids[item] for item in links], validation=validation)
         return revision_id
 
     def refresh_revision(self, base_revision_id: str, capture_dir: Path) -> str:
@@ -366,7 +370,8 @@ class EpisodeStore:
                 self.connection.execute("""UPDATE revision SET status='needs_review', approved_at=NULL, approved_by=NULL
                     WHERE status='approved' AND id=(SELECT revision_id FROM claim WHERE id=?)""", (claim_id,))
 
-    def add_sentence(self, revision_id: str, position: int, text: str, claim_ids: list[str]) -> str:
+    def add_sentence(self, revision_id: str, position: int, text: str, claim_ids: list[str],
+                     validation: dict | None = None) -> str:
         revision = self.connection.execute("SELECT status FROM revision WHERE id=?", (revision_id,)).fetchone()
         if revision is None or revision["status"] != "draft":
             raise ValueError("Sentences can only be added to a draft revision")
@@ -382,10 +387,19 @@ class EpisodeStore:
                 raise ValueError("A script sentence requires at least one verified claim")
             from .app import rewrite_supported_by_fact
 
-            if not rewrite_supported_by_fact(text, "；".join(statements)):
-                raise ValueError("A script sentence must be supported by its verified fact wording")
-            self.connection.execute("INSERT INTO sentence (id, revision_id, position, text) VALUES (?, ?, ?, ?)",
-                                    (sentence_id, revision_id, position, text))
+            basis = "；".join(statements)
+            if not rewrite_supported_by_fact(text, basis):
+                from .editorial import numbers_supported
+                if (not isinstance(validation, dict) or validation.get("mode") != "model_entailment"
+                        or validation.get("supported") is not True
+                        or validation.get("text_sha256") != hashlib.sha256(text.encode("utf-8")).hexdigest()
+                        or validation.get("facts_sha256") != hashlib.sha256(basis.encode("utf-8")).hexdigest()
+                        or not numbers_supported(text, basis)):
+                    raise ValueError("A script sentence must be supported by its verified fact wording")
+            self.connection.execute("""INSERT INTO sentence (id, revision_id, position, text, validation_json)
+                VALUES (?, ?, ?, ?, ?)""",
+                (sentence_id, revision_id, position, text,
+                 json.dumps(validation, ensure_ascii=False) if validation else None))
             self.connection.executemany("INSERT INTO sentence_claim VALUES (?, ?)",
                                         [(sentence_id, claim_id) for claim_id in claim_ids])
             self.connection.execute("UPDATE revision SET checked_at=NULL WHERE id=?", (revision_id,))

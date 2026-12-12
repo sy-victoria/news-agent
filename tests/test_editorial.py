@@ -1,7 +1,10 @@
 import unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
-from news_agent.editorial import make_brief, write_from_brief
+from news_agent.editorial import make_brief, write_from_brief, semantic_certificate
+from news_agent.episode import EpisodeStore
 
 
 class EditorialTests(unittest.TestCase):
@@ -32,7 +35,32 @@ class EditorialTests(unittest.TestCase):
         self.assertEqual(sentences[0]["text"], self.facts[0]["fact"])
         self.assertEqual(sentences[0]["source_ids"], ["S1", "S2"])
         self.assertEqual([item["reason"] for item in audit["rejected"]],
-                         ["unsupported_wording", "invalid_fact_links_or_length"])
+                         ["invalid_fact_links_or_length", "semantic_check_failed"])
+
+    def test_checked_paraphrase_is_stored_and_survives_fork(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = EpisodeStore(Path(folder))
+            try:
+                episode, revision = store.new_episode("比赛")
+                evidence = []
+                for index in range(2):
+                    source = store.add_source(episode, {"url": f"https://site{index}.example/report",
+                        "publisher": f"site{index}", "paragraphs": [{"id": "P1", "text": self.facts[0]["fact"]}]},
+                        Path(folder) / f"site{index}.html", "digest")
+                    evidence.append({"source_id": source, "passage_id": "P1",
+                        "quote": self.facts[0]["fact"], "stance": "supports", "origin": f"site{index}"})
+                claim = store.add_claim(revision, self.facts[0]["fact"], evidence, "two sources")
+                spoken = "甲队在8月4日以3比1击败乙队。"
+                certificate = semantic_certificate(spoken, self.facts[0]["fact"], "direct paraphrase")
+                with self.assertRaises(ValueError):
+                    store.add_sentence(revision, 1, spoken, [claim])
+                store.add_sentence(revision, 1, spoken, [claim], validation=certificate)
+                fork = store.fork_revision(revision)
+                self.assertEqual(store.manifest(fork)["sentences"][0]["text"], spoken)
+                self.assertEqual(store.manifest(fork)["sentences"][0]["validation_json"],
+                                 store.manifest(revision)["sentences"][0]["validation_json"])
+            finally:
+                store.close()
 
 
 if __name__ == "__main__":

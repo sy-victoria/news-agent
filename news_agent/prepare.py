@@ -77,5 +77,6 @@ def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
             raise ValueError("Unknown writing mode")
         for position, sentence in enumerate(sentences, 1):
             store.add_sentence(revision_id, position, sentence["text"],
-                               [ledger_claim_ids[i] for i in sentence.get("fact_ids", [sentence["fact_id"]])])
+                               [ledger_claim_ids[i] for i in sentence.get("fact_ids", [sentence["fact_id"]])],
+                               validation=sentence.get("validation"))
     return episode_id, revision_id
