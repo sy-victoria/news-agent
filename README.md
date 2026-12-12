@@ -59,9 +59,11 @@ python -m news_agent --runs-dir runs render REVISION_ID --duration 90
 python -m news_agent --runs-dir runs fork REVISION_ID
 python -m news_agent --runs-dir runs mark-checked NEW_REVISION_ID
 python -m news_agent --runs-dir runs render NEW_REVISION_ID --duration 90
+# 来源快照过期时，重新采集后仅沿用逐段完全一致的证据；新版本仍需人工审核。
+python -m news_agent --runs-dir runs refresh-evidence REVISION_ID --captures fresh-captures
 ```
 
-`research` 输出 `episode_id` 和 `revision_id`。`--episode-id` 为既有事件创建新调查版本，旧来源只作为搜索线索，必须重新采集核查。`fork` 为已经保存的稿件和证据创建一个新制作版本；新版本的句子和证据出处仍需重新审核，且来源时效规则照常生效。每次调查写入独立的 `runs/attempts/<id>`，其中 `candidate_script.md` 标注为不可发布草稿，`candidate_verification.md` 保留冲突和未核实事项。证据库位于 `runs/episodes.sqlite3`，版本产物位于 `runs/<episode_id>/revisions/<revision_id>`。配音当前使用 Edge TTS 神经语音服务；如果实际音频不在 60–180 秒之间，渲染会失败，需要调整稿件后重新渲染。
+`research` 输出 `episode_id` 和 `revision_id`。`--episode-id` 为既有事件创建新调查版本，旧来源只作为搜索线索，必须重新采集核查。`fork` 为已经保存的稿件和证据创建一个新制作版本；`refresh-evidence` 要求每条被引段落在新 HTML 快照中完全一致，任何变化都会拒绝沿用旧证据。新版本的句子、截图和证据出处仍需重新审核，且来源时效规则照常生效。每次调查写入独立的 `runs/attempts/<id>`，其中 `candidate_script.md` 标注为不可发布草稿，`candidate_verification.md` 保留冲突和未核实事项。证据库位于 `runs/episodes.sqlite3`，版本产物位于 `runs/<episode_id>/revisions/<revision_id>`。配音当前使用 Edge TTS 神经语音服务；如果实际音频不在 60–180 秒之间，渲染会失败，需要调整稿件后重新渲染。
 
 审核页需要设置 `NEWS_AGENT_REVIEW_USER` 与 `NEWS_AGENT_REVIEW_PASSWORD`：
 
