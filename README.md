@@ -68,4 +68,4 @@ python -m news_agent --runs-dir runs export REVISION_ID --output output/episode-
 ```
 
 早期 CLI 原型仍保留在 `news_agent/app.py` 供迁移参考；正式入口 `python -m news_agent` 只执行上述版本化流程。
-默认 `render REVISION_ID` 调用 Edge 神经语音模型生成逐句配音，音频按真实时长对齐字幕，并封装为双声道 AAC。语音服务短暂失败时会重试并复用已完成的句子音频；如需完全离线运行，可显式指定 `--voice espeak:cmn`，但它只适合功能验证，不建议用于正式成片。
+默认 `render REVISION_ID` 调用 Edge 神经语音模型生成逐句配音，音频按真实时长对齐字幕，并封装为双声道 AAC。`narration.json` 记录逐句输入文本哈希、语音服务、声音、生成音频和实际渲染音频的哈希与时长；正式批准会逐句核对稿件、字幕及这些音频文件，导出时一并保存。语音服务短暂失败时会重试并复用同文、同声音的已完成音频；如需完全离线运行，可显式指定 `--voice espeak:cmn`，但它仅用于功能验证，不能通过正式版本批准。

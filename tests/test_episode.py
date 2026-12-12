@@ -74,12 +74,23 @@ class EpisodeTests(unittest.TestCase):
                 def fake_render(destination, _topic, _checked, sentences, _sources, _target, _voice):
                     (destination / "render_work").mkdir(exist_ok=True)
                     (destination / "render_work/card_001.png").write_bytes(b"test-image")
+                    (destination / "render_work/voice_001.mp3").write_bytes(b"test-model-audio")
                     (destination / "storyboard.json").write_text(json.dumps([{
                         "start": 0, "end": 4, "source_ids": sentences[0]["source_ids"],
                         "visual": "文字画面", "image": "card_001.png"}]), encoding="utf-8")
                     (destination / "news.mp4").write_bytes(b"test-video")
                     (destination / "subtitles.srt").write_text(
                         "1\n00:00:00,000 --> 00:00:04,000\n安置点已经开放。\n", encoding="utf-8")
+                    (destination / "narration.json").write_text(json.dumps({
+                        "provider": "edge-neural", "voice": "zh-CN-XiaoxiaoNeural", "rate": "-10%",
+                        "segments": [{"index": 1,
+                            "text_sha256": hashlib.sha256(sentences[0]["text"].encode()).hexdigest(),
+                            "generated_audio": "render_work/voice_001.mp3",
+                            "generated_sha256": hashlib.sha256(b"test-model-audio").hexdigest(),
+                            "rendered_audio": "render_work/voice_001.mp3",
+                            "rendered_sha256": hashlib.sha256(b"test-model-audio").hexdigest(),
+                            "start": 0, "end": 4}],
+                    }), encoding="utf-8")
 
                 with patch("news_agent.production.render", side_effect=fake_render):
                     render_revision(store, revision_id, "暴雨进展")
@@ -114,6 +125,25 @@ class EpisodeTests(unittest.TestCase):
                 with store.connection:
                     store.connection.execute("UPDATE source SET captured_at=? WHERE id=?",
                                              (datetime.now(timezone.utc).isoformat(), source_ids[0]))
+                audio_path = Path(folder) / episode_id / "revisions" / revision_id / "render_work/voice_001.mp3"
+                audio_path.write_bytes(b"tampered-audio")
+                with self.assertRaisesRegex(ValueError, "audio differs"):
+                    store.approve_revision(revision_id, "editor")
+                audio_path.write_bytes(b"test-model-audio")
+                narration_path = audio_path.parents[1] / "narration.json"
+                narration_record = json.loads(narration_path.read_text(encoding="utf-8"))
+                narration_path.write_text(json.dumps({**narration_record, "provider": "espeak-ng-diagnostic"}),
+                                          encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "neural TTS provider"):
+                    store.approve_revision(revision_id, "editor")
+                narration_path.write_text(json.dumps(narration_record), encoding="utf-8")
+                subtitles_path = audio_path.parents[1] / "subtitles.srt"
+                subtitles_path.write_text(
+                    "1\n00:00:00,000 --> 00:00:04,000\n未经核实的新事实。\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "subtitle text differs"):
+                    store.approve_revision(revision_id, "editor")
+                subtitles_path.write_text(
+                    "1\n00:00:00,000 --> 00:00:04,000\n安置点已经开放。\n", encoding="utf-8")
                 store.approve_revision(revision_id, "editor")
                 manifest = store.manifest(revision_id)
                 self.assertEqual(manifest["revision"]["status"], "approved")
@@ -126,6 +156,8 @@ class EpisodeTests(unittest.TestCase):
                 self.assertIn("安置点仍未开放", report)
                 self.assertTrue((delivered / "manifest.json").is_file())
                 self.assertTrue((delivered / "subtitles.srt").is_file())
+                self.assertTrue((delivered / "narration.json").is_file())
+                self.assertTrue((delivered / "render_work/voice_001.mp3").is_file())
                 visual = manifest["sentences"][0]["shots"][0]["generated_visual"]
                 self.assertEqual(hashlib.sha256((delivered / visual["path"]).read_bytes()).hexdigest(), visual["sha256"])
                 media_dir = store.root / episode_id / "revisions" / revision_id

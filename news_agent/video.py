@@ -212,6 +212,7 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
     work = out / "render_work"
     work.mkdir(exist_ok=True)
     tracks = asyncio.run(speak(sentences, work, voice))
+    generated_tracks = list(tracks)
     timings = [duration(track) for track in tracks]
     total_duration = sum(timings)
     if 57.5 <= total_duration < 60 or 180 < total_duration <= 188:
@@ -259,3 +260,17 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
             "-ac", "2", "-ar", "48000", "-b:a", "192k",
             "-c:s", "mov_text", "-metadata:s:s:0", "language=zho",
             "-movflags", "+faststart", str(out / "news.mp4"))
+    narration = {"provider": "espeak-ng-diagnostic" if voice.startswith("espeak:") else "edge-neural",
+                 "voice": voice, "rate": None if voice.startswith("espeak:") else "-10%", "segments": []}
+    for index, (sentence, generated, rendered, shot) in enumerate(
+            zip(sentences, generated_tracks, tracks, storyboard, strict=True), 1):
+        narration["segments"].append({
+            "index": index,
+            "text_sha256": hashlib.sha256(sentence["text"].encode("utf-8")).hexdigest(),
+            "generated_audio": str(generated.relative_to(out)).replace("\\", "/"),
+            "generated_sha256": hashlib.sha256(generated.read_bytes()).hexdigest(),
+            "rendered_audio": str(rendered.relative_to(out)).replace("\\", "/"),
+            "rendered_sha256": hashlib.sha256(rendered.read_bytes()).hexdigest(),
+            "start": shot["start"], "end": shot["end"],
+        })
+    (out / "narration.json").write_text(json.dumps(narration, ensure_ascii=False, indent=2), encoding="utf-8")

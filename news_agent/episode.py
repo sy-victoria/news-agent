@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS episode (
 CREATE TABLE IF NOT EXISTS revision (
     id TEXT PRIMARY KEY, episode_id TEXT NOT NULL REFERENCES episode(id),
     created_at TEXT NOT NULL, checked_at TEXT, status TEXT NOT NULL DEFAULT 'draft',
-    approved_at TEXT, approved_by TEXT, video_sha256 TEXT, subtitles_sha256 TEXT
+    approved_at TEXT, approved_by TEXT, video_sha256 TEXT, subtitles_sha256 TEXT,
+    narration_sha256 TEXT
 );
 CREATE TABLE IF NOT EXISTS source (
     id TEXT PRIMARY KEY, episode_id TEXT NOT NULL REFERENCES episode(id),
@@ -116,6 +117,42 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def validate_narration(path: Path, texts: list[str]) -> dict:
+    """Verify that saved model audio and timed tracks match the approved script."""
+    if not path.is_file():
+        raise ValueError("Neural narration provenance is required before approval")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("provider") != "edge-neural" or not data.get("voice"):
+        raise ValueError("Formal video requires a recorded neural TTS provider")
+    segments = data.get("segments")
+    if not isinstance(segments, list) or len(segments) != len(texts):
+        raise ValueError("Narration segments must match every script sentence")
+    for index, (text, segment) in enumerate(zip(texts, segments, strict=True), 1):
+        if (segment.get("index") != index or
+                segment.get("text_sha256") != hashlib.sha256(text.encode("utf-8")).hexdigest()):
+            raise ValueError("Narration text differs from the script")
+        for field, digest_field in (("generated_audio", "generated_sha256"),
+                                    ("rendered_audio", "rendered_sha256")):
+            relative = Path(segment.get(field, ""))
+            if relative.is_absolute() or len(relative.parts) != 2 or relative.parts[0] != "render_work":
+                raise ValueError("Narration audio path is invalid")
+            audio = path.parent / relative
+            if not audio.is_file() or file_sha256(audio) != segment.get(digest_field):
+                raise ValueError("Narration audio differs from its recorded hash")
+    return data
+
+
+def validate_subtitles(path: Path, texts: list[str]) -> None:
+    """Require every timed subtitle to reproduce its script sentence exactly."""
+    blocks = [block.strip().splitlines() for block in re.split(
+        r"\r?\n\s*\r?\n", path.read_text(encoding="utf-8-sig")) if block.strip()]
+    if len(blocks) != len(texts):
+        raise ValueError("Timed subtitles must match every script sentence")
+    for index, (lines, text) in enumerate(zip(blocks, texts, strict=True), 1):
+        if len(lines) < 3 or lines[0] != str(index) or " --> " not in lines[1] or "".join(lines[2:]) != text:
+            raise ValueError("Timed subtitle text differs from the script")
+
+
 class EpisodeStore:
     def __init__(self, root: Path):
         self.root = Path(root)
@@ -144,6 +181,8 @@ class EpisodeStore:
                 self.connection.execute("ALTER TABLE revision ADD COLUMN subtitles_sha256 TEXT")
                 self.connection.execute("""UPDATE revision SET status='draft', approved_at=NULL, approved_by=NULL
                     WHERE status='approved'""")
+            if "narration_sha256" not in revision_columns:
+                self.connection.execute("ALTER TABLE revision ADD COLUMN narration_sha256 TEXT")
 
     def close(self) -> None:
         self.connection.close()
@@ -347,6 +386,11 @@ class EpisodeStore:
         rows = self.connection.execute("SELECT id, review_status FROM sentence WHERE revision_id=?", (revision_id,)).fetchall()
         if not rows:
             raise ValueError("Cannot approve an empty script")
+        narration = video.with_name("narration.json")
+        script_texts = [row["text"] for row in self.connection.execute(
+            "SELECT text FROM sentence WHERE revision_id=? ORDER BY position", (revision_id,))]
+        validate_subtitles(subtitles, script_texts)
+        validate_narration(narration, script_texts)
         for row in rows:
             if row["review_status"] != "approved":
                 raise ValueError("Every script sentence must pass editorial review")
@@ -391,8 +435,9 @@ class EpisodeStore:
                 raise ValueError("A cited source is stale and must be recaptured")
         with self.connection:
             self.connection.execute("""UPDATE revision SET status='approved', approved_at=?, approved_by=?,
-                video_sha256=?, subtitles_sha256=? WHERE id=?""",
-                (timestamp(), reviewer, file_sha256(video), file_sha256(subtitles), revision_id))
+                video_sha256=?, subtitles_sha256=?, narration_sha256=? WHERE id=?""",
+                (timestamp(), reviewer, file_sha256(video), file_sha256(subtitles),
+                 file_sha256(narration), revision_id))
 
     def manifest(self, revision_id: str) -> dict:
         revision = self.connection.execute("SELECT * FROM revision WHERE id=?", (revision_id,)).fetchone()

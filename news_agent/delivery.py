@@ -7,7 +7,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from .episode import EpisodeStore, file_sha256
+from .episode import EpisodeStore, file_sha256, validate_narration
 
 
 def script_markdown(manifest: dict) -> str:
@@ -77,6 +77,18 @@ def export_revision(store: EpisodeStore, revision_id: str, destination: Path) ->
         (staging / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         shutil.copy2(video, staging / "news.mp4")
         shutil.copy2(subtitles, staging / "subtitles.srt")
+        if revision.get("narration_sha256"):
+            narration_file = video.with_name("narration.json")
+            narration = validate_narration(narration_file, [s["text"] for s in manifest["sentences"]])
+            shutil.copy2(narration_file, staging / "narration.json")
+            if file_sha256(staging / "narration.json") != revision["narration_sha256"]:
+                raise ValueError("File differs from approved version: narration.json")
+            for segment in narration["segments"]:
+                for field in ("generated_audio", "rendered_audio"):
+                    relative = Path(segment[field])
+                    target = staging / relative
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(video.parent / relative, target)
         for sentence in manifest["sentences"]:
             for shot in sentence["shots"]:
                 visual = shot.get("generated_visual")

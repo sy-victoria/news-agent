@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import shutil
 import subprocess
@@ -129,6 +130,11 @@ class VideoTests(unittest.TestCase):
             self.assertEqual((stream["codec_name"], stream["tags"]["language"]), ("mov_text", "zho"))
             storyboard = json.loads((output / "storyboard.json").read_text(encoding="utf-8"))
             self.assertAlmostEqual(storyboard[0]["end"], adjusted, delta=0.01)
+            narration = json.loads((output / "narration.json").read_text(encoding="utf-8"))
+            self.assertEqual(narration["segments"][0]["text_sha256"],
+                             hashlib.sha256(b"A verified sentence.").hexdigest())
+            self.assertEqual(narration["segments"][0]["rendered_audio"],
+                             "render_work/timed_voice_001.wav")
             subtitles = (output / "subtitles.srt").read_text(encoding="utf-8")
             self.assertIn(f"00:00:00,000 --> {srt_time(adjusted)}", subtitles)
             self.assertIn("A verified sentence.", subtitles)
