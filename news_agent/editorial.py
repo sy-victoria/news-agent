@@ -184,6 +184,10 @@ def editorial_draft(topic: str, style: str, duration: int, approved: list[dict])
                 "；".join(by_id[identifier]["fact"] for identifier in key)):
             sentence["text"] = candidate["text"]
     script = merge_repeated_lead(script, by_id)
+    for sentence in script:
+        if (not sentence.get("validation") and 0 < len(sentence["text"]) < 100
+                and sentence["text"][-1] not in "。！？.!?"):
+            sentence["text"] += "。"
     return script, {"brief": brief, "writing": audit,
                     "checked_sentences": script}
 
