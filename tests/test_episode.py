@@ -65,6 +65,8 @@ class EpisodeTests(unittest.TestCase):
                     "source_id": source_ids[0], "passage_id": "P1", "quote": "安置点已经开放",
                     "stance": "contradicts", "origin": "origin-0",
                 }], "与已采集通报冲突")
+                with self.assertRaisesRegex(ValueError, "supported by its verified fact"):
+                    store.add_sentence(revision_id, 1, "安置点已经开放，已有十人受伤。", [claim_id])
                 sentence_id = store.add_sentence(revision_id, 1, "安置点已经开放。", [claim_id])
                 store.mark_checked(revision_id)
                 with self.assertRaisesRegex(ValueError, "rendered video"):

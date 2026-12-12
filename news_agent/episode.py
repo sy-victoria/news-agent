@@ -263,12 +263,18 @@ class EpisodeStore:
             raise ValueError("Sentences can only be added to a draft revision")
         sentence_id = uuid4().hex
         with self.connection:
+            statements = []
             for claim_id in claim_ids:
-                claim = self.connection.execute("SELECT revision_id, status FROM claim WHERE id=?", (claim_id,)).fetchone()
+                claim = self.connection.execute("SELECT revision_id, status, statement FROM claim WHERE id=?", (claim_id,)).fetchone()
                 if claim is None or claim["revision_id"] != revision_id or claim["status"] != "verified":
                     raise ValueError("A script sentence requires verified claims in the same revision")
+                statements.append(claim["statement"])
             if not claim_ids:
                 raise ValueError("A script sentence requires at least one verified claim")
+            from .app import rewrite_supported_by_fact
+
+            if not rewrite_supported_by_fact(text, "；".join(statements)):
+                raise ValueError("A script sentence must be supported by its verified fact wording")
             self.connection.execute("INSERT INTO sentence (id, revision_id, position, text) VALUES (?, ?, ?, ?)",
                                     (sentence_id, revision_id, position, text))
             self.connection.executemany("INSERT INTO sentence_claim VALUES (?, ?)",
