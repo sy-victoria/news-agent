@@ -87,6 +87,14 @@ python -m news_agent --runs-dir runs compare-drafts REVISION_ID --output runs/co
 
 比较结果写入 `comparison.json` 和 `review.md`。后者有编辑偏好、修改耗时、事实错误和自然度评分栏；统计改进前应由编辑盲评多个题材，不能仅凭字数判断质量。
 
+批量评估可用 `evaluate-set`。案例清单是 JSON 数组，例如 `[{"id":"sports_01","category":"sports","runs_dir":"runs/case-01","revision_id":"...","duration":90}]`。各案例的 `review.md` 会按案例随机分配 A/B；编辑只看这份文档，将评分写入 `scorecard.json`，然后再次运行汇总命令：
+
+```bash
+python -m news_agent evaluate-set --manifest cases.json --output runs/evaluation
+```
+
+`summary.json` 汇总偏好和编辑修改时间。`comparison.json` 保存方法对应关系、模型名和证据指纹；应在评分结束后再查看。现有样本只用于流程验证，达到计划中的 30 题覆盖和盲评目标仍需要实际采集与编辑评分。
+
 编辑可以在私有 `review` 页面修改任意稿句。保存时系统核查新措辞并创建新版本；旧版本仍可追溯，新版本的稿句、镜头、音频、字幕及成片都要重新制作和审阅。模型语义核查的结果随稿句保存，最终仍由编辑逐句确认。
 
 ### 授权画面

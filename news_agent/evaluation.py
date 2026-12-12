@@ -1,0 +1,74 @@
+"""Run and summarize paired newsroom writing evaluations."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from .comparison import compare_drafts
+from .episode import EpisodeStore
+
+
+def evaluate_set(manifest_path: Path, output: Path) -> dict:
+    cases = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(cases, list) or not cases:
+        raise ValueError("Evaluation manifest must be a nonempty JSON array")
+    identifiers = [case.get("id") for case in cases if isinstance(case, dict)]
+    if (len(identifiers) != len(cases) or any(not isinstance(i, str) or not i.isidentifier() for i in identifiers)
+            or len(set(identifiers)) != len(identifiers)):
+        raise ValueError("Each evaluation case needs a unique identifier")
+    output.mkdir(parents=True, exist_ok=True)
+    summaries = []
+    for case in cases:
+        duration = case.get("duration", 90)
+        if not isinstance(duration, int) or not 60 <= duration <= 180:
+            raise ValueError(f"Invalid duration for case {case['id']}")
+        case_dir = output / case["id"]
+        comparison_path = case_dir / "comparison.json"
+        if comparison_path.exists():
+            comparison = json.loads(comparison_path.read_text(encoding="utf-8"))
+            if comparison["revision_id"] != case["revision_id"]:
+                raise ValueError(f"Existing comparison does not match case {case['id']}")
+        else:
+            runs_dir = Path(case["runs_dir"])
+            if not runs_dir.is_absolute():
+                runs_dir = manifest_path.parent / runs_dir
+            store = EpisodeStore(runs_dir)
+            try:
+                comparison = compare_drafts(store, case["revision_id"], case_dir,
+                                            case.get("style", "flash"), duration)
+            finally:
+                store.close()
+        summary = {"id": case["id"], "category": case.get("category", "unspecified"),
+                   "evidence_sha256": comparison["evidence_sha256"],
+                   "baseline_chars": comparison["baseline"]["chars"],
+                   "editorial_chars": comparison["editorial"]["chars"],
+                   "rated": False}
+        scorecard_path = case_dir / "scorecard.json"
+        if scorecard_path.exists():
+            score = json.loads(scorecard_path.read_text(encoding="utf-8"))
+            preferred = score.get("preferred")
+            if isinstance(preferred, str) and preferred in {"A", "B", "tie"}:
+                summary["rated"] = True
+                summary["preferred"] = (comparison["blind_assignment"].get(preferred, "tie")
+                                        if preferred != "tie" else "tie")
+                minutes = score.get("edit_minutes") or {}
+                if not isinstance(minutes, dict):
+                    minutes = {}
+                if all(isinstance(minutes.get(label), (int, float)) and minutes[label] >= 0
+                       for label in ("A", "B")):
+                    summary["edit_minutes"] = {comparison["blind_assignment"][label]: minutes[label]
+                                               for label in ("A", "B")}
+        summaries.append(summary)
+    rated = [item for item in summaries if item["rated"]]
+    paired_times = [item["edit_minutes"] for item in rated if "edit_minutes" in item]
+    baseline_minutes = sum(item["baseline"] for item in paired_times)
+    editorial_minutes = sum(item["editorial"] for item in paired_times)
+    result = {"cases": summaries, "total": len(summaries), "rated": len(rated),
+              "editorial_preferred": sum(item.get("preferred") == "editorial" for item in rated),
+              "baseline_preferred": sum(item.get("preferred") == "baseline" for item in rated),
+              "ties": sum(item.get("preferred") == "tie" for item in rated),
+              "edit_time_reduction": ((baseline_minutes - editorial_minutes) / baseline_minutes
+                                      if baseline_minutes else None)}
+    (output / "summary.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    return result

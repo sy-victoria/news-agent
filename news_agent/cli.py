@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from .delivery import export_revision
 from .comparison import compare_drafts
+from .evaluation import evaluate_set
 from .episode import EpisodeStore
 from .production import render_revision
 from .research import run as run_research
@@ -79,11 +80,18 @@ def parser() -> argparse.ArgumentParser:
     compare.add_argument("--output", type=Path, required=True)
     compare.add_argument("--style", choices=["flash", "analysis"], default="flash")
     compare.add_argument("--duration", type=int, default=90)
+    evaluate = commands.add_parser("evaluate-set", help="Run blinded A/B writing evaluation cases")
+    evaluate.add_argument("--manifest", type=Path, required=True)
+    evaluate.add_argument("--output", type=Path, required=True)
     return root
 
 
 def main(argv: list[str] | None = None) -> int:
     arguments = parser().parse_args(argv)
+    if arguments.command == "evaluate-set":
+        summary = evaluate_set(arguments.manifest, arguments.output)
+        print(json.dumps({key: value for key, value in summary.items() if key != "cases"}, ensure_ascii=False))
+        return 0
     if arguments.command == "search":
         print(news_search.invoke({"query": arguments.query, "max_results": arguments.limit}))
         return 0
