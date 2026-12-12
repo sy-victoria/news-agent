@@ -229,7 +229,7 @@ class VerificationTests(unittest.TestCase):
                      {"source_id": "S1", "stance": "supports"}]},
                  {"id": "F2", "fact": "第二局9比9平后甲连得2分", "evidence": [
                      {"source_id": "S2", "stance": "supports"}]},
-                 {"id": "F3", "fact": "甲在第二局以11比9赢得该局", "evidence": [
+                 {"id": "F3", "fact": "甲在2024年巴黎奥运会男单决赛中以11比9赢下第二局", "evidence": [
                      {"source_id": "S3", "stance": "supports"}]}]
         lines = [{"text": facts[0]["fact"], "fact_id": "F1", "source_ids": ["S1"]},
                  {"text": "第二局9比9后连得2分；甲11比9赢下该局", "fact_id": "F2",

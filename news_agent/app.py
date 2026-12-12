@@ -330,6 +330,15 @@ def game_results(text: str) -> set[tuple[str, tuple[int, int]]]:
     for index, stage in enumerate(stages):
         segment = text[stage.end():stages[index + 1].start() if index + 1 < len(stages) else len(text)]
         score = re.search(r"(\d{1,2})\s*[比:∶]\s*(\d{1,2})", segment)
+        if not score:
+            # Some reports put the result before the game: "以11比9赢下第二局".
+            # Restrict the prefix to the current clause so an earlier game's
+            # score cannot be accidentally assigned to this game.
+            clause = re.split(r"[；。！？;.!?]", text[:stage.start()])[-1]
+            score = re.search(
+                r"(\d{1,2})\s*[比:∶]\s*(\d{1,2})\s*(?:赢下|拿下|输掉|丢掉|赢得|获得)(?:了|该|这)?$",
+                clause,
+            )
         if score:
             results.add((stage[1] or "一", tuple(sorted((int(score[1]), int(score[2]))))))
     return results
