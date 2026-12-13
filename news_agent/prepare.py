@@ -11,6 +11,23 @@ from .editorial import editorial_draft
 from .episode import EpisodeStore
 
 
+MAX_SOURCE_CONTEXT_CHARS = 12000
+
+
+def model_source_text(paragraphs: list[dict]) -> str:
+    """Bound model context while retaining whole passages and the full saved snapshot."""
+    selected, used = [], 0
+    for paragraph in paragraphs:
+        passage = paragraph["text"]
+        if used + len(passage) > MAX_SOURCE_CONTEXT_CHARS:
+            break
+        selected.append(passage)
+        used += len(passage) + 1
+    if not selected and paragraphs:
+        selected.append(paragraphs[0]["text"][:MAX_SOURCE_CONTEXT_CHARS])
+    return "\n".join(selected)
+
+
 def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
                     style: str = "flash", duration: int = 90,
                     episode_id: str | None = None,
@@ -44,7 +61,7 @@ def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
                                  "publisher": snapshot.get("publisher") or "未知",
                                  "url": snapshot["url"], "published": snapshot.get("published") or "",
                                  "retrieved": snapshot.get("retrieved") or "",
-                                 "text": "\n".join(item["text"] for item in snapshot["paragraphs"])})
+                                 "text": model_source_text(snapshot["paragraphs"])})
 
     facts = verify(extract_claims(research_sources, topic=topic,
                                   already_covered=already_covered), research_sources)

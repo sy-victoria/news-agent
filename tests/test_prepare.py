@@ -7,10 +7,19 @@ from unittest.mock import patch
 
 from news_agent.episode import EpisodeStore
 from news_agent.app import extract_claims, paired_passages, stage_supported, verify
-from news_agent.prepare import prepare_episode
+from news_agent.prepare import MAX_SOURCE_CONTEXT_CHARS, model_source_text, prepare_episode
 
 
 class PrepareTests(unittest.TestCase):
+    def test_long_source_is_bounded_to_whole_passages(self):
+        paragraphs = [{"text": "Lead finding. " * 300},
+                      {"text": "Relevant detail. " * 300},
+                      {"text": "Later section. " * 1000}]
+        selected = model_source_text(paragraphs)
+        self.assertLessEqual(len(selected), MAX_SOURCE_CONTEXT_CHARS)
+        self.assertIn("Relevant detail.", selected)
+        self.assertNotIn("Later section.", selected)
+
     def test_focused_extraction_rechecks_prior_date_and_milestone(self):
         covered = ["2024年8月4日举行决赛", "这是甲职业生涯首个单打冠军", "甲以4比1获胜"]
         with patch("news_agent.app.model_json", return_value={"facts": []}):

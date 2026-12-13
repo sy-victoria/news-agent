@@ -80,7 +80,13 @@ def model_json(system: str, payload: dict) -> dict:
         "model": model, "temperature": 0, "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": system},
                      {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]}, timeout=120)
-    response.raise_for_status()
+    if response.status_code >= 400:
+        try:
+            detail = response.json().get("error", {}).get("message", "")
+        except (ValueError, AttributeError):
+            detail = ""
+        raise requests.HTTPError(
+            f"Model API HTTP {response.status_code}: {str(detail)[:300]}", response=response)
     content = response.json()["choices"][0]["message"]["content"]
     return json.loads(content)
 
@@ -142,6 +148,27 @@ def stage_supported(statement: str, quote: str) -> bool:
                for stage, alternatives in required.items() if stage in statement)
 
 
+def contradiction_scope_compatible(statement: str, quote: str) -> bool:
+    """A different measure or baseline cannot directly refute a numeric claim."""
+    claim, passage = statement.casefold(), quote.casefold()
+    if any(term in claim for term in ("陆地", "land")) and not any(
+            term in passage for term in ("陆地", "land")):
+        return False
+    if any(term in claim for term in ("海洋", "海面", "ocean")) and not any(
+            term in passage for term in ("海洋", "海面", "ocean")):
+        return False
+    if ("20世纪" in claim or "20th-century" in claim) and not (
+            "20世纪" in passage or "20th-century" in passage):
+        return False
+    if ("1850" in claim and "1900" in claim) and not (
+            "1850" in passage and "1900" in passage or "pre-industrial" in passage):
+        return False
+    if any(term in claim for term in ("纪录低温", "记录低温", "record cold")) and not any(
+            term in passage for term in ("纪录低温", "记录低温", "record cold")):
+        return False
+    return True
+
+
 def extract_claims(sources: list[dict], topic: str = "", already_covered: list[str] | None = None) -> list[dict]:
     already_covered = already_covered or []
     result = model_json("你是中文新闻编辑。通读资料，列出最多28个值得单独核查的中文事实句，"
@@ -191,6 +218,8 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
                         or not isinstance(origin, str) or not origin.strip()
                         or not isinstance(quote_text, str) or len(quote_text.strip()) < 4
                         or quote_text not in source["text"]
+                        or (finding["stance"] == "contradicts" and not
+                            contradiction_scope_compatible(claim["fact"], quote_text))
                         or not stage_supported(claim["fact"], quote_text)):
                     continue
                 claim["evidence"].append({"source_id": source["id"], "quote": quote_text,
@@ -230,7 +259,9 @@ def verify(claims: list[dict], sources: list[dict]) -> list[dict]:
             source = by_id.get(item.get("source_id"))
             quote_text = item.get("quote", "").strip()
             if (not source or len(quote_text) < 4 or quote_text not in source["text"]
-                    or not stage_supported(claim["fact"], quote_text)):
+                    or not stage_supported(claim["fact"], quote_text)
+                    or (item.get("stance") == "contradicts" and not
+                        contradiction_scope_compatible(claim["fact"], quote_text))):
                 continue
             origin = (item.get("origin") or "").strip().casefold()
             evidence.append({"source_id": source["id"], "quote": quote_text,

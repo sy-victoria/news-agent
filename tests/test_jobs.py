@@ -1,3 +1,4 @@
+import asyncio
 import tempfile
 import unittest
 from pathlib import Path
@@ -61,6 +62,25 @@ class JobTests(unittest.TestCase):
                 self.assertIsNone(queue.claim())
                 self.assertEqual(queue.retry(job_id)["status"], "queued")
                 self.assertEqual(queue.claim()["attempts"], 1)
+            finally:
+                queue.close()
+
+    def test_timed_out_research_is_recorded_and_retriable(self):
+        async def stalled_research(*args, **kwargs):
+            await asyncio.sleep(1)
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            queue = JobStore(root)
+            try:
+                job_id = queue.submit("research", {"topic": "case"})
+                with patch("news_agent.jobs.run_research", side_effect=stalled_research), \
+                        patch.dict("os.environ", {"NEWS_AGENT_RESEARCH_TIMEOUT_SECONDS": "0.01"}):
+                    result = run_once(root)
+                self.assertEqual(result["status"], "queued")
+                self.assertEqual(result["attempts"], 1)
+                self.assertIn("TimeoutError", result["last_error"])
+                self.assertEqual(queue.get(job_id)["status"], "queued")
             finally:
                 queue.close()
 

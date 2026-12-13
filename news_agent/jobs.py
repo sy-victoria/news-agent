@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sqlite3
 import threading
 from datetime import datetime, timedelta, timezone
@@ -168,13 +169,17 @@ def execute_job(root: Path, job: dict) -> dict:
             if previous.is_file():
                 return json.loads(previous.read_text(encoding="utf-8"))
         attempt = root / "attempts" / "jobs" / job["id"] / str(job["attempts"])
-        asyncio.run(run_research(payload["topic"], attempt, store_root=root,
-                                 style=payload.get("style", "flash"),
-                                 duration=payload.get("duration", 90),
-                                 source_urls=payload.get("urls", []),
-                                 source_file=Path(payload["file"]) if payload.get("file") else None,
-                                 episode_id=payload.get("episode_id"),
-                                 search_api=payload.get("search_api")))
+        timeout = float(os.environ.get("NEWS_AGENT_RESEARCH_TIMEOUT_SECONDS", "1200"))
+        if not 0 < timeout <= 7200:
+            raise ValueError("Research timeout must be between 0 and 7200 seconds")
+        asyncio.run(asyncio.wait_for(
+            run_research(payload["topic"], attempt, store_root=root,
+                         style=payload.get("style", "flash"),
+                         duration=payload.get("duration", 90),
+                         source_urls=payload.get("urls", []),
+                         source_file=Path(payload["file"]) if payload.get("file") else None,
+                         episode_id=payload.get("episode_id"),
+                         search_api=payload.get("search_api")), timeout=timeout))
         return json.loads((attempt / "research.json").read_text(encoding="utf-8"))
     if job["kind"] == "render":
         store = EpisodeStore(root)

@@ -96,6 +96,19 @@ class VerificationTests(unittest.TestCase):
         claim["evidence"].append({"source_id": "S3", "quote": "共有九人获救", "stance": "contradicts", "origin": "other"})
         self.assertEqual(verify([claim], self.sources)[0]["status"], "conflict")
 
+    def test_different_temperature_measure_is_not_a_contradiction(self):
+        from news_agent.app import contradiction_scope_compatible
+
+        self.assertFalse(contradiction_scope_compatible(
+            "2024年全球陆地气温比1850至1900年高出2.28摄氏度",
+            "Global temperature exceeded the pre-industrial average by 1.46 C."))
+        self.assertFalse(contradiction_scope_compatible(
+            "2024年全球平均气温比20世纪平均值高出1.29摄氏度",
+            "Global temperature exceeded the 1850-1900 average by 1.46 C."))
+        self.assertTrue(contradiction_scope_compatible(
+            "2024年全球陆地气温比1850至1900年高出2.28摄氏度",
+            "Land temperature was 2.10 C above the 1850-1900 average."))
+
     @patch("news_agent.app.model_json", return_value={"decisions": [{"index": 0, "supported": False}]})
     def test_unsupported_script_sentence_removed(self, _model):
         sentence = {"text": "新增的事实。", "fact_id": "F1"}
