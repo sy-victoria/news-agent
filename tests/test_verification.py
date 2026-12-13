@@ -127,6 +127,16 @@ class VerificationTests(unittest.TestCase):
             "2024年全球陆地气温比1850至1900年高出2.28摄氏度",
             "Land temperature was 2.10 C above the 1850-1900 average."))
 
+    def test_different_earthquake_times_are_not_a_contradiction(self):
+        from news_agent.app import contradiction_scope_compatible
+
+        self.assertFalse(contradiction_scope_compatible(
+            "USGS在2025-03-28T06:20:52 UTC报告7.7级主震",
+            "USGS reports magnitude 6.7 at 2025-03-28T06:32:04.777000+00:00 UTC, at Burma (Myanmar)."))
+        self.assertTrue(contradiction_scope_compatible(
+            "USGS在2025-03-28T06:20:52 UTC报告7.7级主震",
+            "USGS reports magnitude 7.6 at 2025-03-28T06:20:52.000000+00:00 UTC, at Mandalay."))
+
     def test_repeated_global_record_keeps_specific_yearly_fact(self):
         from news_agent.app import collapse_global_year_restatements
 

@@ -208,6 +208,11 @@ def common_ground_claims(sources: list[dict], topic: str,
 def contradiction_scope_compatible(statement: str, quote: str) -> bool:
     """A different measure or baseline cannot directly refute a numeric claim."""
     claim, passage = statement.casefold(), quote.casefold()
+    # Different event timestamps are separate observations, not contradictions.
+    claim_times = set(re.findall(r"(?:T|\b)(\d{2}):(\d{2})(?::\d{2})?", claim))
+    passage_times = set(re.findall(r"(?:T|\b)(\d{2}):(\d{2})(?::\d{2})?", passage))
+    if claim_times and passage_times and claim_times.isdisjoint(passage_times):
+        return False
     if any(term in claim for term in ("陆地", "land")) and not any(
             term in passage for term in ("陆地", "land")):
         return False
