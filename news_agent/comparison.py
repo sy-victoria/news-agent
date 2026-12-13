@@ -32,7 +32,7 @@ def compare_drafts(store: EpisodeStore, revision_id: str, output: Path,
               "model": os.environ.get("OPENAI_MODEL", ""),
               "evidence_sha256": evidence_fingerprint(store.connection, revision_id),
               "facts": [{"id": item["id"], "ledger_claim_id": item["ledger_claim_id"],
-                         "fact": item["fact"]} for item in approved],
+                         "fact": item["fact"], "evidence": item["evidence"]} for item in approved],
               "baseline": _summary(baseline), "editorial": _summary(editorial),
               "editorial_audit": audit,
               "blind_assignment": ({"A": "editorial", "B": "baseline"}
@@ -67,6 +67,25 @@ def _review_sheet(result: dict) -> str:
         for sentence in summary["sentences"]:
             ids = sentence.get("fact_ids", [sentence["fact_id"]])
             lines.append(f"- {sentence['text']} 〔{', '.join(ids)}〕")
+        lines.append("")
+    used = {identifier for key in result["blind_assignment"].values()
+            for identifier in result[key]["claim_ids"]}
+    lines += ["## 两版共用的事实与原文", "", "以下证据供逐句核查；来源只计入支持该事实的原文。", ""]
+    for fact in result["facts"]:
+        if fact["id"] not in used:
+            continue
+        lines += [f"### {fact['id']}：{fact['fact']}", ""]
+        seen = set()
+        for evidence in fact.get("evidence", []):
+            if evidence.get("stance") != "supports":
+                continue
+            url = evidence.get("url", "")
+            quote = evidence.get("quote", "")
+            key = (url, quote)
+            if key in seen:
+                continue
+            seen.add(key)
+            lines.append(f"- {evidence.get('publisher') or evidence.get('origin') or '来源'}：{quote} [原文]({url})")
         lines.append("")
     lines += ["## 编辑记录", "", "- 偏好版本：", "- A 修改分钟数：", "- B 修改分钟数：",
               "- 事实错误或遗漏：", "- 口播自然度（A/B，1–5）：", "- 结构清晰度（A/B，1–5）：", ""]
