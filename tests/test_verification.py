@@ -362,6 +362,9 @@ class VerificationTests(unittest.TestCase):
             {"source_id": "S1", "stance": "supports"}]},
             {"id": "F2", "fact": "甲在决赛完成大满贯", "evidence": []}]
         self.assertEqual(retain_key_outcome(lines, facts)[0]["fact_id"], "F1")
+        facts.append({"id": "F3", "fact": "甲以4比1击败乙，赢得金牌", "evidence": [
+            {"source_id": "S3", "stance": "supports"}]})
+        self.assertEqual(retain_key_outcome(lines, facts)[0]["fact_id"], "F3")
 
     def test_short_script_adds_only_new_verified_detail(self):
         from news_agent.app import add_uncovered_facts

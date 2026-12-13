@@ -788,13 +788,16 @@ def retain_key_outcome(sentences: list[dict], approved: list[dict]) -> list[dict
            and not re.search(r"1/4决赛|四分之一决赛|半决赛|16强赛|32强赛", s["text"]) for s in sentences):
         return sentences
     used = {i for sentence in sentences for i in sentence.get("fact_ids", [sentence["fact_id"]])}
-    for claim in approved:
-        fact = claim["fact"]
-        if (claim["id"] not in used and claim.get("evidence") and re.search(r"[4-9]\s*[比:∶]\s*[0-3]", fact)
-                and re.search(r"战胜|击败|夺冠", fact)
-                and not re.search(r"1/4决赛|四分之一决赛|半决赛|16强赛|32强赛|第[一二三四五六七]局|首局", fact)):
-            sources = list(dict.fromkeys(e["source_id"] for e in claim["evidence"] if e["stance"] == "supports"))
-            return [{"text": fact, "fact_id": claim["id"], "source_ids": sources}, *sentences]
+    candidates = [claim for claim in approved if claim["id"] not in used and claim.get("evidence")
+                  and re.search(r"[4-9]\s*[比:∶]\s*[0-3]", claim["fact"])
+                  and re.search(r"战胜|击败|夺冠", claim["fact"])
+                  and not re.search(r"1/4决赛|四分之一决赛|半决赛|16强赛|32强赛|第[一二三四五六七]局|首局",
+                                    claim["fact"])]
+    if candidates:
+        claim = max(candidates, key=lambda item: (
+            bool(re.search(r"金牌|冠军", item["fact"])), len(item["fact"])))
+        sources = list(dict.fromkeys(e["source_id"] for e in claim["evidence"] if e["stance"] == "supports"))
+        return [{"text": claim["fact"], "fact_id": claim["id"], "source_ids": sources}, *sentences]
     return sentences
 
 
