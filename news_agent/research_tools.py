@@ -8,6 +8,7 @@ import ipaddress
 import json
 import os
 import socket
+import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
@@ -97,7 +98,14 @@ def require_public_url(url: str) -> None:
     parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
         raise ValueError("Only public HTTP(S) article URLs are accepted")
-    addresses = socket.getaddrinfo(parsed.hostname, None)
+    for attempt in range(3):
+        try:
+            addresses = socket.getaddrinfo(parsed.hostname, None)
+            break
+        except socket.gaierror as error:
+            if error.errno != socket.EAI_AGAIN or attempt == 2:
+                raise
+            time.sleep(0.25 * 2 ** attempt)
     if not addresses or any(not ipaddress.ip_address(item[4][0]).is_global for item in addresses):
         raise ValueError("Article URL resolves to a non-public address")
 

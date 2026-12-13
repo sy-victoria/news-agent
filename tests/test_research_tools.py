@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import socket
 import tempfile
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -93,6 +94,20 @@ class ResearchToolTests(unittest.TestCase):
     def test_private_address_is_rejected(self):
         with self.assertRaises(ValueError):
             require_public_url("http://127.0.0.1/admin")
+
+    def test_transient_dns_failure_retries_without_skipping_public_ip_guard(self):
+        public = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 0))]
+        private = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 0))]
+        temporary = socket.gaierror(socket.EAI_AGAIN, "temporary DNS failure")
+        with patch("news_agent.research_tools.time.sleep"):
+            with patch("news_agent.research_tools.socket.getaddrinfo",
+                       side_effect=[temporary, public]) as lookup:
+                require_public_url("https://example.org/report")
+                self.assertEqual(lookup.call_count, 2)
+            with patch("news_agent.research_tools.socket.getaddrinfo",
+                       side_effect=[temporary, private]):
+                with self.assertRaises(ValueError):
+                    require_public_url("https://example.org/report")
 
     def test_article_snapshot_can_be_read_by_passage_id(self):
         html = "<html><head><title>事件通报</title></head><body><article><h1>事件通报</h1>" + "".join(
