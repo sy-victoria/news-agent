@@ -336,13 +336,13 @@ def capture_usgs_geojson(response: requests.Response, url: str) -> dict:
     paragraphs.append("This is a structured USGS GeoJSON record; values are attributed to USGS and are not eyewitness imagery.")
     raw = response.content
     digest = hashlib.sha256(raw).hexdigest()
-    source_id = hashlib.sha256((url + digest).encode()).hexdigest()[:16]
     root = evidence_dir()
     root.mkdir(parents=True, exist_ok=True)
     html = ("<html><meta charset='utf-8'><article><h1>USGS GeoJSON record (structured data, not webpage screenshot)</h1>" +
             "".join("<p>" + html_module.escape(p) + "</p>" for p in paragraphs) + "</article></html>")
-    (root / f"{source_id}.html").write_text(html, encoding="utf-8")
     html_digest = hashlib.sha256(html.encode("utf-8")).hexdigest()
+    source_id = hashlib.sha256((url + html).encode("utf-8")).hexdigest()[:16]
+    (root / f"{source_id}.html").write_text(html, encoding="utf-8")
     (root / f"{source_id}.json.raw").write_bytes(raw)
     image = Image.new("RGB", (1920, 1080), "white")
     draw = ImageDraw.Draw(image)
