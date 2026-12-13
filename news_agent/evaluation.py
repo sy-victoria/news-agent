@@ -10,6 +10,18 @@ from .corpus import validate_corpus
 from .episode import EpisodeStore
 
 
+def comparable_duration(comparison: dict, requested_seconds: int) -> bool:
+    """Require both drafts to be near the requested length before blind scoring."""
+    target = comparison.get("target_chars")
+    if (comparison.get("duration_seconds") != requested_seconds or
+            not isinstance(target, int) or target <= 0):
+        return False
+    return all(isinstance(comparison.get(method), dict)
+               and isinstance(comparison[method].get("chars"), int)
+               and 0.85 * target <= comparison[method]["chars"] <= 1.15 * target
+               for method in ("baseline", "editorial"))
+
+
 def evaluate_set(manifest_path: Path, output: Path) -> dict:
     cases = json.loads(manifest_path.read_text(encoding="utf-8"))
     if not isinstance(cases, list) or not cases:
@@ -48,12 +60,14 @@ def evaluate_set(manifest_path: Path, output: Path) -> dict:
                    "evidence_sha256": comparison["evidence_sha256"],
                    "baseline_chars": comparison["baseline"]["chars"],
                    "editorial_chars": comparison["editorial"]["chars"],
+                   "duration_comparable": comparable_duration(comparison, duration),
                    "rated": False}
         scorecard_path = case_dir / "scorecard.json"
         if scorecard_path.exists():
             score = json.loads(scorecard_path.read_text(encoding="utf-8"))
             preferred = score.get("preferred")
-            if isinstance(preferred, str) and preferred in {"A", "B", "tie"}:
+            if (summary["duration_comparable"] and isinstance(preferred, str)
+                    and preferred in {"A", "B", "tie"}):
                 summary["rated"] = True
                 summary["preferred"] = (comparison["blind_assignment"].get(preferred, "tie")
                                         if preferred != "tie" else "tie")
