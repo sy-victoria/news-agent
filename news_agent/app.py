@@ -220,14 +220,22 @@ def contradiction_scope_compatible(statement: str, quote: str) -> bool:
     claim_magnitudes = set(re.findall(r"(?<!\d)(\d(?:\.\d+)?)\s*(?:级|magnitude)", claim))
     passage_magnitudes = set(re.findall(r"(?:magnitude\s+|(?<!\d))(\d(?:\.\d+)?)\s*(?:级|\b)", passage))
     local_myanmar_time = (any(term in claim for term in ("缅甸", "myanmar")) and
-                          any(term in claim for term in ("当地", "local time")) and
+                          any(term in claim for term in ("当地", "local time", "上午", "中午", "下午", "凌晨")) and
                           "utc" in passage)
     claim_utc_time = "utc" in claim or bool(re.search(r"\d{2}:\d{2}:\d{2}(?:\.\d+)?z\b", claim))
     passage_utc_time = "utc" in passage or bool(
         re.search(r"\d{2}:\d{2}:\d{2}(?:\.\d+)?z\b", passage))
     if local_myanmar_time:
-        claim_times = {((hour * 60 + minute - 390) % 1440 // 60,
-                        (hour * 60 + minute - 390) % 60) for hour, minute in claim_times}
+        local_minutes = set()
+        for hour, minute in claim_times:
+            if "下午" in claim and 1 <= hour < 12:
+                hour += 12
+            elif "凌晨" in claim and hour == 12:
+                hour = 0
+            elif "中午" in claim and 1 <= hour <= 3:
+                hour += 12
+            local_minutes.add((hour * 60 + minute - 390) % 1440)
+        claim_times = {(minute // 60, minute % 60) for minute in local_minutes}
     comparable_times = (claim_times and passage_times and
                         (local_myanmar_time or claim_utc_time and passage_utc_time))
     if comparable_times:
@@ -238,7 +246,7 @@ def contradiction_scope_compatible(statement: str, quote: str) -> bool:
             # A matching local/UTC event time is not itself a contradiction.
             return False
     explicitly_later_event = any(term in claim for term in (
-        "第二次", "第二个", "second earthquake", "aftershock"))
+        "第二次", "第二个", "余震", "second earthquake", "aftershock"))
     if (claim_magnitudes and passage_magnitudes and claim_magnitudes.isdisjoint(passage_magnitudes)
             and not explicitly_later_event and
             (not claim_times or not passage_times or claim_times.isdisjoint(passage_times))):

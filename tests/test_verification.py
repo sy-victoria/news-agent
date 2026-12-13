@@ -151,6 +151,13 @@ class VerificationTests(unittest.TestCase):
         self.assertTrue(contradiction_scope_compatible(
             "缅甸地震震级为7.7级，发生于2025年3月28日12:50当地时间。",
             "USGS reports magnitude 7.6 at 2025-03-28T06:20:52.715000+00:00 UTC, at Mandalay."))
+        aftershock_claim = "缅甸地震后，2025年3月28日下午1:02发生了一次6.4级余震。"
+        self.assertTrue(contradiction_scope_compatible(
+            aftershock_claim,
+            "USGS reports magnitude 6.7 at 2025-03-28T06:32:04.777000+00:00 UTC, at Burma (Myanmar)."))
+        self.assertFalse(contradiction_scope_compatible(
+            aftershock_claim,
+            "USGS reports magnitude 7.7 at 2025-03-28T06:20:52.715000+00:00 UTC, at Mandalay."))
         self.assertFalse(contradiction_scope_compatible(
             "缅甸地震于2025年3月28日12:50当地时间发生。",
             "USGS reports magnitude 6.7 at 2025-03-28T06:32:04.777000+00:00 UTC, at Burma (Myanmar)."))
