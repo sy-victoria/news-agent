@@ -204,6 +204,36 @@ def contradiction_scope_compatible(statement: str, quote: str) -> bool:
     return True
 
 
+def warmest_global_year(text: str) -> str | None:
+    """Identify an unqualified annual global record without conflating submetrics."""
+    year = re.search(r"(20\d{2})年", text)
+    if (not year or not re.search(r"全球|地球|世界", text)
+            or not re.search(r"最热|最暖", text)
+            or not re.search(r"有记录以来|自\d{4}年以来", text)
+            or re.search(r"\d{1,2}月|陆地|海洋|海面|地区|国家", text)):
+        return None
+    return year.group(1)
+
+
+def collapse_global_year_restatements(sentences: list[dict]) -> list[dict]:
+    """Keep the most specific wording for a repeated annual global record."""
+    output, positions = [], {}
+    for sentence in sentences:
+        year = warmest_global_year(sentence["text"])
+        if year is None:
+            output.append(sentence)
+            continue
+        if year not in positions:
+            positions[year] = len(output)
+            output.append(sentence)
+            continue
+        previous = output[positions[year]]
+        if ("自" in sentence["text"] and "年以来" in sentence["text"]
+                and not ("自" in previous["text"] and "年以来" in previous["text"])):
+            output[positions[year]] = sentence
+    return output
+
+
 def validated_finding(claim: dict, source: dict, finding: dict) -> dict | None:
     if not isinstance(finding, dict):
         return None
@@ -566,7 +596,7 @@ def finish_script(sentences: list[dict], approved: list[dict], target_chars: int
     sentences = collapse_repeated_awards(sentences)
     sentences = retain_key_context(sentences, approved)
     sentences = retain_earlier_round(sentences, approved)
-    return lead_with_result(collapse_repeated_games(sentences))
+    return collapse_global_year_restatements(lead_with_result(collapse_repeated_games(sentences)))
 
 
 def retain_key_context(sentences: list[dict], approved: list[dict]) -> list[dict]:

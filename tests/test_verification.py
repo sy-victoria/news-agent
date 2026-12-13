@@ -109,6 +109,14 @@ class VerificationTests(unittest.TestCase):
             "2024年全球陆地气温比1850至1900年高出2.28摄氏度",
             "Land temperature was 2.10 C above the 1850-1900 average."))
 
+    def test_repeated_global_record_keeps_specific_yearly_fact(self):
+        from news_agent.app import collapse_global_year_restatements
+
+        lines = [{"text": "2024年地球经历了有记录以来最热的一年。"},
+                 {"text": "2024年全球气温是自1850年以来最热的一年。"},
+                 {"text": "2024年全球陆地气温是有记录以来最热的一年。"}]
+        self.assertEqual(collapse_global_year_restatements(lines), lines[1:])
+
     @patch("news_agent.app.model_json", return_value={"decisions": [{"index": 0, "supported": False}]})
     def test_unsupported_script_sentence_removed(self, _model):
         sentence = {"text": "新增的事实。", "fact_id": "F1"}
