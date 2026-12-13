@@ -9,7 +9,7 @@ import json
 import os
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote, urlparse
 from xml.etree import ElementTree
@@ -209,16 +209,39 @@ def contradiction_scope_compatible(statement: str, quote: str) -> bool:
     """A different measure or baseline cannot directly refute a numeric claim."""
     claim, passage = statement.casefold(), quote.casefold()
     # Different event timestamps are separate observations, not contradictions.
-    claim_times = set(re.findall(r"(?:T|\b)(\d{2}):(\d{2})(?::\d{2})?", claim))
-    passage_times = set(re.findall(r"(?:T|\b)(\d{2}):(\d{2})(?::\d{2})?", passage))
-    if claim_times and passage_times and claim_times.isdisjoint(passage_times):
+    clock = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)")
+    claim_times = {(int(hour), int(minute)) for hour, minute in clock.findall(claim)}
+    passage_times = {(int(hour), int(minute)) for hour, minute in clock.findall(passage)}
+    date_pattern = re.compile(r"(?<!\d)(20\d{2})[-/年](\d{1,2})[-/月](\d{1,2})(?:日)?")
+    claim_dates = {tuple(map(int, match)) for match in date_pattern.findall(claim)}
+    passage_dates = {tuple(map(int, match)) for match in date_pattern.findall(passage)}
+    if claim_dates and passage_dates and claim_dates.isdisjoint(passage_dates):
         return False
     claim_magnitudes = set(re.findall(r"(?<!\d)(\d(?:\.\d+)?)\s*(?:级|magnitude)", claim))
     passage_magnitudes = set(re.findall(r"(?:magnitude\s+|(?<!\d))(\d(?:\.\d+)?)\s*(?:级|\b)", passage))
+    local_myanmar_time = (any(term in claim for term in ("缅甸", "myanmar")) and
+                          any(term in claim for term in ("当地", "local time")) and
+                          "utc" in passage)
+    claim_utc_time = "utc" in claim or bool(re.search(r"\d{2}:\d{2}:\d{2}(?:\.\d+)?z\b", claim))
+    passage_utc_time = "utc" in passage or bool(
+        re.search(r"\d{2}:\d{2}:\d{2}(?:\.\d+)?z\b", passage))
+    if local_myanmar_time:
+        claim_times = {((hour * 60 + minute - 390) % 1440 // 60,
+                        (hour * 60 + minute - 390) % 60) for hour, minute in claim_times}
+    comparable_times = (claim_times and passage_times and
+                        (local_myanmar_time or claim_utc_time and passage_utc_time))
+    if comparable_times:
+        if claim_times.isdisjoint(passage_times):
+            return False
+        if not (claim_magnitudes and passage_magnitudes and
+                claim_magnitudes.isdisjoint(passage_magnitudes)):
+            # A matching local/UTC event time is not itself a contradiction.
+            return False
     explicitly_later_event = any(term in claim for term in (
         "第二次", "第二个", "second earthquake", "aftershock"))
     if (claim_magnitudes and passage_magnitudes and claim_magnitudes.isdisjoint(passage_magnitudes)
-            and passage_times and not claim_times and not explicitly_later_event):
+            and not explicitly_later_event and
+            (not claim_times or not passage_times or claim_times.isdisjoint(passage_times))):
         # A dated claim without an event time cannot be refuted by a different
         # magnitude record later that day; it may describe another quake.
         return False
