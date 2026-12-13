@@ -310,19 +310,35 @@ def collapse_global_year_restatements(sentences: list[dict]) -> list[dict]:
     return output
 
 
+def canonical_source_quote(source_text: str, quote: str) -> str | None:
+    """Restore source casing when a model changes only the excerpt's case."""
+    if quote in source_text:
+        return quote
+    folded_source, folded_quote = source_text.casefold(), quote.casefold()
+    if len(folded_source) != len(source_text) or len(folded_quote) != len(quote):
+        return None
+    start = folded_source.find(folded_quote)
+    if start < 0:
+        return None
+    canonical = source_text[start:start + len(quote)]
+    return canonical if canonical.casefold() == folded_quote else None
+
+
 def validated_finding(claim: dict, source: dict, finding: dict) -> dict | None:
     if not isinstance(finding, dict):
         return None
     quote_text, origin, stance = (finding.get(key) for key in ("quote", "origin", "stance"))
+    canonical_quote = (canonical_source_quote(source["text"], quote_text)
+                       if isinstance(quote_text, str) else None)
     if (stance not in ("supports", "contradicts")
             or not isinstance(origin, str) or not origin.strip()
             or not isinstance(quote_text, str) or len(quote_text.strip()) < 4
-            or quote_text not in source["text"]
+            or canonical_quote is None
             or not causal_attribution_supported(claim["fact"], quote_text)
             or (stance == "contradicts" and not contradiction_scope_compatible(claim["fact"], quote_text))
             or not stage_supported(claim["fact"], quote_text)):
         return None
-    return {"source_id": source["id"], "quote": quote_text,
+    return {"source_id": source["id"], "quote": canonical_quote,
             "stance": stance, "origin": origin.strip()}
 
 

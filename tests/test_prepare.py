@@ -6,11 +6,24 @@ from pathlib import Path
 from unittest.mock import patch
 
 from news_agent.episode import EpisodeStore
-from news_agent.app import batch_source_evidence, common_ground_claims, extract_claims, focused_source_excerpt, paired_passages, stage_supported, verify
+from news_agent.app import (batch_source_evidence, canonical_source_quote, common_ground_claims,
+                            extract_claims, focused_source_excerpt, paired_passages,
+                            stage_supported, validated_finding, verify)
 from news_agent.prepare import MAX_SOURCE_CONTEXT_CHARS, model_source_text, prepare_episode
 
 
 class PrepareTests(unittest.TestCase):
+    def test_quote_case_is_restored_from_immutable_source(self):
+        source = {"id": "S1", "url": "https://example.org/report",
+                  "text": "The first earthquake had a magnitude of 7.7."}
+        claim = {"fact": "The first earthquake had a magnitude of 7.7."}
+        finding = {"quote": "the first earthquake had a magnitude of 7.7.",
+                   "stance": "supports", "origin": "agency"}
+        evidence = validated_finding(claim, source, finding)
+        self.assertIsNotNone(evidence)
+        self.assertEqual(evidence["quote"], "The first earthquake had a magnitude of 7.7.")
+        self.assertIsNone(canonical_source_quote(source["text"], "The first quake had a magnitude of 7.7."))
+
     def test_common_fact_excerpt_keeps_late_event_in_annual_report(self):
         text = "Annual overview.\n" + "\n".join(
             "Unrelated national statistics. " * 30 for _ in range(12))
