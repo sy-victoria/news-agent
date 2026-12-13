@@ -197,6 +197,71 @@ def capture_user_file(path: Path) -> dict:
     return snapshot
 
 
+def capture_browser_article(url: str) -> tuple[str, str, bytes, str]:
+    """Capture a rendered article while retaining URL safety and review imagery."""
+    require_public_url(url)
+    if os.environ.get("NEWS_AGENT_BROWSER") == "selenium":
+        from selenium import webdriver
+        from selenium.webdriver.common.by import By
+        from selenium.webdriver.firefox.service import Service
+
+        options = webdriver.FirefoxOptions()
+        options.page_load_strategy = "eager"
+        options.add_argument("-headless")
+        if os.environ.get("NEWS_AGENT_FIREFOX_BINARY"):
+            options.binary_location = os.environ["NEWS_AGENT_FIREFOX_BINARY"]
+        driver = webdriver.Firefox(
+            options=options,
+            service=Service(executable_path=os.environ.get("NEWS_AGENT_GECKODRIVER", "geckodriver")),
+        )
+        try:
+            driver.set_page_load_timeout(30)
+            navigate_selenium(driver, url)
+            response_url = driver.current_url
+            require_public_url(response_url)
+            for label in DISMISS_LABELS:
+                buttons = driver.find_elements(By.XPATH, f"//button[normalize-space()='{label}']")
+                if len(buttons) == 1 and buttons[0].is_displayed():
+                    buttons[0].click()
+            return driver.page_source, response_url, driver.get_full_page_screenshot_as_png(), "selenium"
+        finally:
+            driver.quit()
+
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        try:
+            page = browser.new_page()
+
+            def check_request(route):
+                try:
+                    require_public_url(route.request.url)
+                    route.continue_()
+                except (OSError, ValueError):
+                    route.abort()
+
+            page.route("**/*", check_request)
+            page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            page.wait_for_timeout(1500)
+            for label in DISMISS_LABELS:
+                locator = page.get_by_role("button", name=label, exact=True)
+                if locator.count() == 1 and locator.is_visible():
+                    locator.click(timeout=2000)
+            response_url = page.url
+            require_public_url(response_url)
+            return page.content(), response_url, page.screenshot(full_page=True), "playwright"
+        finally:
+            browser.close()
+
+
+def article_text_is_access_challenge(text: str, title: str = "") -> bool:
+    leading_text = (title + "\n" + text[:800]).casefold()
+    return any(marker in leading_text for marker in (
+        "access denied", "403 forbidden", "verify you are human", "checking your browser",
+        "request blocked", "automated requests", "unusual traffic", "captcha"))
+
+
 def extract_article(url: str) -> dict:
     require_public_url(url)
     response = requests.get(url, timeout=20, headers={"User-Agent": "news-agent/0.2"}, allow_redirects=False)
@@ -208,85 +273,46 @@ def extract_article(url: str) -> dict:
         require_public_url(url)
         response = requests.get(url, timeout=20, headers={"User-Agent": "news-agent/0.2"}, allow_redirects=False)
         redirects += 1
-    response.raise_for_status()
     if response.is_redirect:
         raise ValueError("Too many redirects")
     content_type = response.headers.get("Content-Type", "").lower()
     if (urlparse(response.url or url).hostname == "earthquake.usgs.gov"
             and ("json" in content_type or urlparse(url).path.endswith(".geojson"))):
         return capture_usgs_geojson(response, url)
-    # requests defaults text/html without a charset to Latin-1. Decode the
-    # original bytes so the page's BOM and HTML charset remain available.
-    encoding = requests.utils.get_encoding_from_headers(response.headers)
-    preferred = [encoding] if encoding and "charset=" in response.headers.get("Content-Type", "").lower() else []
-    decoded = UnicodeDammit(response.content, known_definite_encodings=preferred, is_html=True)
-    html = decoded.unicode_markup
-    if html is None:
-        raise ValueError("Article encoding could not be decoded")
+
+    status_fallback = response.status_code in {401, 403, 429, 503}
     extraction_method = "http"
     screenshot = None
+    response_url = response.url
+    if status_fallback:
+        html, response_url, screenshot, extraction_method = capture_browser_article(url)
+    else:
+        response.raise_for_status()
+        # requests defaults text/html without a charset to Latin-1. Decode the
+        # original bytes so the page's BOM and HTML charset remain available.
+        encoding = requests.utils.get_encoding_from_headers(response.headers)
+        preferred = [encoding] if encoding and "charset=" in response.headers.get("Content-Type", "").lower() else []
+        decoded = UnicodeDammit(response.content, known_definite_encodings=preferred, is_html=True)
+        html = decoded.unicode_markup
+        if html is None:
+            raise ValueError("Article encoding could not be decoded")
+
     article = trafilatura.extract(html, output_format="json", with_metadata=True, include_tables=True)
-    extracted_text = json.loads(article).get("text", "") if article else ""
+    extracted = json.loads(article) if article else {}
+    extracted_text = extracted.get("text", "")
+    js_shell = ("requires Javascript" in extracted_text or
+                "supports most recent browsers" in extracted_text)
+    if (not article or len(extracted_text) < 80 or js_shell) and not status_fallback:
+        html, response_url, screenshot, extraction_method = capture_browser_article(url)
+        article = trafilatura.extract(html, output_format="json", with_metadata=True, include_tables=True)
+        extracted = json.loads(article) if article else {}
+        extracted_text = extracted.get("text", "")
+    if article_text_is_access_challenge(extracted_text, extracted.get("title") or ""):
+        raise ValueError("Browser fallback returned an access challenge, not an article")
     js_shell = ("requires Javascript" in extracted_text or
                 "supports most recent browsers" in extracted_text)
     if not article or len(extracted_text) < 80 or js_shell:
-        if os.environ.get("NEWS_AGENT_BROWSER") == "selenium":
-            from selenium import webdriver
-            from selenium.webdriver.common.by import By
-            from selenium.webdriver.firefox.service import Service
-
-            options = webdriver.FirefoxOptions()
-            options.page_load_strategy = "eager"
-            options.add_argument("-headless")
-            if os.environ.get("NEWS_AGENT_FIREFOX_BINARY"):
-                options.binary_location = os.environ["NEWS_AGENT_FIREFOX_BINARY"]
-            driver = webdriver.Firefox(
-                options=options,
-                service=Service(executable_path=os.environ.get("NEWS_AGENT_GECKODRIVER", "geckodriver")),
-            )
-            try:
-                driver.set_page_load_timeout(30)
-                navigate_selenium(driver, url)
-                for label in DISMISS_LABELS:
-                    buttons = driver.find_elements(By.XPATH, f"//button[normalize-space()='{label}']")
-                    if len(buttons) == 1 and buttons[0].is_displayed():
-                        buttons[0].click()
-                html = driver.page_source
-                response_url = driver.current_url
-                require_public_url(response_url)
-                screenshot = driver.get_full_page_screenshot_as_png()
-            finally:
-                driver.quit()
-            extraction_method = "selenium"
-        else:
-            from playwright.sync_api import sync_playwright
-
-            with sync_playwright() as playwright:
-                browser = playwright.chromium.launch(headless=True)
-                page = browser.new_page()
-
-                def check_request(route):
-                    try:
-                        require_public_url(route.request.url)
-                        route.continue_()
-                    except (OSError, ValueError):
-                        route.abort()
-
-                page.route("**/*", check_request)
-                page.goto(url, wait_until="domcontentloaded", timeout=30000)
-                page.wait_for_timeout(1500)
-                for label in DISMISS_LABELS:
-                    locator = page.get_by_role("button", name=label, exact=True)
-                    if locator.count() == 1 and locator.is_visible():
-                        locator.click(timeout=2000)
-                html = page.content()
-                response_url = page.url
-                screenshot = page.screenshot(full_page=True)
-                browser.close()
-            extraction_method = "playwright"
-        article = trafilatura.extract(html, output_format="json", with_metadata=True, include_tables=True)
-    else:
-        response_url = response.url
+        raise ValueError("Browser fallback did not produce a substantive article body")
     if urlparse(response_url).hostname == 'news.google.com':
         raise ValueError('Capture the original publisher URL before citing a Google News lead')
     if not article:
@@ -304,6 +330,7 @@ def extract_article(url: str) -> dict:
                 "title": extracted.get("title"), "publisher": urlparse(response_url).hostname,
                 "published": extracted.get("date"), "retrieved": datetime.now(timezone.utc).isoformat(),
                 "method": extraction_method,
+                "http_fallback_status": response.status_code if status_fallback else None,
                 "paragraphs": [{"id": f"P{index}", "text": text} for index, text in enumerate(paragraphs, 1)]}
     (root / f"{source_id}.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
     return snapshot

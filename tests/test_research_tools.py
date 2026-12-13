@@ -9,12 +9,38 @@ from pathlib import Path
 from threading import Thread
 from unittest.mock import Mock, patch
 
-from news_agent.research_tools import (capture_user_file, extract_article, navigate_selenium,
+from news_agent.research_tools import (article_text_is_access_challenge, capture_user_file, extract_article, navigate_selenium,
                                        news_search, read_passages, require_public_url)
 from open_deep_research.utils import get_all_tools
 
 
 class ResearchToolTests(unittest.TestCase):
+    def test_http_403_falls_back_to_reviewable_browser_article(self):
+        body = ("<html><head><title>Official earthquake update</title></head><body><article><h1>"
+                "Official earthquake update</h1><p>" +
+                "The agency reported the event location, magnitude, response status and timestamp for review. " * 8 +
+                "</p></article></body></html>")
+        response = Mock(status_code=403, content=b"blocked", headers={"Content-Type": "text/html"},
+                        url="https://example.org/report", is_redirect=False)
+        response.raise_for_status.side_effect = AssertionError("403 should use browser fallback")
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict(os.environ, {"NEWS_AGENT_EVIDENCE_DIR": folder}):
+                with patch("news_agent.research_tools.require_public_url"):
+                    with patch("news_agent.research_tools.requests.get", return_value=response):
+                        with patch("news_agent.research_tools.capture_browser_article",
+                                   return_value=(body, "https://example.org/report", b"png", "selenium")):
+                            snapshot = extract_article("https://example.org/report")
+            self.assertEqual(snapshot["method"], "selenium")
+            self.assertEqual(snapshot["http_fallback_status"], 403)
+            self.assertTrue((Path(folder) / f"{snapshot['id']}.png").is_file())
+            self.assertTrue(any("agency reported" in item["text"] for item in snapshot["paragraphs"]))
+
+    def test_access_challenge_is_not_saved_as_article_evidence(self):
+        self.assertTrue(article_text_is_access_challenge(
+            "Access denied. Verify you are human before continuing.", "403 Forbidden"))
+        self.assertFalse(article_text_is_access_challenge(
+            "The response team continued rescue operations after the earthquake.", "Official update"))
+
     def test_browser_timeout_keeps_only_a_loaded_public_article(self):
         try:
             from selenium.common.exceptions import TimeoutException
