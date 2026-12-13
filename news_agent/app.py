@@ -148,14 +148,36 @@ def stage_supported(statement: str, quote: str) -> bool:
                for stage, alternatives in required.items() if stage in statement)
 
 
+def focused_source_excerpt(text: str, terms: set[str] | None, limit: int = 6000) -> str:
+    """Keep matching passages even when an event appears late in a long report."""
+    if len(text) <= limit:
+        return text
+    passages = text.splitlines()
+    selected, used = set(), 0
+    for index in range(min(2, len(passages))):
+        if used + len(passages[index]) + 1 <= min(limit // 4, 1500):
+            selected.add(index)
+            used += len(passages[index]) + 1
+    ranked = sorted(range(len(passages)), key=lambda index: (
+        -sum(1 for term in (terms or set())
+             if re.search(rf"\b{re.escape(term)}\b", passages[index].casefold())), index))
+    for index in ranked:
+        if index not in selected and used + len(passages[index]) + 1 <= limit:
+            selected.add(index)
+            used += len(passages[index]) + 1
+    return "\n".join(passages[index] for index in sorted(selected))
+
+
 def common_ground_claims(sources: list[dict], topic: str,
-                         already_covered: list[str] | None = None) -> list[str]:
+                         already_covered: list[str] | None = None,
+                         focus_terms: set[str] | None = None) -> list[str]:
     """Propose claims anchored by literal excerpts from two distinct articles."""
     proposed = []
     for left, right in list(combinations(sources, 2))[:6]:
         if left.get("url") == right.get("url"):
             continue
-        excerpt_a, excerpt_b = left["text"][:6000], right["text"][:6000]
+        excerpt_a = focused_source_excerpt(left["text"], focus_terms)
+        excerpt_b = focused_source_excerpt(right["text"], focus_terms)
         result = model_json(
             "You are a bilingual news fact editor. Identify up to four distinct, atomic "
             "facts directly stated by BOTH articles. Write the fact in Chinese and copy "
@@ -284,7 +306,8 @@ def batch_source_evidence(source: dict, claims: list[dict], batch_size: int = 4)
                 accepted.add(index)
 
 
-def extract_claims(sources: list[dict], topic: str = "", already_covered: list[str] | None = None) -> list[dict]:
+def extract_claims(sources: list[dict], topic: str = "", already_covered: list[str] | None = None,
+                   focus_terms: set[str] | None = None) -> list[dict]:
     already_covered = already_covered or []
     result = model_json("你是中文新闻编辑。通读资料，列出最多28个值得单独核查的中文事实句，"
         "优先各篇独立报道共同提及的时间、地点和观测。各篇资料权重相同。"
@@ -295,7 +318,8 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
         "每句写明主体和动作；记者署名、电头、标题和图注标签本身不可成稿。"
         '返回 {"facts":["事实句","另一事实句"]}。',
         {"topic": topic, "sources": sources, "already_covered": already_covered})
-    common = common_ground_claims(sources, topic, already_covered) if topic and len(sources) >= 2 else []
+    common = (common_ground_claims(sources, topic, already_covered, focus_terms)
+              if topic and len(sources) >= 2 else [])
     shared = []
     for left, right in paired_passages(sources, limit=8):
         proposal = model_json("为给定新闻主题提取最多三个具体而简短的中文事实句。只取两段报道共同明确支持的信息。"

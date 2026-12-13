@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+from collections import Counter
 from pathlib import Path
+from urllib.parse import urlparse
 
 from .app import NARRATION_CHARS_PER_SECOND, check_script, draft, extract_claims, verify
 from .editorial import editorial_draft
@@ -14,18 +17,42 @@ from .episode import EpisodeStore
 MAX_SOURCE_CONTEXT_CHARS = 12000
 
 
-def model_source_text(paragraphs: list[dict]) -> str:
-    """Bound model context while retaining whole passages and the full saved snapshot."""
-    selected, used = [], 0
-    for paragraph in paragraphs:
-        passage = paragraph["text"]
-        if used + len(passage) > MAX_SOURCE_CONTEXT_CHARS:
-            break
-        selected.append(passage)
-        used += len(passage) + 1
-    if not selected and paragraphs:
-        selected.append(paragraphs[0]["text"][:MAX_SOURCE_CONTEXT_CHARS])
-    return "\n".join(selected)
+def shared_context_terms(snapshots: list[dict]) -> set[str]:
+    """Find distinctive event names repeated in independent source metadata."""
+    excluded = {"about", "article", "earth", "global", "national", "news",
+                "report", "reports", "science", "story", "weather", "year"}
+    counts = Counter()
+    for snapshot in snapshots:
+        metadata = f"{snapshot.get('title', '')} {urlparse(snapshot['url']).path}"
+        counts.update(set(re.findall(r"[a-z]{4,}", metadata.casefold())) - excluded)
+    return {term for term, count in counts.items() if count >= 2}
+
+
+def model_source_text(paragraphs: list[dict], terms: set[str] | None = None) -> str:
+    """Keep article lead and event passages within a bounded model context."""
+    if not paragraphs:
+        return ""
+    texts = [item["text"] for item in paragraphs]
+    if sum(len(text) + 1 for text in texts) <= MAX_SOURCE_CONTEXT_CHARS:
+        return "\n".join(texts)
+    chosen, used = set(), 0
+    for index, text in enumerate(texts[:2]):
+        if used + len(text) + 1 <= min(3500, MAX_SOURCE_CONTEXT_CHARS):
+            chosen.add(index)
+            used += len(text) + 1
+    ranked = sorted(range(len(texts)), key=lambda index: (
+        -sum(1 for term in (terms or set())
+             if re.search(rf"\b{re.escape(term)}\b", texts[index].casefold())), index))
+    for index in ranked:
+        if index in chosen:
+            continue
+        text = texts[index]
+        if used + len(text) + 1 <= MAX_SOURCE_CONTEXT_CHARS:
+            chosen.add(index)
+            used += len(text) + 1
+    if not chosen:
+        return texts[0][:MAX_SOURCE_CONTEXT_CHARS]
+    return "\n".join(texts[index] for index in sorted(chosen))
 
 
 def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
@@ -46,6 +73,7 @@ def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
         captures.append((snapshot, html_path, hashlib.sha256(body).hexdigest()))
     if not captures:
         raise ValueError("Research produced no saved article captures")
+    context_terms = shared_context_terms([snapshot for snapshot, _html, _digest in captures])
 
     if episode_id is None:
         episode_id, revision_id = store.new_episode(topic)
@@ -61,10 +89,11 @@ def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
                                  "publisher": snapshot.get("publisher") or "未知",
                                  "url": snapshot["url"], "published": snapshot.get("published") or "",
                                  "retrieved": snapshot.get("retrieved") or "",
-                                 "text": model_source_text(snapshot["paragraphs"])})
+                                 "text": model_source_text(snapshot["paragraphs"], context_terms)})
 
     facts = verify(extract_claims(research_sources, topic=topic,
-                                  already_covered=already_covered), research_sources)
+                                  already_covered=already_covered,
+                                  focus_terms=context_terms), research_sources)
     ledger_claim_ids = {}
     for fact in facts:
         evidence = []

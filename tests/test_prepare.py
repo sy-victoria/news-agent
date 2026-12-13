@@ -6,11 +6,19 @@ from pathlib import Path
 from unittest.mock import patch
 
 from news_agent.episode import EpisodeStore
-from news_agent.app import batch_source_evidence, common_ground_claims, extract_claims, paired_passages, stage_supported, verify
+from news_agent.app import batch_source_evidence, common_ground_claims, extract_claims, focused_source_excerpt, paired_passages, stage_supported, verify
 from news_agent.prepare import MAX_SOURCE_CONTEXT_CHARS, model_source_text, prepare_episode
 
 
 class PrepareTests(unittest.TestCase):
+    def test_common_fact_excerpt_keeps_late_event_in_annual_report(self):
+        text = "Annual overview.\n" + "\n".join(
+            "Unrelated national statistics. " * 30 for _ in range(12))
+        text += "\nHelene made landfall as a Category 4 storm in Florida."
+        excerpt = focused_source_excerpt(text, {"helene", "hurricane"}, limit=3000)
+        self.assertIn("Helene made landfall", excerpt)
+        self.assertLessEqual(len(excerpt), 3000)
+
     def test_batch_matching_keeps_claim_ids_and_rejects_invented_quotes(self):
         source = {"id": "S1", "url": "https://example.org/report",
                   "text": "The report says 2024 was the warmest year on record."}

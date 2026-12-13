@@ -87,6 +87,24 @@ class VerificationTests(unittest.TestCase):
         ]}
         self.assertEqual(verify([claim], sources)[0]["status"], "unverified")
 
+    def test_two_noaa_subagencies_do_not_count_as_independent_origins(self):
+        sources = [
+            {"id": "S1", "url": "https://www.ncei.noaa.gov/report",
+             "text": "Helene made landfall in Florida."},
+            {"id": "S2", "url": "https://www.weather.gov/report",
+             "text": "Helene made landfall in Florida."},
+            {"id": "S3", "url": "https://science.nasa.gov/report",
+             "text": "Helene reached Florida after crossing the Gulf."},
+        ]
+        claim = {"fact": "Helene reached Florida", "evidence": [
+            {"source_id": "S1", "quote": sources[0]["text"], "stance": "supports", "origin": "NCEI"},
+            {"source_id": "S2", "quote": sources[1]["text"], "stance": "supports", "origin": "NWS"},
+        ]}
+        self.assertEqual(verify([claim], sources)[0]["status"], "unverified")
+        claim["evidence"].append({"source_id": "S3", "quote": sources[2]["text"],
+                                  "stance": "supports", "origin": "NASA"})
+        self.assertEqual(verify([claim], sources)[0]["status"], "verified")
+
     def test_rejects_fabricated_quote_and_conflict(self):
         claim = {"fact": "十人获救", "evidence": [
             {"source_id": "S1", "quote": "实际上有二十人获救", "stance": "supports", "origin": "official"},

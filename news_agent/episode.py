@@ -10,6 +10,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from difflib import SequenceMatcher
+from urllib.parse import urlparse
 from uuid import uuid4
 
 
@@ -99,14 +100,19 @@ def independently_supported(evidence: list[dict], urls: dict[str, str]) -> bool:
     for item in evidence:
         origin = (item.get("origin") or "").strip().casefold()
         url = urls.get(item["source_id"])
+        host = urlparse(url).hostname or url if url else ""
+        source_group = ("noaa" if host in {"noaa.gov", "weather.gov"}
+                        or host.endswith((".noaa.gov", ".weather.gov")) else
+                        "nasa" if host == "nasa.gov" or host.endswith(".nasa.gov") else url)
         if (item["stance"] != "supports" or not url or not origin
                 or re.fullmatch(r"(?:source\s*|s)\d+|unknown|n/a|未知|不明", origin)):
             continue
         passage = normalized_passage(item.get("passage_text") or item.get("quote", ""))
-        if any(other_origin != origin and other_url != url and not same_passage_text(passage, other_text)
-               for other_origin, other_url, other_text in pairs):
+        if any(other_origin != origin and other_url != url and other_group != source_group
+               and not same_passage_text(passage, other_text)
+               for other_origin, other_url, other_group, other_text in pairs):
             return True
-        pairs.add((origin, url, passage))
+        pairs.add((origin, url, source_group, passage))
     return False
 
 
