@@ -96,6 +96,16 @@ class EditorialTests(unittest.TestCase):
         self.assertEqual(polished[0]["validation"]["mode"], "model_entailment")
         self.assertEqual(audit["changed"], [0])
 
+    def test_final_polish_identifies_repeated_event_context(self):
+        prefix = "樊振东在2024年巴黎奥运会男单决赛中"
+        script = [{"text": prefix + "以4比1获胜。", "fact_id": "F1"},
+                  {"text": prefix + "首局以7比11失利。", "fact_id": "F2"}]
+        facts = [{"id": "F1", "fact": script[0]["text"]},
+                 {"id": "F2", "fact": script[1]["text"]}]
+        with patch("news_agent.editorial.model_json", return_value={"sentences": []}) as model:
+            polish_checked_script(script, facts)
+        self.assertEqual(model.call_args.args[1]["repeated_context"], [prefix])
+
 
 if __name__ == "__main__":
     unittest.main()

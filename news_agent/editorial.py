@@ -202,17 +202,26 @@ def polish_checked_script(script: list[dict], approved: list[dict]) -> tuple[lis
     if not script:
         return script, {"changed": [], "rejected": []}
     by_id = {fact["id"]: fact["fact"] for fact in approved}
+    repeated_context = []
+    prefixes = [re.match(r"^[\u3400-\u9fff]{2,4}在20\d{2}年[^，。]{4,40}?中", sentence["text"])
+                for sentence in script]
+    for match in prefixes:
+        if match and sum(other and other.group() == match.group() for other in prefixes) > 1:
+            if match.group() not in repeated_context:
+                repeated_context.append(match.group())
     raw = model_json(
         "你是中文电视新闻口播编辑。逐句润色已核实的完整稿件，让主持人读起来连贯、自然。"
         "保持原句顺序与句数，每个 index 只对应原句，不能合并、拆分、增删事实。"
-        "第一句说清人物和结果；后面能从上文无歧义识别人物时，可用‘他’等自然指代，"
-        "不必每句重复年份、赛事全称或姓名。比分、统计值、时间关系和限定词必须准确。"
+        "第一句说清人物和结果。输入列出的 repeated_context 是当前稿件中反复出现的长片段；"
+        "从第二句起，务必删除其中重复的年份和赛事全称，保留人物或明确指代、局次及结果。"
+        "例如‘樊振东在2024年巴黎奥运会男单决赛中首局以7比11输球’改为"
+        "‘首局，樊振东以7比11输球’，前提是前文已交代赛事。"
+        "比分、统计值、时间关系和限定词必须准确。"
         "只可改变表达，不可加入现场描写、引语、因果、评价或新的事实。"
-        "例如‘甲队在决赛中以3比1战胜乙队。甲队在决赛中首局以11比8获胜。’"
-        "可写‘甲队在决赛中以3比1战胜乙队。首局，他们以11比8先下一城。’，"
-        "但仅当‘先’确实由两条事实支持。某句无法安全润色时原样返回。"
+        "某句无法安全润色时原样返回。"
         '仅返回 JSON：{"sentences":[{"index":0,"text":"完整句。"}]}。',
-        {"sentences": [{"index": index, "text": sentence["text"],
+        {"repeated_context": repeated_context,
+         "sentences": [{"index": index, "text": sentence["text"],
                         "verified_facts": "；".join(by_id[identifier] for identifier in
                                                    sentence.get("fact_ids", [sentence["fact_id"]]))}
                        for index, sentence in enumerate(script)]},
