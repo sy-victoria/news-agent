@@ -215,8 +215,10 @@ def contradiction_scope_compatible(statement: str, quote: str) -> bool:
         return False
     claim_magnitudes = set(re.findall(r"(?<!\d)(\d(?:\.\d+)?)\s*(?:级|magnitude)", claim))
     passage_magnitudes = set(re.findall(r"(?:magnitude\s+|(?<!\d))(\d(?:\.\d+)?)\s*(?:级|\b)", passage))
+    explicitly_later_event = any(term in claim for term in (
+        "第二次", "第二个", "second earthquake", "aftershock"))
     if (claim_magnitudes and passage_magnitudes and claim_magnitudes.isdisjoint(passage_magnitudes)
-            and passage_times and not claim_times):
+            and passage_times and not claim_times and not explicitly_later_event):
         # A dated claim without an event time cannot be refuted by a different
         # magnitude record later that day; it may describe another quake.
         return False
