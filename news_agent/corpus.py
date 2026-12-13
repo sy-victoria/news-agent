@@ -47,7 +47,8 @@ def currently_supported_evidence(connection: sqlite3.Connection,
         source_urls = {row[0]: row[5] for row in rows}
         if independently_supported(evidence, source_urls):
             accepted.append(claim_id)
-            urls.update(row[5] for row in rows if row[1] == "supports")
+            urls.update(source_urls[item["source_id"]] for item in evidence
+                        if item["stance"] == "supports")
     return accepted, urls
 
 
