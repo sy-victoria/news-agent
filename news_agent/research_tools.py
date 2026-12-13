@@ -222,7 +222,10 @@ def extract_article(url: str) -> dict:
     extraction_method = "http"
     screenshot = None
     article = trafilatura.extract(html, output_format="json", with_metadata=True, include_tables=True)
-    if not article or len(json.loads(article).get("text", "")) < 80:
+    extracted_text = json.loads(article).get("text", "") if article else ""
+    js_shell = ("requires Javascript" in extracted_text or
+                "supports most recent browsers" in extracted_text)
+    if not article or len(extracted_text) < 80 or js_shell:
         if os.environ.get("NEWS_AGENT_BROWSER") == "selenium":
             from selenium import webdriver
             from selenium.webdriver.common.by import By
