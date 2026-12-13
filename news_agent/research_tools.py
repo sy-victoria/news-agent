@@ -211,6 +211,8 @@ def extract_article(url: str) -> dict:
     response.raise_for_status()
     if response.is_redirect:
         raise ValueError("Too many redirects")
+    if urlparse(url).hostname == "earthquake.usgs.gov" and urlparse(url).path.endswith(".geojson"):
+        return capture_usgs_geojson(response, url)
     # requests defaults text/html without a charset to Latin-1. Decode the
     # original bytes so the page's BOM and HTML charset remain available.
     encoding = requests.utils.get_encoding_from_headers(response.headers)
@@ -301,6 +303,61 @@ def extract_article(url: str) -> dict:
                 "published": extracted.get("date"), "retrieved": datetime.now(timezone.utc).isoformat(),
                 "method": extraction_method,
                 "paragraphs": [{"id": f"P{index}", "text": text} for index, text in enumerate(paragraphs, 1)]}
+    (root / f"{source_id}.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
+    return snapshot
+
+
+def capture_usgs_geojson(response: requests.Response, url: str) -> dict:
+    """Turn an official USGS earthquake GeoJSON event into reviewable evidence."""
+    from PIL import Image, ImageDraw
+    from .video import font, wrap
+
+    response.raise_for_status()
+    data = response.json()
+    if data.get("type") != "Feature" or not isinstance(data.get("properties"), dict):
+        raise ValueError("USGS endpoint did not return a GeoJSON earthquake feature")
+    props = data["properties"]
+    geometry = data.get("geometry") or {}
+    coordinates = geometry.get("coordinates") or []
+    magnitude = props.get("mag")
+    event_time = props.get("time")
+    place = props.get("place")
+    if not isinstance(magnitude, (int, float)) or not isinstance(event_time, (int, float)) or not place:
+        raise ValueError("USGS GeoJSON is missing required magnitude, time or place")
+    timestamp = datetime.fromtimestamp(event_time / 1000, timezone.utc).isoformat()
+    reviewed = props.get("status") == "reviewed"
+    paragraphs = [f"USGS event title: {props.get('title') or place}.",
+                  f"USGS reports magnitude {magnitude:g} at {timestamp} UTC, at {place}.",
+                  f"USGS event status: {props.get('status', 'not provided')}."]
+    if len(coordinates) >= 3:
+        paragraphs.append(f"USGS event coordinates: longitude {coordinates[0]}, latitude {coordinates[1]}, depth {coordinates[2]} km.")
+    paragraphs.append("This is a structured USGS GeoJSON record; values are attributed to USGS and are not eyewitness imagery.")
+    raw = response.content
+    digest = hashlib.sha256(raw).hexdigest()
+    source_id = hashlib.sha256((url + digest).encode()).hexdigest()[:16]
+    root = evidence_dir()
+    root.mkdir(parents=True, exist_ok=True)
+    (root / f"{source_id}.html").write_text(
+        "<html><meta charset='utf-8'><article><h1>USGS GeoJSON record (structured data, not webpage screenshot)</h1>" +
+        "".join("<p>" + html_module.escape(p) + "</p>" for p in paragraphs) + "</article></html>", encoding="utf-8")
+    (root / f"{source_id}.json.raw").write_bytes(raw)
+    image = Image.new("RGB", (1920, 1080), "white")
+    draw = ImageDraw.Draw(image)
+    draw.text((80, 55), "USGS 官方 GeoJSON 结构化数据摘要（非网页截图）", font=font(38), fill="black")
+    draw.text((80, 120), f"事件：{place}；震级：{magnitude:g}；状态：{props.get('status', '未知')}", font=font(30), fill="black")
+    draw.text((80, 180), f"事件时间：{timestamp} UTC", font=font(28), fill="black")
+    draw.text((80, 235), f"来源接口：{url[:120]}", font=font(24), fill="black")
+    y = 300
+    for paragraph in paragraphs:
+        for line in wrap(draw, paragraph, font(26), 1740):
+            draw.text((80, y), line, font=font(26), fill="black")
+            y += 38
+    image.save(root / f"{source_id}.png")
+    snapshot = {"id": source_id, "requested_url": url, "url": url, "title": props.get("title") or place,
+                "publisher": "U.S. Geological Survey", "published": timestamp,
+                "retrieved": datetime.now(timezone.utc).isoformat(), "method": "usgs_geojson",
+                "snapshot_sha256": digest, "reviewed": reviewed,
+                "paragraphs": [{"id": f"P{i}", "text": text} for i, text in enumerate(paragraphs, 1)]}
     (root / f"{source_id}.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
     return snapshot
 
