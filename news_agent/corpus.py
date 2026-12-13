@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+import re
 import sqlite3
 from collections import Counter
 from pathlib import Path
@@ -82,10 +83,11 @@ def validate_corpus(cases: list[dict], *, strict: bool = True,
             raise ValueError("Use development/holdout splits and the three target categories")
         if not isinstance(case.get("revision_id"), str) or not case.get("runs_dir"):
             raise ValueError("Every case requires a saved revision and runs_dir")
-        if not isinstance(case.get("evidence_sha256"), str) or len(case["evidence_sha256"]) != 64:
+        if not isinstance(case.get("evidence_sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", case["evidence_sha256"]):
             raise ValueError("Freeze each case with a 64-character evidence_sha256")
         urls = case.get("source_urls")
-        if not isinstance(urls, list) or len(set(urls)) < 2:
+        if (not isinstance(urls, list) or not all(isinstance(url, str) for url in urls)
+                or len(set(urls)) < 2):
             raise ValueError("Each case needs at least two source URLs")
         if base_dir is not None:
             runs_dir = Path(case["runs_dir"])
@@ -96,6 +98,22 @@ def validate_corpus(cases: list[dict], *, strict: bool = True,
                 raise ValueError(f"Missing saved evidence database for {identifier}")
             connection = sqlite3.connect(f"file:{database.resolve().as_posix()}?mode=ro", uri=True)
             try:
+                revision = connection.execute("""SELECT episode.topic FROM revision
+                    JOIN episode ON episode.id=revision.episode_id
+                    WHERE revision.id=?""", (case["revision_id"],)).fetchone()
+                if revision is None:
+                    raise ValueError(f"Unknown saved revision for {identifier}")
+                verified_count = connection.execute("""SELECT COUNT(*) FROM claim
+                    WHERE revision_id=? AND status='verified'""", (case["revision_id"],)).fetchone()[0]
+                if verified_count < 3:
+                    raise ValueError(f"At least three verified claims required for {identifier}")
+                saved_urls = {row[0] for row in connection.execute("""SELECT DISTINCT source.url
+                    FROM source JOIN evidence ON source.id=evidence.source_id
+                    JOIN claim ON claim.id=evidence.claim_id
+                    WHERE claim.revision_id=? AND claim.status='verified'
+                    AND evidence.stance='supports'""", (case["revision_id"],))}
+                if set(urls) != saved_urls:
+                    raise ValueError(f"Source URLs differ from saved evidence for {identifier}")
                 if evidence_fingerprint(connection, case["revision_id"]) != case["evidence_sha256"]:
                     raise ValueError(f"Frozen evidence changed for {identifier}")
             finally:

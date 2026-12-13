@@ -35,6 +35,13 @@ class CorpusTests(unittest.TestCase):
                     "evidence_sha256": record["evidence_sha256"],
                     "source_urls": record["source_urls"]}
             self.assertEqual(validate_corpus([case], strict=False, base_dir=root)["cases"], 1)
+            with self.assertRaisesRegex(ValueError, "Source URLs differ"):
+                validate_corpus([{**case, "source_urls": ["https://unrelated.example/report",
+                                                     case["source_urls"][0]]}],
+                                strict=False, base_dir=root)
+            with self.assertRaisesRegex(ValueError, "Unknown saved revision"):
+                validate_corpus([{**case, "revision_id": "missing"}],
+                                strict=False, base_dir=root)
             with self.assertRaisesRegex(ValueError, "18 development"):
                 validate_corpus([case], strict=True, base_dir=root)
             store = EpisodeStore(runs)
