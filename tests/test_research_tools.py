@@ -8,11 +8,30 @@ from pathlib import Path
 from threading import Thread
 from unittest.mock import Mock, patch
 
-from news_agent.research_tools import capture_user_file, extract_article, news_search, read_passages, require_public_url
+from news_agent.research_tools import (capture_user_file, extract_article, navigate_selenium,
+                                       news_search, read_passages, require_public_url)
 from open_deep_research.utils import get_all_tools
 
 
 class ResearchToolTests(unittest.TestCase):
+    def test_browser_timeout_keeps_only_a_loaded_public_article(self):
+        try:
+            from selenium.common.exceptions import TimeoutException
+        except ImportError:
+            self.skipTest("Selenium is installed on the browser test server")
+
+        driver = Mock()
+        driver.get.side_effect = TimeoutException("slow page")
+        driver.current_url = "https://example.org/report"
+        driver.page_source = "<article>" + "verified article text " * 8 + "</article>"
+        with patch("news_agent.research_tools.require_public_url") as public_url:
+            navigate_selenium(driver, "https://example.org/report")
+        public_url.assert_called_once_with(driver.current_url)
+        driver.page_source = "<html></html>"
+        with patch("news_agent.research_tools.require_public_url"):
+            with self.assertRaises(TimeoutException):
+                navigate_selenium(driver, "https://example.org/report")
+
     def test_ad_and_dialog_text_are_not_cited_as_article_passages(self):
         html = ("<html><head><title>Official report</title></head><body>"
                 "<aside class='advertisement'>Buy this miracle treatment now.</aside>"

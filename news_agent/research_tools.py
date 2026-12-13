@@ -120,7 +120,7 @@ def capture_screenshot(url: str) -> bytes:
         )
         try:
             driver.set_page_load_timeout(30)
-            driver.get(url)
+            navigate_selenium(driver, url)
             require_public_url(driver.current_url)
             from selenium.webdriver.common.by import By
             for label in DISMISS_LABELS:
@@ -231,7 +231,7 @@ def extract_article(url: str) -> dict:
             )
             try:
                 driver.set_page_load_timeout(30)
-                driver.get(url)
+                navigate_selenium(driver, url)
                 for label in DISMISS_LABELS:
                     buttons = driver.find_elements(By.XPATH, f"//button[normalize-space()='{label}']")
                     if len(buttons) == 1 and buttons[0].is_displayed():
@@ -292,6 +292,18 @@ def extract_article(url: str) -> dict:
                 "paragraphs": [{"id": f"P{index}", "text": text} for index, text in enumerate(paragraphs, 1)]}
     (root / f"{source_id}.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
     return snapshot
+
+
+def navigate_selenium(driver, url: str) -> None:
+    """Accept a partly loaded article after timeout only when its public URL and DOM exist."""
+    from selenium.common.exceptions import TimeoutException
+
+    try:
+        driver.get(url)
+    except TimeoutException:
+        require_public_url(driver.current_url)
+        if len(driver.page_source) < 100:
+            raise
 
 
 @tool

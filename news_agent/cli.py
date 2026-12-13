@@ -122,7 +122,10 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser().parse_args(argv)
     if arguments.command == "audit-corpus":
         result = write_inventory(arguments.root, arguments.output)
-        print(json.dumps({key: value for key, value in result.items() if key != "records"}, ensure_ascii=False))
+        print(json.dumps({"databases": result["databases"], "revisions": result["revisions"],
+                          "candidate_revisions": result["candidate_revisions"],
+                          "duplicate_hint_pairs": len(result["duplicate_hints"]),
+                          "output": str(arguments.output)}, ensure_ascii=False))
         return 0
     if arguments.command == "validate-corpus":
         cases = json.loads(arguments.manifest.read_text(encoding="utf-8"))
