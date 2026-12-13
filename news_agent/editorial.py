@@ -188,8 +188,89 @@ def editorial_draft(topic: str, style: str, duration: int, approved: list[dict])
         if (not sentence.get("validation") and 0 < len(sentence["text"]) < 100
                 and sentence["text"][-1] not in "。！？.!?"):
             sentence["text"] += "。"
+    script, polish_audit = polish_checked_script(script, approved)
     return script, {"brief": brief, "writing": audit,
-                    "checked_sentences": script}
+                    "polish": polish_audit, "checked_sentences": script}
+
+
+def polish_checked_script(script: list[dict], approved: list[dict]) -> tuple[list[dict], dict]:
+    """Rewrite the final ordered script without changing its fact links or count.
+
+    The writer sees the complete narration for flow. Each changed sentence is
+    independently checked against its original verified facts before adoption.
+    """
+    if not script:
+        return script, {"changed": [], "rejected": []}
+    by_id = {fact["id"]: fact["fact"] for fact in approved}
+    raw = model_json(
+        "你是中文电视新闻口播编辑。逐句润色已核实的完整稿件，让主持人读起来连贯、自然。"
+        "保持原句顺序与句数，每个 index 只对应原句，不能合并、拆分、增删事实。"
+        "第一句说清人物和结果；后面能从上文无歧义识别人物时，可用‘他’等自然指代，"
+        "不必每句重复年份、赛事全称或姓名。比分、统计值、时间关系和限定词必须准确。"
+        "只可改变表达，不可加入现场描写、引语、因果、评价或新的事实。"
+        "例如‘甲队在决赛中以3比1战胜乙队。甲队在决赛中首局以11比8获胜。’"
+        "可写‘甲队在决赛中以3比1战胜乙队。首局，他们以11比8先下一城。’，"
+        "但仅当‘先’确实由两条事实支持。某句无法安全润色时原样返回。"
+        '仅返回 JSON：{"sentences":[{"index":0,"text":"完整句。"}]}。',
+        {"sentences": [{"index": index, "text": sentence["text"],
+                        "verified_facts": "；".join(by_id[identifier] for identifier in
+                                                   sentence.get("fact_ids", [sentence["fact_id"]]))}
+                       for index, sentence in enumerate(script)]},
+    )
+    proposals = raw.get("sentences", []) if isinstance(raw, dict) else []
+    if not isinstance(proposals, list):
+        proposals = []
+    seen, pending, changed, rejected = set(), [], [], []
+    output = [dict(sentence) for sentence in script]
+    for item in proposals:
+        if not isinstance(item, dict) or not isinstance(item.get("index"), int):
+            continue
+        index, wording = item["index"], item.get("text")
+        if index in seen or not 0 <= index < len(script):
+            continue
+        seen.add(index)
+        if not isinstance(wording, str) or not 1 <= len(wording.strip()) <= 100:
+            rejected.append({"index": index, "reason": "invalid_length"})
+            continue
+        wording = wording.strip()
+        if wording == script[index]["text"]:
+            continue
+        ids = script[index].get("fact_ids", [script[index]["fact_id"]])
+        basis = "；".join(by_id[identifier] for identifier in ids)
+        if not semantic_surface_guard(wording, basis) or any(
+                marker in wording and marker not in basis for marker in '“”‘’"'):
+            rejected.append({"index": index, "reason": "surface_guard_failed"})
+            continue
+        if rewrite_supported_by_fact(wording, basis):
+            output[index]["text"] = wording
+            changed.append(index)
+        else:
+            pending.append((index, wording, basis))
+    if pending:
+        verdict = model_json(
+            "你是独立的新闻逐句核查员。每条候选句必须完全由该条已核实事实直接支持，"
+            "逐项核查人物或指代、比赛局次、比分、时间、统计口径、结果及任何因果关系。"
+            "允许上文明确的人物指代与无新事实的自然衔接；如果有含混指代或省略了"
+            "该句唯一的重要结果，也判 false。新增引语、细节、评价一律 false。"
+            '仅返回 JSON：{"decisions":[{"index":0,"supported":true,"reason":"依据"}]}。',
+            {"context": [sentence["text"] for sentence in script],
+             "items": [{"index": index, "sentence": wording, "verified_facts": basis}
+                       for index, wording, basis in pending]},
+        )
+        decisions = {item.get("index"): item for item in verdict.get("decisions", [])
+                     if isinstance(item, dict) and isinstance(item.get("index"), int)} if isinstance(verdict, dict) else {}
+        for index, wording, basis in pending:
+            decision = decisions.get(index, {})
+            if decision.get("supported") is True:
+                output[index]["text"] = wording
+                output[index]["validation"] = semantic_certificate(
+                    wording, basis, str(decision.get("reason", "")))
+                changed.append(index)
+            else:
+                rejected.append({"index": index, "reason": "semantic_check_failed",
+                                 "verdict": decision})
+    return output, {"changed": sorted(changed), "rejected": rejected,
+                    "model_response": raw}
 
 
 def merge_repeated_lead(script: list[dict], by_id: dict[str, dict]) -> list[dict]:

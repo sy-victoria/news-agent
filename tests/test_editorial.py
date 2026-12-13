@@ -3,7 +3,8 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from news_agent.editorial import make_brief, write_from_brief, semantic_certificate, semantic_surface_guard
+from news_agent.editorial import (make_brief, write_from_brief, polish_checked_script,
+                                  semantic_certificate, semantic_surface_guard)
 from news_agent.episode import EpisodeStore
 
 
@@ -67,6 +68,33 @@ class EditorialTests(unittest.TestCase):
         self.assertFalse(semantic_surface_guard("樊振东扩大领先优势。", basis))
         self.assertFalse(semantic_surface_guard("樊振东以12比8获胜。", basis))
         self.assertTrue(semantic_surface_guard("第四局，樊振东以11比8获胜。", basis))
+
+    def test_final_polish_keeps_links_and_rejects_invented_score(self):
+        script = [{"text": self.facts[0]["fact"], "fact_id": "F1", "source_ids": ["S1", "S2"]},
+                  {"text": self.facts[1]["fact"], "fact_id": "F2", "source_ids": ["S1", "S3"]}]
+        with patch("news_agent.editorial.model_json", side_effect=[{"sentences": [
+            {"index": 0, "text": "8月4日，甲队以4比1战胜乙队。"},
+            {"index": 1, "text": "甲队也获得冠军。"}]},
+            {"decisions": [{"index": 1, "supported": True, "reason": "仅增加承接词"}]}]) as model:
+            polished, audit = polish_checked_script(script, self.facts)
+        self.assertEqual(polished[0], script[0])
+        self.assertEqual(polished[1]["text"], "甲队也获得冠军。")
+        self.assertEqual(polished[1]["fact_id"], "F2")
+        self.assertEqual(polished[1]["source_ids"], ["S1", "S3"])
+        self.assertEqual(audit["changed"], [1])
+        self.assertEqual(model.call_count, 2)
+
+    def test_final_polish_requires_semantic_check_for_paraphrase(self):
+        script = [{"text": self.facts[0]["fact"], "fact_id": "F1", "source_ids": ["S1", "S2"]}]
+        candidate = "8月4日，甲队以3比1击败乙队。"
+        with patch("news_agent.editorial.model_json", side_effect=[
+            {"sentences": [{"index": 0, "text": candidate}]},
+            {"decisions": [{"index": 0, "supported": True, "reason": "同义改写"}]},
+        ]):
+            polished, audit = polish_checked_script(script, self.facts)
+        self.assertEqual(polished[0]["text"], candidate)
+        self.assertEqual(polished[0]["validation"]["mode"], "model_entailment")
+        self.assertEqual(audit["changed"], [0])
 
 
 if __name__ == "__main__":
