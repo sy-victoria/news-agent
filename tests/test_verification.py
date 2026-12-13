@@ -132,8 +132,9 @@ class VerificationTests(unittest.TestCase):
 
         lines = [{"text": "2024年地球经历了有记录以来最热的一年。"},
                  {"text": "2024年全球气温是自1850年以来最热的一年。"},
-                 {"text": "2024年全球陆地气温是有记录以来最热的一年。"}]
-        self.assertEqual(collapse_global_year_restatements(lines), lines[1:])
+                 {"text": "2024年全球陆地气温是有记录以来最热的一年。"},
+                 {"text": "2024年是自1850年以来最热的一年。"}]
+        self.assertEqual(collapse_global_year_restatements(lines), lines[1:3])
 
     def test_precursor_rain_cannot_be_attributed_to_later_storm(self):
         from news_agent.app import causal_attribution_supported
@@ -323,6 +324,22 @@ class VerificationTests(unittest.TestCase):
         result = trim_redundant_claims(lines, facts)
         self.assertEqual([line["fact_id"] for line in result], ["F1", "F2"])
         self.assertEqual(result[1]["source_ids"], ["S2"])
+
+    def test_composite_line_keeps_complete_verified_result(self):
+        from news_agent.app import trim_redundant_claims
+
+        facts = [
+            {"id": "F1", "fact": "樊振东在男单决赛中以4比1战胜莫雷加德", "evidence": [
+                {"source_id": "S1", "stance": "supports"}]},
+            {"id": "F2", "fact": "樊振东在男单决赛中以4比1战胜莫雷加德，赢得金牌", "evidence": [
+                {"source_id": "S2", "stance": "supports"}]},
+        ]
+        line = {"text": "樊振东在男单决赛中以4比1战胜莫雷加德，赢得金牌。",
+                "fact_id": "F1", "fact_ids": ["F1", "F2"], "source_ids": ["S1", "S2"]}
+        result = trim_redundant_claims([line], facts)
+        self.assertEqual([item["fact_id"] for item in result], ["F2"])
+        self.assertIn("赢得金牌", result[0]["text"])
+        self.assertEqual(result[0]["source_ids"], ["S2"])
 
     def test_final_match_result_leads_round_recap(self):
         from news_agent.app import lead_with_result

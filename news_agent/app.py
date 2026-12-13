@@ -239,8 +239,7 @@ def causal_attribution_supported(statement: str, quote: str) -> bool:
 def warmest_global_year(text: str) -> str | None:
     """Identify an unqualified annual global record without conflating submetrics."""
     year = re.search(r"(20\d{2})年", text)
-    if (not year or not re.search(r"全球|地球|世界", text)
-            or not re.search(r"最热|最暖", text)
+    if (not year or not re.search(r"最热|最暖", text)
             or not re.search(r"有记录以来|自\d{4}年以来", text)
             or re.search(r"\d{1,2}月|陆地|海洋|海面|地区|国家", text)):
         return None
@@ -665,6 +664,12 @@ def trim_redundant_claims(sentences: list[dict], approved: list[dict]) -> list[d
         kept = []
         for claim_id in ids:
             fact = by_id[claim_id]["fact"]
+            # Prefer a checked composite fact over a shorter fact it contains.
+            # Otherwise "won 4-1 and took gold" collapses to "won 4-1"
+            # and the gold medal is awkwardly reintroduced in another line.
+            if any(fact in by_id[other]["fact"] and len(by_id[other]["fact"]) > len(fact)
+                   for other in ids if other != claim_id):
+                continue
             scores = game_results(fact)
             process = bool(re.search(r"平后|领先后|连得|暂停|反手|正手|追至", fact))
             if scores and scores <= seen_scores and not process:
