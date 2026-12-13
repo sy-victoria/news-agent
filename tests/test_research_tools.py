@@ -9,7 +9,8 @@ from pathlib import Path
 from threading import Thread
 from unittest.mock import Mock, patch
 
-from news_agent.research_tools import (article_text_is_access_challenge, capture_user_file, extract_article, navigate_selenium,
+from news_agent.research_tools import (article_text_is_access_challenge, article_text_is_javascript_shell,
+                                       capture_user_file, extract_article, navigate_selenium,
                                        news_search, read_passages, require_public_url)
 from open_deep_research.utils import get_all_tools
 
@@ -40,6 +41,11 @@ class ResearchToolTests(unittest.TestCase):
             "Access denied. Verify you are human before continuing.", "403 Forbidden"))
         self.assertFalse(article_text_is_access_challenge(
             "The response team continued rescue operations after the earthquake.", "Official update"))
+
+    def test_javascript_shell_marker_only_applies_at_the_start_of_extracted_text(self):
+        self.assertTrue(article_text_is_javascript_shell("This page requires JavaScript to continue."))
+        self.assertFalse(article_text_is_javascript_shell(
+            "The report describes the response. " * 30 + "This site supports most recent browsers."))
 
     def test_browser_timeout_keeps_only_a_loaded_public_article(self):
         try:

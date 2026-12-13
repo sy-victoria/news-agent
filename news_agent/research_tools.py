@@ -262,6 +262,11 @@ def article_text_is_access_challenge(text: str, title: str = "") -> bool:
         "request blocked", "automated requests", "unusual traffic", "captcha"))
 
 
+def article_text_is_javascript_shell(text: str) -> bool:
+    leading_text = text[:500].casefold()
+    return "requires javascript" in leading_text or "supports most recent browsers" in leading_text
+
+
 def extract_article(url: str) -> dict:
     require_public_url(url)
     response = requests.get(url, timeout=20, headers={"User-Agent": "news-agent/0.2"}, allow_redirects=False)
@@ -300,8 +305,7 @@ def extract_article(url: str) -> dict:
     article = trafilatura.extract(html, output_format="json", with_metadata=True, include_tables=True)
     extracted = json.loads(article) if article else {}
     extracted_text = extracted.get("text", "")
-    js_shell = ("requires Javascript" in extracted_text or
-                "supports most recent browsers" in extracted_text)
+    js_shell = article_text_is_javascript_shell(extracted_text)
     if (not article or len(extracted_text) < 80 or js_shell) and not status_fallback:
         html, response_url, screenshot, extraction_method = capture_browser_article(url)
         article = trafilatura.extract(html, output_format="json", with_metadata=True, include_tables=True)
@@ -309,8 +313,7 @@ def extract_article(url: str) -> dict:
         extracted_text = extracted.get("text", "")
     if article_text_is_access_challenge(extracted_text, extracted.get("title") or ""):
         raise ValueError("Browser fallback returned an access challenge, not an article")
-    js_shell = ("requires Javascript" in extracted_text or
-                "supports most recent browsers" in extracted_text)
+    js_shell = article_text_is_javascript_shell(extracted_text)
     if not article or (status_fallback and len(extracted_text) < 80) or js_shell:
         raise ValueError("Browser fallback did not produce a substantive article body")
     if urlparse(response_url).hostname == 'news.google.com':
