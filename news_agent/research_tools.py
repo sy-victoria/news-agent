@@ -339,9 +339,10 @@ def capture_usgs_geojson(response: requests.Response, url: str) -> dict:
     source_id = hashlib.sha256((url + digest).encode()).hexdigest()[:16]
     root = evidence_dir()
     root.mkdir(parents=True, exist_ok=True)
-    (root / f"{source_id}.html").write_text(
-        "<html><meta charset='utf-8'><article><h1>USGS GeoJSON record (structured data, not webpage screenshot)</h1>" +
-        "".join("<p>" + html_module.escape(p) + "</p>" for p in paragraphs) + "</article></html>", encoding="utf-8")
+    html = ("<html><meta charset='utf-8'><article><h1>USGS GeoJSON record (structured data, not webpage screenshot)</h1>" +
+            "".join("<p>" + html_module.escape(p) + "</p>" for p in paragraphs) + "</article></html>")
+    (root / f"{source_id}.html").write_text(html, encoding="utf-8")
+    html_digest = hashlib.sha256(html.encode("utf-8")).hexdigest()
     (root / f"{source_id}.json.raw").write_bytes(raw)
     image = Image.new("RGB", (1920, 1080), "white")
     draw = ImageDraw.Draw(image)
@@ -358,7 +359,7 @@ def capture_usgs_geojson(response: requests.Response, url: str) -> dict:
     snapshot = {"id": source_id, "requested_url": url, "url": url, "title": props.get("title") or place,
                 "publisher": "U.S. Geological Survey", "published": timestamp,
                 "retrieved": datetime.now(timezone.utc).isoformat(), "method": "usgs_geojson",
-                "snapshot_sha256": digest, "reviewed": reviewed,
+                "snapshot_hash": html_digest, "raw_response_sha256": digest, "reviewed": reviewed,
                 "paragraphs": [{"id": f"P{i}", "text": text} for i, text in enumerate(paragraphs, 1)]}
     (root / f"{source_id}.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
     return snapshot
