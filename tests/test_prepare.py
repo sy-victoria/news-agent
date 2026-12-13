@@ -6,11 +6,26 @@ from pathlib import Path
 from unittest.mock import patch
 
 from news_agent.episode import EpisodeStore
-from news_agent.app import common_ground_claims, extract_claims, paired_passages, stage_supported, verify
+from news_agent.app import batch_source_evidence, common_ground_claims, extract_claims, paired_passages, stage_supported, verify
 from news_agent.prepare import MAX_SOURCE_CONTEXT_CHARS, model_source_text, prepare_episode
 
 
 class PrepareTests(unittest.TestCase):
+    def test_batch_matching_keeps_claim_ids_and_rejects_invented_quotes(self):
+        source = {"id": "S1", "url": "https://example.org/report",
+                  "text": "The report says 2024 was the warmest year on record."}
+        claims = [{"fact": "2024年是有记录以来最热的一年", "evidence": []},
+                  {"fact": "2023年是有记录以来最热的一年", "evidence": []}]
+        response = {"evidence": [
+            {"id": "C1", "quote": source["text"], "stance": "supports", "origin": "agency"},
+            {"id": "C2", "quote": "fabricated", "stance": "supports", "origin": "agency"},
+        ]}
+        with patch("news_agent.app.model_json", return_value=response) as model:
+            batch_source_evidence(source, claims, batch_size=2)
+        self.assertEqual(model.call_count, 1)
+        self.assertEqual(len(claims[0]["evidence"]), 1)
+        self.assertEqual(claims[1]["evidence"], [])
+
     def test_common_ground_requires_literal_support_in_both_sources(self):
         sources = [
             {"url": "https://a.example/report", "text": "The 2024 reading exceeded the 2023 record."},

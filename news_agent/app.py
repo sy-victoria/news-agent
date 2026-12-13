@@ -204,6 +204,56 @@ def contradiction_scope_compatible(statement: str, quote: str) -> bool:
     return True
 
 
+def validated_finding(claim: dict, source: dict, finding: dict) -> dict | None:
+    if not isinstance(finding, dict):
+        return None
+    quote_text, origin, stance = (finding.get(key) for key in ("quote", "origin", "stance"))
+    if (stance not in ("supports", "contradicts")
+            or not isinstance(origin, str) or not origin.strip()
+            or not isinstance(quote_text, str) or len(quote_text.strip()) < 4
+            or quote_text not in source["text"]
+            or (stance == "contradicts" and not contradiction_scope_compatible(claim["fact"], quote_text))
+            or not stage_supported(claim["fact"], quote_text)):
+        return None
+    return {"source_id": source["id"], "quote": quote_text,
+            "stance": stance, "origin": origin.strip()}
+
+
+def batch_source_evidence(source: dict, claims: list[dict], batch_size: int = 4) -> None:
+    """Ask for several claim-to-passage matches in one bounded model call."""
+    source_context = {k: v for k, v in source.items() if k != "id"}
+    for offset in range(0, len(claims), batch_size):
+        batch = claims[offset:offset + batch_size]
+        findings = model_json(
+            "For each numbered Chinese claim, inspect ONLY this article. Return at most one "
+            "exact continuous quotation in the article's original language if it directly "
+            "supports or explicitly contradicts the WHOLE claim. Omit unrelated or partial "
+            "matches. Keep dates, measures, units, baselines and event stages distinct. "
+            "For origin, name the original observing organization or reporter; a reprint "
+            "must name the original cited source. Return only JSON "
+            '{"evidence":[{"id":"C1","quote":"exact excerpt","stance":"supports|contradicts","origin":"name"}]}.',
+            {"source": source_context, "claims": [
+                {"id": f"C{index}", "fact": claim["fact"]}
+                for index, claim in enumerate(batch, 1)]})
+        items = findings.get("evidence", [])
+        if not isinstance(items, list):
+            continue
+        accepted = set()
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            identifier = item.get("id")
+            if not isinstance(identifier, str) or not re.fullmatch(r"C[1-9]\d*", identifier):
+                continue
+            index = int(identifier[1:]) - 1
+            if index < 0 or index >= len(batch) or index in accepted:
+                continue
+            evidence = validated_finding(batch[index], source, item)
+            if evidence is not None:
+                batch[index]["evidence"].append(evidence)
+                accepted.add(index)
+
+
 def extract_claims(sources: list[dict], topic: str = "", already_covered: list[str] | None = None) -> list[dict]:
     already_covered = already_covered or []
     result = model_json("你是中文新闻编辑。通读资料，列出最多28个值得单独核查的中文事实句，"
@@ -236,7 +286,13 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
     if not claims:
         return []
+    batch_size = int(os.environ.get("NEWS_AGENT_EVIDENCE_BATCH_SIZE", "4")) if topic else 1
+    if not 1 <= batch_size <= 8:
+        raise ValueError("Evidence batch size must be between 1 and 8")
     for source in sources:
+        if batch_size > 1:
+            batch_source_evidence(source, claims, batch_size)
+            continue
         source_context = {k: v for k, v in source.items() if k != "id"}
         for claim in claims:
             findings = model_json("核对给定的唯一一个事实与这一篇原文。判断完整陈述是否由原文直接支持或明确反驳。"
@@ -246,21 +302,10 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
                 '反驳写 contradicts。没有直接证据返回 {"evidence":[]}。',
                 {"source": source_context, "claim": claim["fact"]})
             for finding in findings.get("evidence", []):
-                if not isinstance(finding, dict):
-                    continue
-                quote_text = finding.get("quote")
-                origin = finding.get("origin")
-                if (finding.get("stance") not in ("supports", "contradicts")
-                        or not isinstance(origin, str) or not origin.strip()
-                        or not isinstance(quote_text, str) or len(quote_text.strip()) < 4
-                        or quote_text not in source["text"]
-                        or (finding["stance"] == "contradicts" and not
-                            contradiction_scope_compatible(claim["fact"], quote_text))
-                        or not stage_supported(claim["fact"], quote_text)):
-                    continue
-                claim["evidence"].append({"source_id": source["id"], "quote": quote_text,
-                    "stance": finding["stance"], "origin": origin.strip()})
-                break
+                evidence = validated_finding(claim, source, finding)
+                if evidence is not None:
+                    claim["evidence"].append(evidence)
+                    break
     # Re-evaluate the proposed quotations in isolation. A copied quote about
     # the same event can be accurate yet completely irrelevant to the claim.
     pairs = [(claim, item) for claim in claims for item in claim["evidence"]]
