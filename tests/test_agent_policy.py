@@ -7,6 +7,7 @@ class AgentPolicyTests(unittest.TestCase):
     def test_topic_skill_and_conflict_direct_the_next_search(self):
         self.assertEqual(choose_skill("某地暴雨最新预警"), "public_safety")
         self.assertEqual(choose_skill("乒乓球男单决赛比分"), "sports")
+        self.assertEqual(choose_skill("2024年全球平均气温纪录"), "statistics")
         manifest = {"claims": [
             {"statement": "甲地已停课", "status": "verified"},
             {"statement": "甲地停课范围扩大", "status": "conflict"}],

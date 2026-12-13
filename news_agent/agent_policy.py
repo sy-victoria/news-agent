@@ -22,7 +22,7 @@ def choose_skill(topic: str) -> str:
         return "public_safety"
     if re.search(r"奥运|比赛|决赛|半决赛|冠军|比分|联赛|体育|乒乓球", topic):
         return "sports"
-    if re.search(r"统计|指数|增长率|同比|环比|GDP|人口|就业率|通胀", topic, re.I):
+    if re.search(r"统计|指数|增长率|同比|环比|GDP|人口|就业率|通胀|气温|温度|气候|碳排放|temperature|climate", topic, re.I):
         return "statistics"
     return "general"
 
