@@ -311,7 +311,7 @@ def extract_article(url: str) -> dict:
         raise ValueError("Browser fallback returned an access challenge, not an article")
     js_shell = ("requires Javascript" in extracted_text or
                 "supports most recent browsers" in extracted_text)
-    if not article or len(extracted_text) < 80 or js_shell:
+    if not article or (status_fallback and len(extracted_text) < 80) or js_shell:
         raise ValueError("Browser fallback did not produce a substantive article body")
     if urlparse(response_url).hostname == 'news.google.com':
         raise ValueError('Capture the original publisher URL before citing a Google News lead')
