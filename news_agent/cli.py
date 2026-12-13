@@ -15,6 +15,7 @@ from .corpus import validate_corpus, write_inventory
 from .jobs import JobStore, run_once
 from .episode import EpisodeStore
 from .production import render_revision
+from .replay import replay_captures
 from .research import run as run_research
 from .research_tools import capture_directory, extract_article, news_search
 
@@ -40,6 +41,12 @@ def parser() -> argparse.ArgumentParser:
     research.add_argument("--style", choices=["flash", "analysis"], default="flash")
     research.add_argument("--duration", type=int, default=90)
     research.add_argument("--search-api", choices=["none", "tavily", "openai"], default=None)
+
+    replay = commands.add_parser("replay-captures", help="Recheck saved article snapshots without refetching")
+    replay.add_argument("topic")
+    replay.add_argument("--capture-dir", action="append", type=Path, required=True)
+    replay.add_argument("--style", choices=["flash", "analysis"], default="flash")
+    replay.add_argument("--duration", type=int, default=90)
 
     render = commands.add_parser("render", help="Render a checked draft revision")
     render.add_argument("revision_id")
@@ -136,6 +143,12 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.command == "evaluate-set":
         summary = evaluate_set(arguments.manifest, arguments.output)
         print(json.dumps({key: value for key, value in summary.items() if key != "cases"}, ensure_ascii=False))
+        return 0
+    if arguments.command == "replay-captures":
+        result = replay_captures(arguments.topic, arguments.capture_dir,
+                                 arguments.runs_dir, arguments.style, arguments.duration)
+        print(json.dumps({key: value for key, value in result.items() if key != "research_gaps"},
+                         ensure_ascii=False))
         return 0
     if arguments.command in {"job-research", "job-render", "job-status", "job-cancel",
                              "job-retry", "job-worker"}:

@@ -148,6 +148,41 @@ def stage_supported(statement: str, quote: str) -> bool:
                for stage, alternatives in required.items() if stage in statement)
 
 
+def common_ground_claims(sources: list[dict], topic: str,
+                         already_covered: list[str] | None = None) -> list[str]:
+    """Propose claims anchored by literal excerpts from two distinct articles."""
+    proposed = []
+    for left, right in list(combinations(sources, 2))[:6]:
+        if left.get("url") == right.get("url"):
+            continue
+        excerpt_a, excerpt_b = left["text"][:6000], right["text"][:6000]
+        result = model_json(
+            "You are a bilingual news fact editor. Identify up to four distinct, atomic "
+            "facts directly stated by BOTH articles. Write the fact in Chinese and copy "
+            "one exact continuous excerpt from EACH article that supports the SAME "
+            "whole fact. Compare dates, subjects, units, baselines, and time periods. "
+            "Different agencies' estimates with different values are not a common "
+            "fact; a broad shared conclusion may be. Do not infer or combine partial "
+            "support. Omit facts already covered. Return only JSON "
+            '{"claims":[{"fact":"中文事实","quote_a":"exact text","quote_b":"exact text"}]}.',
+            {"topic": topic, "already_covered": [*(already_covered or []), *proposed],
+             "article_a": {"url": left.get("url"), "text": excerpt_a},
+             "article_b": {"url": right.get("url"), "text": excerpt_b}})
+        items = result.get("claims", [])
+        if not isinstance(items, list):
+            continue
+        for item in items[:4]:
+            if not isinstance(item, dict):
+                continue
+            fact, quote_a, quote_b = (item.get(key) for key in ("fact", "quote_a", "quote_b"))
+            if (isinstance(fact, str) and 8 <= len(fact.strip()) <= 200
+                    and isinstance(quote_a, str) and len(quote_a.strip()) >= 8
+                    and isinstance(quote_b, str) and len(quote_b.strip()) >= 8
+                    and quote_a in excerpt_a and quote_b in excerpt_b):
+                proposed.append(fact.strip())
+    return list(dict.fromkeys(proposed))
+
+
 def contradiction_scope_compatible(statement: str, quote: str) -> bool:
     """A different measure or baseline cannot directly refute a numeric claim."""
     claim, passage = statement.casefold(), quote.casefold()
@@ -180,21 +215,22 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
         "每句写明主体和动作；记者署名、电头、标题和图注标签本身不可成稿。"
         '返回 {"facts":["事实句","另一事实句"]}。',
         {"topic": topic, "sources": sources, "already_covered": already_covered})
+    common = common_ground_claims(sources, topic, already_covered) if topic and len(sources) >= 2 else []
     shared = []
-    for left, right in paired_passages(sources):
+    for left, right in paired_passages(sources, limit=8):
         proposal = model_json("为给定新闻主题提取最多三个具体而简短的中文事实句。只取两段报道共同明确支持的信息。"
             "同一阶段的开局比分、追平过程和最终比分是可分别核查的事实。"
             "每句只写一个动作或一个结果，写明主体。不一致或无交集时返回空数组。"
             "优先选择已有选题未涵盖的日期、人物、背景、过程和后续；同义改写不能作为新事实。"
-            '只返回 {"facts":["一句话"]}。', {"topic": topic, "already_covered": [*already_covered, *shared],
+            '只返回 {"facts":["一句话"]}。', {"topic": topic, "already_covered": [*already_covered, *common, *shared],
                                         "passage_a": left, "passage_b": right})
         proposed = proposal.get("facts", [proposal.get("fact")])
         if isinstance(proposed, list):
             shared.extend(fact.strip() for fact in proposed[:3] if isinstance(fact, str) and fact.strip())
     priority_context = [fact for fact in already_covered if re.search(
         r"20\d{2}年\s*\d{1,2}月\s*\d{1,2}日|首个|首次|首位", fact)][:4]
-    proposed = [*priority_context, *result.get("facts", []), *shared] if already_covered else [
-        *shared, *result.get("facts", [])]
+    proposed = [*priority_context, *common, *result.get("facts", []), *shared] if already_covered else [
+        *common, *shared, *result.get("facts", [])]
     statements = list(dict.fromkeys(text.strip() for text in proposed
                                     if isinstance(text, str) and text.strip()))[:28]
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]

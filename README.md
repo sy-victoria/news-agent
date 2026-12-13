@@ -97,6 +97,13 @@ python -m news_agent evaluate-set --manifest cases.json --output runs/evaluation
 
 `summary.json` 汇总偏好和编辑修改时间。`comparison.json` 保存方法对应关系、模型名和证据指纹；应在评分结束后再查看。现有样本只用于流程验证，达到计划中的 30 题覆盖和盲评目标仍需要实际采集与编辑评分。
 
+对固定来源进行模型改动复验时，可用 `replay-captures` 从已保存的多个采集目录复制 JSON、HTML 和截图，再生成新的证据版本。它不会重新访问网页，也不会替代正式新闻调查；`replay_inputs.json` 记录输入文件及哈希，重复 URL 和缺少截图的输入会被拒绝。
+
+```bash
+python -m news_agent --runs-dir runs/replay-01 replay-captures "新闻主题" \
+  --capture-dir runs/source-a --capture-dir runs/source-b --duration 60
+```
+
 正式评测集先用 `audit-corpus` 盘点已有证据版本，再人工选定事件。每例须填写唯一 `event_key`、`split`（`development` 或 `holdout`）、`category`、`revision_id`、`runs_dir`、`source_urls` 和审计得到的 `evidence_sha256`。`validate-corpus` 检查证据是否变化、事件是否重复、开发集与留出集是否复用同一来源 URL；正式集要求 18 个开发案例和 12 个留出案例，并覆盖体育、公共安全、统计三类。可用 `--pilot` 先验证少量案例。
 
 ```bash
