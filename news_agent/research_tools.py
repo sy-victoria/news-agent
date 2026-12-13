@@ -211,7 +211,9 @@ def extract_article(url: str) -> dict:
     response.raise_for_status()
     if response.is_redirect:
         raise ValueError("Too many redirects")
-    if urlparse(url).hostname == "earthquake.usgs.gov" and urlparse(url).path.endswith(".geojson"):
+    content_type = response.headers.get("Content-Type", "").lower()
+    if (urlparse(response.url or url).hostname == "earthquake.usgs.gov"
+            and ("json" in content_type or urlparse(url).path.endswith(".geojson"))):
         return capture_usgs_geojson(response, url)
     # requests defaults text/html without a charset to Latin-1. Decode the
     # original bytes so the page's BOM and HTML charset remain available.
