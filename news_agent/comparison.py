@@ -10,6 +10,7 @@ from pathlib import Path
 from .app import NARRATION_CHARS_PER_SECOND, check_script, draft
 from .editorial import editorial_draft
 from .episode import EpisodeStore
+from .corpus import evidence_fingerprint
 
 
 def compare_drafts(store: EpisodeStore, revision_id: str, output: Path,
@@ -29,10 +30,7 @@ def compare_drafts(store: EpisodeStore, revision_id: str, output: Path,
     result = {"topic": topic, "episode_id": episode_id, "revision_id": revision_id,
               "duration_seconds": duration, "style": style, "target_chars": target,
               "model": os.environ.get("OPENAI_MODEL", ""),
-              "evidence_sha256": hashlib.sha256(json.dumps(
-                  [{"id": item["ledger_claim_id"], "fact": item["fact"],
-                    "evidence": item["evidence"]} for item in approved],
-                  ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest(),
+              "evidence_sha256": evidence_fingerprint(store.connection, revision_id),
               "facts": [{"id": item["id"], "ledger_claim_id": item["ledger_claim_id"],
                          "fact": item["fact"]} for item in approved],
               "baseline": _summary(baseline), "editorial": _summary(editorial),

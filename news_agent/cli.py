@@ -11,6 +11,7 @@ from uuid import uuid4
 from .delivery import export_revision
 from .comparison import compare_drafts
 from .evaluation import evaluate_set
+from .corpus import validate_corpus, write_inventory
 from .jobs import JobStore, run_once
 from .episode import EpisodeStore
 from .production import render_revision
@@ -84,6 +85,12 @@ def parser() -> argparse.ArgumentParser:
     evaluate = commands.add_parser("evaluate-set", help="Run blinded A/B writing evaluation cases")
     evaluate.add_argument("--manifest", type=Path, required=True)
     evaluate.add_argument("--output", type=Path, required=True)
+    audit = commands.add_parser("audit-corpus", help="Inventory saved evidence revisions")
+    audit.add_argument("--root", type=Path, required=True)
+    audit.add_argument("--output", type=Path, required=True)
+    validate = commands.add_parser("validate-corpus", help="Check benchmark split and frozen evidence")
+    validate.add_argument("--manifest", type=Path, required=True)
+    validate.add_argument("--pilot", action="store_true", help="Allow fewer than 30 cases during development")
 
     submit_research = commands.add_parser("job-research", help="Queue a durable research task")
     submit_research.add_argument("topic")
@@ -113,6 +120,16 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = parser().parse_args(argv)
+    if arguments.command == "audit-corpus":
+        result = write_inventory(arguments.root, arguments.output)
+        print(json.dumps({key: value for key, value in result.items() if key != "records"}, ensure_ascii=False))
+        return 0
+    if arguments.command == "validate-corpus":
+        cases = json.loads(arguments.manifest.read_text(encoding="utf-8"))
+        result = validate_corpus(cases, strict=not arguments.pilot,
+                                 base_dir=arguments.manifest.parent)
+        print(json.dumps(result, ensure_ascii=False))
+        return 0
     if arguments.command == "evaluate-set":
         summary = evaluate_set(arguments.manifest, arguments.output)
         print(json.dumps({key: value for key, value in summary.items() if key != "cases"}, ensure_ascii=False))

@@ -1,0 +1,57 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from news_agent.corpus import inventory, validate_corpus
+from news_agent.episode import EpisodeStore
+
+
+class CorpusTests(unittest.TestCase):
+    def test_inventory_freezes_verified_evidence_and_rejects_drift(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            runs = root / "runs"
+            store = EpisodeStore(runs)
+            try:
+                episode, revision = store.new_episode("奥运决赛")
+                sources = []
+                for index in range(2):
+                    source = store.add_source(episode, {"url": f"https://site{index}.example/report",
+                        "paragraphs": [{"id": "P1", "text": "甲获得金牌，乙获得银牌，比赛于8月4日举行。"}]},
+                        root / f"site{index}.html", "digest")
+                    sources.append(source)
+                for fact in ("甲获得金牌", "乙获得银牌", "比赛于8月4日举行"):
+                    evidence = [{"source_id": source, "passage_id": "P1", "quote": fact,
+                                 "stance": "supports", "origin": f"site{index}"}
+                                for index, source in enumerate(sources)]
+                    store.add_claim(revision, fact, evidence, "two sources")
+            finally:
+                store.close()
+            record = inventory(root)[0]
+            self.assertTrue(record["candidate"])
+            self.assertEqual(record["verified_claims"], 3)
+            case = {"id": "sports_01", "event_key": "olympic_final_2024", "split": "development",
+                    "category": "sports", "runs_dir": str(runs), "revision_id": revision,
+                    "evidence_sha256": record["evidence_sha256"],
+                    "source_urls": record["source_urls"]}
+            self.assertEqual(validate_corpus([case], strict=False, base_dir=root)["cases"], 1)
+            with self.assertRaisesRegex(ValueError, "18 development"):
+                validate_corpus([case], strict=True, base_dir=root)
+            store = EpisodeStore(runs)
+            with store.connection:
+                store.connection.execute("""UPDATE claim SET statement='Changed' WHERE id=(
+                    SELECT id FROM claim WHERE revision_id=? LIMIT 1)""", (revision,))
+            store.close()
+            with self.assertRaisesRegex(ValueError, "Frozen evidence changed"):
+                validate_corpus([case], strict=False, base_dir=root)
+
+    def test_duplicate_event_rejected(self):
+        sample = {"id": "case_a", "event_key": "same_event", "split": "development",
+                  "category": "sports", "runs_dir": "runs/a", "revision_id": "r1",
+                  "evidence_sha256": "0" * 64, "source_urls": ["https://a", "https://b"]}
+        with self.assertRaisesRegex(ValueError, "event_key"):
+            validate_corpus([sample, {**sample, "id": "case_b"}], strict=False)
+
+
+if __name__ == "__main__":
+    unittest.main()

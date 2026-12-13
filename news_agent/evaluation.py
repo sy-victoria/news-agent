@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from .comparison import compare_drafts
+from .corpus import validate_corpus
 from .episode import EpisodeStore
 
 
@@ -13,6 +14,8 @@ def evaluate_set(manifest_path: Path, output: Path) -> dict:
     cases = json.loads(manifest_path.read_text(encoding="utf-8"))
     if not isinstance(cases, list) or not cases:
         raise ValueError("Evaluation manifest must be a nonempty JSON array")
+    if any(isinstance(case, dict) and "split" in case for case in cases):
+        validate_corpus(cases, strict=False, base_dir=manifest_path.parent)
     identifiers = [case.get("id") for case in cases if isinstance(case, dict)]
     if (len(identifiers) != len(cases) or any(not isinstance(i, str) or not i.isidentifier() for i in identifiers)
             or len(set(identifiers)) != len(identifiers)):
@@ -29,6 +32,8 @@ def evaluate_set(manifest_path: Path, output: Path) -> dict:
             comparison = json.loads(comparison_path.read_text(encoding="utf-8"))
             if comparison["revision_id"] != case["revision_id"]:
                 raise ValueError(f"Existing comparison does not match case {case['id']}")
+            if case.get("evidence_sha256") and comparison["evidence_sha256"] != case["evidence_sha256"]:
+                raise ValueError(f"Comparison evidence differs from frozen case {case['id']}")
         else:
             runs_dir = Path(case["runs_dir"])
             if not runs_dir.is_absolute():

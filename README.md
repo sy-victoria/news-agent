@@ -97,6 +97,14 @@ python -m news_agent evaluate-set --manifest cases.json --output runs/evaluation
 
 `summary.json` 汇总偏好和编辑修改时间。`comparison.json` 保存方法对应关系、模型名和证据指纹；应在评分结束后再查看。现有样本只用于流程验证，达到计划中的 30 题覆盖和盲评目标仍需要实际采集与编辑评分。
 
+正式评测集先用 `audit-corpus` 盘点已有证据版本，再人工选定事件。每例须填写唯一 `event_key`、`split`（`development` 或 `holdout`）、`category`、`revision_id`、`runs_dir`、`source_urls` 和审计得到的 `evidence_sha256`。`validate-corpus` 检查证据是否变化、事件是否重复、开发集与留出集是否复用同一来源 URL；正式集要求 18 个开发案例和 12 个留出案例，并覆盖体育、公共安全、统计三类。可用 `--pilot` 先验证少量案例。
+
+```bash
+python -m news_agent audit-corpus --root runs --output runs/corpus-inventory.json
+python -m news_agent validate-corpus --manifest cases.json --pilot
+python -m news_agent validate-corpus --manifest cases.json
+```
+
 编辑可以在私有 `review` 页面修改任意稿句。保存时系统核查新措辞并创建新版本；旧版本仍可追溯，新版本的稿句、镜头、音频、字幕及成片都要重新制作和审阅。模型语义核查的结果随稿句保存，最终仍由编辑逐句确认。
 
 ### 授权画面
