@@ -206,7 +206,7 @@ def polish_checked_script(script: list[dict], approved: list[dict]) -> tuple[lis
     prefixes = [re.match(r"^[\u3400-\u9fff]{2,4}在20\d{2}年[^，。]{4,40}?中", sentence["text"])
                 for sentence in script]
     for match in prefixes:
-        if match and sum(other and other.group() == match.group() for other in prefixes) > 1:
+        if match and sum(bool(other and other.group() == match.group()) for other in prefixes) > 1:
             if match.group() not in repeated_context:
                 repeated_context.append(match.group())
     raw = model_json(
