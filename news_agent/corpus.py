@@ -10,6 +10,7 @@ from collections import Counter
 from pathlib import Path
 
 from .agent_policy import choose_skill
+from .episode import independently_supported
 
 
 def evidence_fingerprint(connection: sqlite3.Connection, revision_id: str) -> str:
@@ -25,6 +26,31 @@ def evidence_fingerprint(connection: sqlite3.Connection, revision_id: str) -> st
                                      sort_keys=True).encode("utf-8")).hexdigest()
 
 
+def currently_supported_evidence(connection: sqlite3.Connection,
+                                 revision_id: str) -> tuple[list[str], set[str]]:
+    """Recheck saved claims under the current source-independence policy."""
+    accepted, urls = [], set()
+    claim_ids = [row[0] for row in connection.execute(
+        "SELECT id FROM claim WHERE revision_id=? AND status='verified'", (revision_id,))]
+    for claim_id in claim_ids:
+        rows = connection.execute("""SELECT evidence.source_id, evidence.stance,
+            evidence.origin, evidence.quote, passage.text, source.url
+            FROM evidence JOIN source ON source.id=evidence.source_id
+            JOIN passage ON passage.source_id=evidence.source_id
+                AND passage.id=evidence.passage_id
+            WHERE evidence.claim_id=?""", (claim_id,)).fetchall()
+        if any(row[1] == "contradicts" for row in rows):
+            continue
+        evidence = [{"source_id": row[0], "stance": row[1], "origin": row[2],
+                     "quote": row[3], "passage_text": row[4]}
+                    for row in rows if row[3] in row[4]]
+        source_urls = {row[0]: row[5] for row in rows}
+        if independently_supported(evidence, source_urls):
+            accepted.append(claim_id)
+            urls.update(row[5] for row in rows if row[1] == "supports")
+    return accepted, urls
+
+
 def inventory(root: Path) -> list[dict]:
     """Read existing episode databases without migrating or changing them."""
     records = []
@@ -38,12 +64,8 @@ def inventory(root: Path) -> list[dict]:
             for revision in revisions:
                 claims = connection.execute("""SELECT id, status FROM claim
                     WHERE revision_id=?""", (revision["id"],)).fetchall()
-                verified = [row["id"] for row in claims if row["status"] == "verified"]
-                urls = sorted({row["url"] for row in connection.execute("""SELECT source.url
-                    FROM source JOIN evidence ON source.id=evidence.source_id
-                    JOIN claim ON claim.id=evidence.claim_id
-                    WHERE claim.revision_id=? AND claim.status='verified'
-                    AND evidence.stance='supports'""", (revision["id"],))})
+                verified, current_urls = currently_supported_evidence(connection, revision["id"])
+                urls = sorted(current_urls)
                 sentences = connection.execute("""SELECT text FROM sentence
                     WHERE revision_id=? ORDER BY position""", (revision["id"],)).fetchall()
                 records.append({"runs_dir": str(database.parent.resolve()),
@@ -103,15 +125,9 @@ def validate_corpus(cases: list[dict], *, strict: bool = True,
                     WHERE revision.id=?""", (case["revision_id"],)).fetchone()
                 if revision is None:
                     raise ValueError(f"Unknown saved revision for {identifier}")
-                verified_count = connection.execute("""SELECT COUNT(*) FROM claim
-                    WHERE revision_id=? AND status='verified'""", (case["revision_id"],)).fetchone()[0]
-                if verified_count < 3:
+                verified, saved_urls = currently_supported_evidence(connection, case["revision_id"])
+                if len(verified) < 3:
                     raise ValueError(f"At least three verified claims required for {identifier}")
-                saved_urls = {row[0] for row in connection.execute("""SELECT DISTINCT source.url
-                    FROM source JOIN evidence ON source.id=evidence.source_id
-                    JOIN claim ON claim.id=evidence.claim_id
-                    WHERE claim.revision_id=? AND claim.status='verified'
-                    AND evidence.stance='supports'""", (case["revision_id"],))}
                 if set(urls) != saved_urls:
                     raise ValueError(f"Source URLs differ from saved evidence for {identifier}")
                 if evidence_fingerprint(connection, case["revision_id"]) != case["evidence_sha256"]:

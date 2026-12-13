@@ -59,6 +59,41 @@ class CorpusTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "event_key"):
             validate_corpus([sample, {**sample, "id": "case_b"}], strict=False)
 
+    def test_stale_verified_rows_do_not_bypass_current_independence_policy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            runs = root / "runs"
+            store = EpisodeStore(runs)
+            try:
+                episode, revision = store.new_episode("storm")
+                source_ids = []
+                for index, url in enumerate(("https://www.ncei.noaa.gov/story",
+                                             "https://www.weather.gov/story")):
+                    source_ids.append(store.add_source(episode, {
+                        "url": url, "paragraphs": [{"id": "P1", "text": "Storm reached coast."}]},
+                        root / f"source{index}.html", "digest"))
+                for number in range(3):
+                    store.add_claim(revision, f"Storm fact {number}", [
+                        {"source_id": source_id, "passage_id": "P1",
+                         "quote": "Storm reached coast.", "stance": "supports",
+                         "origin": origin}
+                        for source_id, origin in zip(source_ids, ("NCEI", "NWS"))], "reason")
+                with store.connection:
+                    store.connection.execute("UPDATE claim SET status='verified' WHERE revision_id=?",
+                                             (revision,))
+            finally:
+                store.close()
+            record = inventory(root)[0]
+            self.assertEqual(record["verified_claims"], 0)
+            self.assertFalse(record["candidate"])
+            case = {"id": "storm_case", "event_key": "storm_event", "split": "development",
+                    "category": "public_safety", "runs_dir": str(runs),
+                    "revision_id": revision, "evidence_sha256": record["evidence_sha256"],
+                    "source_urls": ["https://www.ncei.noaa.gov/story",
+                                    "https://www.weather.gov/story"]}
+            with self.assertRaisesRegex(ValueError, "three verified claims"):
+                validate_corpus([case], strict=False, base_dir=root)
+
 
 if __name__ == "__main__":
     unittest.main()
