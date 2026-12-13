@@ -18,7 +18,7 @@ SKILLS = {
 
 
 def choose_skill(topic: str) -> str:
-    if re.search(r"暴雨|洪水|地震|台风|火灾|事故|预警|应急|灾害|停课|疏散", topic):
+    if re.search(r"暴雨|洪水|洪灾|洪涝|地震|台风|飓风|风暴|火灾|山火|事故|坍塌|预警|应急|灾害|停课|疏散", topic):
         return "public_safety"
     if re.search(r"奥运|比赛|决赛|半决赛|冠军|比分|联赛|体育|乒乓球", topic):
         return "sports"

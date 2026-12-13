@@ -135,6 +135,27 @@ class VerificationTests(unittest.TestCase):
                  {"text": "2024年全球陆地气温是有记录以来最热的一年。"}]
         self.assertEqual(collapse_global_year_restatements(lines), lines[1:])
 
+    def test_precursor_rain_cannot_be_attributed_to_later_storm(self):
+        from news_agent.app import causal_attribution_supported
+
+        claim = "飓风海伦妮在9月25日开始向南部阿巴拉契亚地区带来强降雨"
+        self.assertFalse(causal_attribution_supported(
+            claim, "Heavy rainfall began on September 25, associated with a slow-moving front."))
+        self.assertFalse(causal_attribution_supported(
+            claim, "A predecessor rain event and then the main storm system brought heavy precipitation."))
+        self.assertTrue(causal_attribution_supported(
+            "飓风海伦妮在佛罗里达州登陆", "Helene made landfall in Florida."))
+        quotes = ["Heavy rainfall began on September 25, associated with a slow-moving front.",
+                  "A predecessor rain event and then the main storm system brought heavy precipitation."]
+        sources = [{"id": f"S{index}", "url": url, "text": quote}
+                   for index, (url, quote) in enumerate(zip(
+                       ["https://www.weather.gov/report", "https://science.nasa.gov/report"],
+                       quotes), 1)]
+        fact = {"fact": claim, "evidence": [
+            {"source_id": f"S{index}", "quote": quote, "stance": "supports", "origin": origin}
+            for index, (quote, origin) in enumerate(zip(quotes, ["NWS", "NASA"]), 1)]}
+        self.assertEqual(verify([fact], sources)[0]["status"], "unverified")
+
     @patch("news_agent.app.model_json", return_value={"decisions": [{"index": 0, "supported": False}]})
     def test_unsupported_script_sentence_removed(self, _model):
         sentence = {"text": "新增的事实。", "fact_id": "F1"}

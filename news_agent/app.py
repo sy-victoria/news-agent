@@ -226,6 +226,16 @@ def contradiction_scope_compatible(statement: str, quote: str) -> bool:
     return True
 
 
+def causal_attribution_supported(statement: str, quote: str) -> bool:
+    """Do not assign precursor effects to a later named event from one quote."""
+    starts_effect = ("开始" in statement and
+                     any(term in statement for term in ("导致", "造成", "带来", "引发")))
+    precursor = re.search(
+        r"predecessor|precursor|slow-moving front|stalled front|先行|先前|前期|前置天气",
+        quote.casefold())
+    return not (starts_effect and precursor)
+
+
 def warmest_global_year(text: str) -> str | None:
     """Identify an unqualified annual global record without conflating submetrics."""
     year = re.search(r"(20\d{2})年", text)
@@ -264,6 +274,7 @@ def validated_finding(claim: dict, source: dict, finding: dict) -> dict | None:
             or not isinstance(origin, str) or not origin.strip()
             or not isinstance(quote_text, str) or len(quote_text.strip()) < 4
             or quote_text not in source["text"]
+            or not causal_attribution_supported(claim["fact"], quote_text)
             or (stance == "contradicts" and not contradiction_scope_compatible(claim["fact"], quote_text))
             or not stage_supported(claim["fact"], quote_text)):
         return None
@@ -394,6 +405,7 @@ def verify(claims: list[dict], sources: list[dict]) -> list[dict]:
             source = by_id.get(item.get("source_id"))
             quote_text = item.get("quote", "").strip()
             if (not source or len(quote_text) < 4 or quote_text not in source["text"]
+                    or not causal_attribution_supported(claim["fact"], quote_text)
                     or not stage_supported(claim["fact"], quote_text)
                     or (item.get("stance") == "contradicts" and not
                         contradiction_scope_compatible(claim["fact"], quote_text))):
