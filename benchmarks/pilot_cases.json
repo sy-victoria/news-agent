@@ -1,0 +1,39 @@
+[
+  {
+    "id": "sports_paris_2024",
+    "event_key": "paris_2024_table_tennis_mens_singles_final",
+    "split": "development",
+    "category": "sports",
+    "runs_dir": "../runs/paris-live14",
+    "revision_id": "27707ac01c9249a1aad09bc01565656a",
+    "evidence_sha256": "e1f38a60394cf00d1473ed447f7f20153aad60f94f203c9e664c8e99470b5aa4",
+    "source_urls": [
+      "https://paper.people.com.cn/rmrbhwb/html/2024-08/06/content_26073123.htm",
+      "https://sports.ycwb.com/2024-08/05/content_52847639.htm",
+      "https://szb.qzwb.com/qzwb/pc/cons/202408/05/content_94521.html",
+      "https://www.nbd.com.cn/articles/2024-08-04/3491852.html",
+      "https://www.sport.gov.cn/n4/n27894463/n27894392/c27970743/content.html",
+      "https://www.thepaper.cn/newsDetail_forward_28304996",
+      "https://www.thepaper.cn/newsDetail_forward_28308977",
+      "https://www.xinhuanet.com/sports/20240805/d478743b124d44eebb4b910df89a5eee/c.html"
+    ],
+    "duration": 90,
+    "style": "flash"
+  },
+  {
+    "id": "statistics_global_temperature_2024",
+    "event_key": "global_temperature_2024",
+    "split": "development",
+    "category": "statistics",
+    "runs_dir": "../runs/corpus-pilot-climate-batched",
+    "revision_id": "624fc95b358e467096866ec1765651ba",
+    "evidence_sha256": "e8783d37433875564aa23d18f99aea6631bdea962c67561b7bd189655341413d",
+    "source_urls": [
+      "https://berkeleyearth.org/global-temperature-report-for-2024/",
+      "https://science.nasa.gov/svs/2024-is-the-warmest-year-on-record-101/",
+      "https://www.ncei.noaa.gov/news/global-climate-202413"
+    ],
+    "duration": 60,
+    "style": "flash"
+  }
+]
