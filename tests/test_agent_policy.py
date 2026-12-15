@@ -1,7 +1,7 @@
 import unittest
 
 from news_agent.agent_policy import (assess_gaps, choose_skill, distinct_verified_statements,
-                                     evidence_score)
+                                     draft_gate, evidence_score)
 
 
 class AgentPolicyTests(unittest.TestCase):
@@ -54,6 +54,7 @@ class AgentPolicyTests(unittest.TestCase):
         self.assertEqual(gaps["verified_count"], 3)
         self.assertEqual(gaps["distinct_verified_count"], 2)
         self.assertTrue(gaps["needs_followup"])
+        self.assertFalse(draft_gate(gaps))
 
     def test_podium_medal_and_placing_wordings_are_one_fact(self):
         statements = ["Masai Russell以12.33秒获得金牌。",
@@ -72,6 +73,27 @@ class AgentPolicyTests(unittest.TestCase):
                       "2024年全球平均气温比20世纪基准值高出1.28摄氏度",
                       "2024年全球平均气温比1850-1900年基准值高出1.46摄氏度"]
         self.assertEqual(len(distinct_verified_statements(statements, "statistics")), 4)
+
+    def test_champion_title_needs_verified_champion_result(self):
+        statements = ["肯尼斯·贝德纳雷克以19.62秒获得银牌",
+                      "诺亚·莱尔斯以19.70秒获得铜牌",
+                      "特博戈的起跑反应时间为0.162秒",
+                      "贝德纳雷克的起跑反应时间为0.163秒"]
+        manifest = {"claims": [{"statement": text, "status": "verified"} for text in statements],
+                    "sentences": [{"text": "这些都是双源核实的事实。" * 30}]}
+        gaps = assess_gaps("巴黎奥运会男子200米决赛特博戈夺冠", manifest, 100)
+        self.assertEqual(gaps["distinct_verified_count"], 4)
+        self.assertFalse(gaps["core_result_verified"])
+        self.assertTrue(gaps["needs_followup"])
+        self.assertFalse(draft_gate(gaps))
+        manifest["claims"].append({"statement": "诺亚·莱尔斯夺冠", "status": "verified"})
+        wrong_winner = assess_gaps("巴黎奥运会男子200米决赛特博戈夺冠", manifest, 100)
+        self.assertFalse(wrong_winner["core_result_verified"])
+        manifest["claims"].append({"statement": "特博戈以19.46秒夺冠", "status": "verified"})
+        complete = assess_gaps("巴黎奥运会男子200米决赛特博戈夺冠", manifest, 100)
+        self.assertTrue(complete["core_result_verified"])
+        self.assertTrue(draft_gate(complete))
+        self.assertGreater(evidence_score(complete), evidence_score(gaps))
 
 
 if __name__ == "__main__":

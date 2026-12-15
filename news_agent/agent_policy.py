@@ -60,6 +60,17 @@ def distinct_verified_statements(statements: list[str], skill: str) -> list[str]
     return result
 
 
+def core_result_verified(topic: str, statements: list[str], skill: str) -> bool:
+    """A title about a sports champion needs a verified champion claim."""
+    if skill != "sports" or not re.search(r"夺冠|摘金|赢得金牌|获得冠军", topic):
+        return True
+    prefix = re.split(r"夺冠|摘金|赢得金牌|获得冠军", topic, maxsplit=1)[0]
+    subject = prefix.rsplit("决赛", 1)[-1] if "决赛" in prefix else prefix
+    named_subject = subject if re.fullmatch(r"[\u3400-\u9fff·]{2,5}", subject) else ""
+    return any(re.search(r"夺冠|摘金|金牌|冠军", statement)
+               and (not named_subject or named_subject in statement) for statement in statements)
+
+
 def assess_gaps(topic: str, manifest: dict, target_chars: int) -> dict:
     """Use the current evidence ledger, never the research model's free-form report."""
     verified = [claim for claim in manifest["claims"] if claim["status"] == "verified"]
@@ -68,7 +79,10 @@ def assess_gaps(topic: str, manifest: dict, target_chars: int) -> dict:
     chars = sum(len(sentence["text"]) for sentence in manifest["sentences"])
     skill = choose_skill(topic)
     distinct = distinct_verified_statements([claim["statement"] for claim in verified], skill)
+    core_result = core_result_verified(topic, [claim["statement"] for claim in verified], skill)
     missing = []
+    if not core_result:
+        missing.append("核实选题中的冠军结果；不要用反应时间、其他名次或背景替代导语")
     if len(distinct) < 3:
         missing.append("补足至少三条不同的、各有两条独立来源支持的核心事实")
     if conflicts:
@@ -80,9 +94,10 @@ def assess_gaps(topic: str, manifest: dict, target_chars: int) -> dict:
         missing.append("核实事件发生或官方发布的具体时间")
     if chars < target_chars:
         missing.append("查找已有报道中遗漏的独立、可核实过程或后续进展；不要重复同一结果")
-    needs_followup = len(distinct) < 3 or chars < target_chars or bool(conflicts)
+    needs_followup = not core_result or len(distinct) < 3 or chars < target_chars or bool(conflicts)
     return {"skill": skill, "skill_instruction": SKILLS[skill], "verified_count": len(verified),
             "distinct_verified_count": len(distinct),
+            "core_result_verified": core_result,
             "conflict_count": len(conflicts), "unverified_count": len(unverified),
             "script_chars": chars, "target_chars": target_chars, "missing": missing,
             "unresolved_claims": [claim["statement"] for claim in conflicts + unverified][:12],
@@ -90,10 +105,18 @@ def assess_gaps(topic: str, manifest: dict, target_chars: int) -> dict:
             "needs_followup": needs_followup}
 
 
-def evidence_score(gaps: dict) -> tuple[bool, bool, int, int, int]:
+def evidence_score(gaps: dict) -> tuple[bool, bool, bool, int, int, int]:
     """Select the revision closest to a usable draft without weakening the fact gate."""
     verified = gaps.get("distinct_verified_count", gaps["verified_count"])
     chars = gaps["script_chars"]
     target = gaps.get("target_chars", chars or 1)
-    return (verified >= 3, chars >= target, min(chars, target),
+    return (gaps.get("core_result_verified", True), verified >= 3,
+            chars >= target, min(chars, target),
             verified, -gaps["conflict_count"])
+
+
+def draft_gate(gaps: dict) -> bool:
+    """Keep a long script from passing without its core result or distinct facts."""
+    return (gaps.get("core_result_verified", True)
+            and gaps.get("distinct_verified_count", gaps["verified_count"]) >= 3
+            and gaps["script_chars"] >= gaps["target_chars"])

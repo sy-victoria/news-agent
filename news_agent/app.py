@@ -17,6 +17,7 @@ from xml.etree import ElementTree
 
 import requests
 from bs4 import BeautifulSoup
+from .agent_policy import choose_skill
 from .episode import independently_supported
 
 USER_AGENT = "news-agent/1.0 (research and attribution)"
@@ -410,13 +411,17 @@ def batch_source_evidence(source: dict, claims: list[dict], batch_size: int = 4)
 def extract_claims(sources: list[dict], topic: str = "", already_covered: list[str] | None = None,
                    focus_terms: set[str] | None = None) -> list[dict]:
     already_covered = already_covered or []
+    sports_priority = ("若选题是体育决赛，先把冠军及其决赛成绩写成一条可单独核查的事实；"
+                       "奖牌、纪录和国家首次夺金分别成句，不要把它们与冠军成绩合成一个断言。"
+                       "起跑反应时间等次要指标只能排在核心赛果之后。"
+                       if choose_skill(topic) == "sports" else "")
     result = model_json("你是中文新闻编辑。通读资料，列出最多28个值得单独核查的中文事实句，"
         "优先各篇独立报道共同提及的时间、地点和观测。各篇资料权重相同。"
         "覆盖事件结果、事发前背景和过程中的不同阶段及关键转折。"
         "特别检查准确日期、参与者或对手、首次达成的成就以及事件后续；已有稿件可能漏掉这些事实。"
         "同一比赛结果或同一局比分只提出一次，不得用改写凑数。"
         "日期、路径和机制分别成句，避免把多个断言拼在一起。"
-        "每句写明主体和动作；记者署名、电头、标题和图注标签本身不可成稿。"
+        "每句写明主体和动作；记者署名、电头、标题和图注标签本身不可成稿。" + sports_priority +
         '返回 {"facts":["事实句","另一事实句"]}。',
         {"topic": topic, "sources": sources, "already_covered": already_covered})
     common = (common_ground_claims(sources, topic, already_covered, focus_terms)

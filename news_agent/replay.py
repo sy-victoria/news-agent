@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 from uuid import uuid4
 
-from .agent_policy import assess_gaps
+from .agent_policy import assess_gaps, draft_gate
 from .app import NARRATION_CHARS_PER_SECOND
 from .episode import EpisodeStore, file_sha256
 from .prepare import prepare_episode
@@ -68,8 +68,9 @@ def replay_captures(topic: str, capture_dirs: list[Path], runs_dir: Path,
     target_chars = round(duration * NARRATION_CHARS_PER_SECOND)
     gaps = assess_gaps(topic, manifest, target_chars)
     chars = gaps["script_chars"]
-    status = "awaiting_review" if chars >= target_chars and gaps["verified_count"] >= 3 else (
-        "short_script_needs_research" if chars else "insufficient_evidence")
+    status = "awaiting_review" if draft_gate(gaps) else (
+        "short_script_needs_research" if chars and gaps["core_result_verified"]
+        and gaps["distinct_verified_count"] >= 3 else "insufficient_evidence")
     result = {"topic": topic, "status": status, "episode_id": episode_id,
               "revision_id": revision_id, "attempt_dir": str(attempt),
               "source_urls": [item["url"] for item in inputs],
