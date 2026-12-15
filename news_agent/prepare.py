@@ -40,6 +40,15 @@ def model_source_text(paragraphs: list[dict], terms: set[str] | None = None) -> 
         if used + len(text) + 1 <= min(3500, MAX_SOURCE_CONTEXT_CHARS):
             chosen.add(index)
             used += len(text) + 1
+    # Sports result pages often put the final after many heat and semi-final
+    # tables. Preserve the end of a long tabular page before ranking snippets.
+    table_rows = sum(text.startswith("|") and text.count("|") >= 4 for text in texts)
+    if len(texts) >= 40 and table_rows >= 20:
+        for index in range(max(0, len(texts) - 18), len(texts)):
+            text = texts[index]
+            if used + len(text) + 1 <= MAX_SOURCE_CONTEXT_CHARS:
+                chosen.add(index)
+                used += len(text) + 1
     ranked = sorted(range(len(texts)), key=lambda index: (
         -sum(1 for term in (terms or set())
              if re.search(rf"\b{re.escape(term)}\b", texts[index].casefold())), index))

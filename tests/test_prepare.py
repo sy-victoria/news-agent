@@ -71,6 +71,18 @@ class PrepareTests(unittest.TestCase):
         self.assertIn("Relevant detail.", selected)
         self.assertNotIn("Later section.", selected)
 
+    def test_long_result_page_keeps_final_after_heats(self):
+        paragraphs = [{"text": "Event: women's hurdles"}]
+        paragraphs += [{"text": f"| heat {i} | runner | 12.53 | " + "detail " * 35}
+                       for i in range(90)]
+        paragraphs += [{"text": "Final results — 10 August 2024"},
+                       {"text": "| 1 | Masai Russell | 12.33 |"},
+                       {"text": "| 2 | Cyréna Samba-Mayela | 12.34 |"}]
+        selected = model_source_text(paragraphs)
+        self.assertLessEqual(len(selected), MAX_SOURCE_CONTEXT_CHARS)
+        self.assertIn("Final results", selected)
+        self.assertIn("Masai Russell", selected)
+
     def test_focused_extraction_rechecks_prior_date_and_milestone(self):
         covered = ["2024年8月4日举行决赛", "这是甲职业生涯首个单打冠军", "甲以4比1获胜"]
         with patch("news_agent.app.model_json", return_value={"facts": []}):
