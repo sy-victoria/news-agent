@@ -46,6 +46,24 @@ class EditorialTests(unittest.TestCase):
         self.assertEqual([item["text"] for item in script], [texts[0], texts[2]])
         self.assertEqual(audit["polish"]["removed_restatements"], 1)
 
+    def test_editorial_deduplicates_record_after_pronoun_polish(self):
+        from news_agent.editorial import editorial_draft
+
+        facts = [{"id": "F1", "fact": "2024年是自1850年以来最热的一年。", "evidence": []},
+                 {"id": "F2", "fact": "2024年打破了2023年创下的全球气温记录。", "evidence": []},
+                 {"id": "F3", "fact": "2024年全球陆地表面是有记录以来最热的一年。", "evidence": []}]
+        lines = [{"text": fact["fact"], "fact_id": fact["id"], "fact_ids": [fact["id"]]}
+                 for fact in facts]
+        polished = [lines[0], {**lines[1], "text": "它打破了2023年创下的全球气温记录。"}, lines[2]]
+        with patch("news_agent.editorial.make_brief", return_value={"beats": []}), \
+             patch("news_agent.editorial.write_from_brief", return_value=(lines, {})), \
+             patch("news_agent.editorial.check_script", return_value=lines), \
+             patch("news_agent.editorial.merge_repeated_lead", side_effect=lambda script, _: script), \
+             patch("news_agent.editorial.polish_checked_script", return_value=(polished, {})):
+            script, audit = editorial_draft("2024年全球气温", "flash", 60, facts)
+        self.assertEqual([item["text"] for item in script], [polished[0]["text"], polished[2]["text"]])
+        self.assertEqual(audit["polish"]["removed_restatements"], 1)
+
     def setUp(self):
         self.facts = [
             {"id": "F1", "fact": "8月4日，甲队以3比1战胜乙队。", "evidence": [

@@ -197,7 +197,11 @@ def editorial_draft(topic: str, style: str, duration: int, approved: list[dict])
         seen_records = set()
         unique_script = []
         for sentence in script:
-            key = distinct_fact_key(sentence["text"], "statistics")
+            # Polishing can replace the year with a pronoun. Use the linked,
+            # verified facts so that equivalent records remain identifiable.
+            keys = {distinct_fact_key(by_id[identifier]["fact"], "statistics")
+                    for identifier in sentence.get("fact_ids", [sentence["fact_id"]])}
+            key = next(iter(keys)) if len(keys) == 1 else ""
             if key.startswith("annual-global-temperature-record:"):
                 if key in seen_records:
                     continue
