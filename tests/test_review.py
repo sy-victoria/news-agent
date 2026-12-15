@@ -15,6 +15,9 @@ from news_agent.review import app
 class ReviewTests(unittest.TestCase):
     def test_web_dashboard_creates_and_displays_research_job(self):
         with tempfile.TemporaryDirectory() as folder:
+            store = EpisodeStore(Path(folder))
+            _episode_id, revision_id = store.new_episode("已有新闻稿")
+            store.close()
             with patch.dict(os.environ, {"NEWS_AGENT_RUNS_DIR": folder,
                                       "NEWS_AGENT_REVIEW_USER": "editor",
                                       "NEWS_AGENT_REVIEW_PASSWORD": "secret"}):
@@ -24,6 +27,7 @@ class ReviewTests(unittest.TestCase):
                 dashboard = client.get("/", headers={"Authorization": auth})
                 self.assertEqual(dashboard.status_code, 200)
                 self.assertIn("创建新闻任务", dashboard.text)
+                self.assertIn(f"/revisions/{revision_id}", dashboard.text)
                 submitted = client.post("/start", headers={"Authorization": auth}, data={
                     "topic": "测试新闻事件", "urls": "https://example.org/a\nhttps://example.org/b",
                     "duration": "60", "style": "flash"}, follow_redirects=False)

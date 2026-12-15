@@ -92,6 +92,19 @@ def dashboard(_reviewer: str = Depends(authenticate)) -> str:
                     f'{safe(subject)}</a> <span class="status">{safe(job["status"])}</span>'
                     f'<div class="muted">{safe(job["kind"])} · {safe(job["created_at"])} · '
                     f'{safe(job["id"][:8])}</div></div>')
+    with opened_store() as store:
+        revisions = store.connection.execute(
+            """SELECT revision.id, revision.status, revision.created_at, episode.topic,
+                      (SELECT COUNT(*) FROM sentence WHERE sentence.revision_id=revision.id) AS sentence_count
+               FROM revision JOIN episode ON episode.id=revision.episode_id
+               ORDER BY revision.created_at DESC, revision.rowid DESC LIMIT 20"""
+        ).fetchall()
+    revision_rows = [
+        f'<div class="row"><a href="/revisions/{safe(item["id"])}">{safe(item["topic"])}</a> '
+        f'<span class="status">{safe(item["status"])}</span>'
+        f'<div class="muted">{safe(item["sentence_count"])} 句 · {safe(item["created_at"])} · '
+        f'{safe(item["id"][:8])}</div></div>' for item in revisions
+    ]
     body = ('<h1>新闻工作台</h1><p>从主题或来源链接启动调查，在任务完成后逐句审阅证据与视频。</p>'
             '<div class="grid"><section class="card"><h2>创建新闻任务</h2>'
             '<form method="post" action="/start"><label for="topic">新闻主题</label>'
@@ -105,7 +118,9 @@ def dashboard(_reviewer: str = Depends(authenticate)) -> str:
             '<option value="flash">快讯</option><option value="analysis">深度解读</option></select>'
             '<p class="muted">启动任务需要后台 worker 运行。来源仍需逐条核查。</p>'
             '<button type="submit">开始调查</button></form></section>'
-            '<section class="card"><h2>最近任务</h2>' + (''.join(rows) or '<p>还没有任务。</p>') + '</section></div>')
+            '<section class="card"><h2>最近任务</h2>' + (''.join(rows) or '<p>还没有任务。</p>') + '</section></div>'
+            '<section class="card"><h2>已有稿件与版本</h2>'
+            + (''.join(revision_rows) or '<p>还没有稿件。</p>') + '</section>')
     return page("工作台", body)
 
 
