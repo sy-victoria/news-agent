@@ -30,6 +30,14 @@ def choose_skill(topic: str) -> str:
 def distinct_fact_key(statement: str, skill: str) -> str:
     """Collapse repeated podium marks while retaining separate milestones."""
     normalized = re.sub(r"\W+", "", statement).casefold()
+    if skill == "statistics":
+        year = re.search(r"(20\d{2})年", statement)
+        annual_record = re.search(r"最热|最暖|打破.{0,16}纪录|打破.{0,16}记录", statement)
+        global_scope = (re.search(r"全球|地球", statement)
+                        or re.match(r"^20\d{2}年是自1850年以来最热", statement))
+        if (year and annual_record and global_scope
+                and not re.search(r"陆地|海洋|海面|国家|地区|\d+(?:\.\d+)?\s*(?:摄氏度|华氏度)", statement)):
+            return f"annual-global-temperature-record:{year[1]}"
     if skill != "sports" or re.search(r"首次|首位|连续|纪录|record|first", statement, re.I):
         return normalized
     athlete = re.search(r"[A-Za-zÀ-ÿ]+(?:[- ][A-Za-zÀ-ÿ]+)+", statement)

@@ -55,6 +55,15 @@ class AgentPolicyTests(unittest.TestCase):
         self.assertEqual(gaps["distinct_verified_count"], 2)
         self.assertTrue(gaps["needs_followup"])
 
+    def test_global_record_restatements_keep_distinct_baselines_and_land(self):
+        statements = ["2024年是自1850年以来最热的一年",
+                      "2024年地球经历了有记录以来最热的一年",
+                      "2024年的全球平均气温打破了2023年创下的纪录",
+                      "2024年全球陆地表面是自记录以来最热的一年",
+                      "2024年全球平均气温比20世纪基准值高出1.28摄氏度",
+                      "2024年全球平均气温比1850-1900年基准值高出1.46摄氏度"]
+        self.assertEqual(len(distinct_verified_statements(statements, "statistics")), 4)
+
 
 if __name__ == "__main__":
     unittest.main()

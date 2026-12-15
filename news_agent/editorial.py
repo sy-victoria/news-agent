@@ -12,6 +12,7 @@ import re
 from .app import (NARRATION_CHARS_PER_SECOND, check_script, collapse_contained_sentences,
                   collapse_duplicate_world_records, draft, model_json,
                   rewrite_supported_by_fact, same_match_result)
+from .agent_policy import choose_skill, distinct_fact_key
 
 
 GUARDED_WORDING = ("领先", "优势", "逆转", "扳平", "追平", "锁定胜局", "夺冠", "晋级",
@@ -192,6 +193,17 @@ def editorial_draft(topic: str, style: str, duration: int, approved: list[dict])
     script, polish_audit = polish_checked_script(script, approved)
     before_deduplication = len(script)
     script = collapse_duplicate_world_records(collapse_contained_sentences(script))
+    if choose_skill(topic) == "statistics":
+        seen_records = set()
+        unique_script = []
+        for sentence in script:
+            key = distinct_fact_key(sentence["text"], "statistics")
+            if key.startswith("annual-global-temperature-record:"):
+                if key in seen_records:
+                    continue
+                seen_records.add(key)
+            unique_script.append(sentence)
+        script = unique_script
     polish_audit["removed_restatements"] = before_deduplication - len(script)
     return script, {"brief": brief, "writing": audit,
                     "polish": polish_audit, "checked_sentences": script}
