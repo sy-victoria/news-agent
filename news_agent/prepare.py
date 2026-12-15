@@ -98,7 +98,8 @@ def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
                                  "publisher": snapshot.get("publisher") or "未知",
                                  "url": snapshot["url"], "published": snapshot.get("published") or "",
                                  "retrieved": snapshot.get("retrieved") or "",
-                                 "text": model_source_text(snapshot["paragraphs"], context_terms)})
+                                 "text": model_source_text(snapshot["paragraphs"], context_terms),
+                                 "passages": snapshot["paragraphs"]})
 
     facts = verify(extract_claims(research_sources, topic=topic,
                                   already_covered=already_covered,

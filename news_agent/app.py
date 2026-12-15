@@ -138,7 +138,34 @@ def paired_passages(sources: list[dict], limit: int = 16) -> list[tuple[str, str
     return result
 
 
-def stage_supported(statement: str, quote: str) -> bool:
+def final_table_row_supported(statement: str, quote: str, source: dict | None) -> bool:
+    """A result-table row must belong to the final before supporting a final claim."""
+    if "决赛" not in statement or not quote.lstrip().startswith("|") or not source:
+        return True
+    passages = source.get("passages")
+    if not passages:
+        return True
+    rows = [item["text"].strip() for item in passages]
+    matches = [index for index, row in enumerate(rows) if quote in row]
+    for index in matches:
+        previous = rows[:index]
+        headings = [(position, bool(re.match(r"^(?:FINAL\b|Final Round\b|决赛)", row, re.I)))
+                    for position, row in enumerate(previous) if re.match(
+                        r"^(?:FINAL\b|Final Round\b|决赛|SEMI[ -]?FINAL\b|Semi-Finals\b|"
+                        r"HEATS\b|Heat\s*[#\d]|Repechage\b|Round One\b|Round 1\b|"
+                        r"半决赛|预赛|复活赛)", row, re.I)]
+        if headings and headings[-1][1]:
+            return True
+        # Olympedia exports the final as the last dated table, while its HTML
+        # "Final Round" heading is absent from the extracted plain text.
+        dates = [position for position, row in enumerate(rows)
+                 if re.match(r"^\|\s*Date\s*\|", row, re.I)]
+        if dates and index > dates[-1] and len(rows) - dates[-1] <= 20:
+            return True
+    return False
+
+
+def stage_supported(statement: str, quote: str, source: dict | None = None) -> bool:
     required = {
         "半决赛": ("半决赛", "semifinal", "semi-final"),
         "1/4决赛": ("1/4决赛", "四分之一决赛", "quarterfinal", "quarter-final"),
@@ -146,8 +173,9 @@ def stage_supported(statement: str, quote: str) -> bool:
         "16强赛": ("16强", "十六强", "round of 16"),
         "32强赛": ("32强", "三十二强", "round of 32"),
     }
-    return all(any(term in quote.casefold() for term in alternatives)
-               for stage, alternatives in required.items() if stage in statement)
+    return (all(any(term in quote.casefold() for term in alternatives)
+                for stage, alternatives in required.items() if stage in statement)
+            and final_table_row_supported(statement, quote, source))
 
 
 def focused_source_excerpt(text: str, terms: set[str] | None, limit: int = 6000) -> str:
@@ -367,7 +395,7 @@ def validated_finding(claim: dict, source: dict, finding: dict) -> dict | None:
             or canonical_quote is None
             or not causal_attribution_supported(claim["fact"], quote_text)
             or (stance == "contradicts" and not contradiction_scope_compatible(claim["fact"], quote_text))
-            or not stage_supported(claim["fact"], quote_text)):
+            or not stage_supported(claim["fact"], quote_text, source)):
         return None
     return {"source_id": source["id"], "quote": canonical_quote,
             "stance": stance, "origin": origin.strip()}
@@ -375,7 +403,7 @@ def validated_finding(claim: dict, source: dict, finding: dict) -> dict | None:
 
 def batch_source_evidence(source: dict, claims: list[dict], batch_size: int = 4) -> None:
     """Ask for several claim-to-passage matches in one bounded model call."""
-    source_context = {k: v for k, v in source.items() if k != "id"}
+    source_context = {k: v for k, v in source.items() if k not in {"id", "passages"}}
     for offset in range(0, len(claims), batch_size):
         batch = claims[offset:offset + batch_size]
         findings = model_json(
@@ -411,6 +439,8 @@ def batch_source_evidence(source: dict, claims: list[dict], batch_size: int = 4)
 def extract_claims(sources: list[dict], topic: str = "", already_covered: list[str] | None = None,
                    focus_terms: set[str] | None = None) -> list[dict]:
     already_covered = already_covered or []
+    model_sources = [{key: value for key, value in source.items() if key != "passages"}
+                     for source in sources]
     sports_priority = ("若选题是体育决赛，先把冠军及其决赛成绩写成一条可单独核查的事实；"
                        "奖牌、纪录和国家首次夺金分别成句，不要把它们与冠军成绩合成一个断言。"
                        "起跑反应时间等次要指标只能排在核心赛果之后。"
@@ -423,7 +453,18 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
         "日期、路径和机制分别成句，避免把多个断言拼在一起。"
         "每句写明主体和动作；记者署名、电头、标题和图注标签本身不可成稿。" + sports_priority +
         '返回 {"facts":["事实句","另一事实句"]}。',
-        {"topic": topic, "sources": sources, "already_covered": already_covered})
+        {"topic": topic, "sources": model_sources, "already_covered": already_covered})
+    core = []
+    if choose_skill(topic) == "sports" and re.search(r"夺冠|摘金|赢得金牌|获得冠军", topic):
+        proposal = model_json(
+            "只提议选题中的冠军结果。如果至少两篇资料明确支持，写一句包含冠军姓名和决赛成绩的中文原子事实。"
+            "不要合并非洲纪录、世界纪录、历史首次、其他名次或反应时间；没有共同证据返回空数组。"
+            '仅返回 {"facts":["一句事实"]}。',
+            {"topic": topic, "sources": [{"url": source["url"],
+                                      "text": source["text"][:3500] + "\n" + source["text"][-3500:]}
+                                     for source in model_sources[:3]]})
+        if isinstance(proposal.get("facts"), list):
+            core = [fact for fact in proposal["facts"][:1] if isinstance(fact, str)]
     common = (common_ground_claims(sources, topic, already_covered, focus_terms)
               if topic and len(sources) >= 2 else [])
     shared = []
@@ -439,8 +480,8 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
             shared.extend(fact.strip() for fact in proposed[:3] if isinstance(fact, str) and fact.strip())
     priority_context = [fact for fact in already_covered if re.search(
         r"20\d{2}年\s*\d{1,2}月\s*\d{1,2}日|首个|首次|首位", fact)][:4]
-    proposed = [*priority_context, *common, *result.get("facts", []), *shared] if already_covered else [
-        *common, *shared, *result.get("facts", [])]
+    proposed = [*priority_context, *core, *common, *result.get("facts", []), *shared] if already_covered else [
+        *core, *common, *shared, *result.get("facts", [])]
     statements = list(dict.fromkeys(text.strip() for text in proposed
                                     if isinstance(text, str) and text.strip()))[:28]
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
@@ -453,7 +494,7 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
         if batch_size > 1:
             batch_source_evidence(source, claims, batch_size)
             continue
-        source_context = {k: v for k, v in source.items() if k != "id"}
+        source_context = {k: v for k, v in source.items() if k not in {"id", "passages"}}
         for claim in claims:
             findings = model_json("核对给定的唯一一个事实与这一篇原文。判断完整陈述是否由原文直接支持或明确反驳。"
                 "对有证据的事实给出一条原文同语言连续逐字引文，不翻译引文。跳过无关、部分支持和出处不明的项。"
@@ -501,7 +542,7 @@ def verify(claims: list[dict], sources: list[dict]) -> list[dict]:
             quote_text = item.get("quote", "").strip()
             if (not source or len(quote_text) < 4 or quote_text not in source["text"]
                     or not causal_attribution_supported(claim["fact"], quote_text)
-                    or not stage_supported(claim["fact"], quote_text)
+                     or not stage_supported(claim["fact"], quote_text, source)
                     or (item.get("stance") == "contradicts" and not
                         contradiction_scope_compatible(claim["fact"], quote_text))):
                 continue

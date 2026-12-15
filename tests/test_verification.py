@@ -5,6 +5,29 @@ from news_agent.app import verify, check_script
 
 
 class VerificationTests(unittest.TestCase):
+    def test_final_claim_rejects_matching_rows_from_other_rounds(self):
+        from news_agent.app import final_table_row_supported
+
+        heat_row = "| 5 | Tomáš NĚMEJC | CZE | 20.84 | 0.160 |"
+        watch = {"passages": [{"text": text} for text in [
+            "FINAL Wind +0.4", "| 1 | Letsile TEBOGO | BOT | 19.46 | 0.162 |",
+            "SEMI FINAL", "Repechage Round", "Heat 4 Wind +0.3", heat_row]]}
+        claim = "汤马斯·内梅茨在男子200米决赛中以20.84秒获得第5名"
+        self.assertFalse(final_table_row_supported(claim, heat_row, watch))
+        self.assertTrue(final_table_row_supported(
+            "特博戈在男子200米决赛中以19.46秒夺冠",
+            "| 1 | Letsile TEBOGO | BOT | 19.46 | 0.162 |", watch))
+
+        olympedia = {"passages": [{"text": text} for text in [
+            "| Date | 5 August 2024 |", "| 5 | Tomáš Němejc | CZE | 20.84 | 0.160 |",
+            "| Date | 8 August 2024 — 20:30 |", "| Pos | Lane | Competitor |",
+            "| 1 | Letsile Tebogo | BOT | 19.46 | 0.162 |"]]}
+        self.assertFalse(final_table_row_supported(
+            claim, "| 5 | Tomáš Němejc | CZE | 20.84 | 0.160 |", olympedia))
+        self.assertTrue(final_table_row_supported(
+            "特博戈在男子200米决赛中以19.46秒夺冠",
+            "| 1 | Letsile Tebogo | BOT | 19.46 | 0.162 |", olympedia))
+
     def test_recap_orders_date_and_game_process_before_result(self):
         from news_agent.app import lead_with_result
 
