@@ -40,7 +40,8 @@ def distinct_fact_key(statement: str, skill: str) -> str:
             return f"annual-global-temperature-record:{year[1]}"
     if skill != "sports" or re.search(r"首次|首位|连续|纪录|record|first", statement, re.I):
         return normalized
-    athlete = re.search(r"[A-Za-zÀ-ÿ]+(?:[- ][A-Za-zÀ-ÿ]+)+", statement)
+    athlete = (re.search(r"[A-Za-zÀ-ÿ]+(?:[- ][A-Za-zÀ-ÿ]+)+", statement)
+               or re.search(r"[\u3400-\u9fff]{1,4}(?:·[\u3400-\u9fff]{1,4})+", statement))
     time = re.search(r"(?<!\d)(\d+\.\d{2})\s*秒", statement)
     medal = re.search(r"金牌|银牌|铜牌|冠军|亚军|季军", statement)
     if athlete and time and medal:

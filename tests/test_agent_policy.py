@@ -65,6 +65,11 @@ class AgentPolicyTests(unittest.TestCase):
                       "Jasmine Camacho-Quinn以12.36秒获得季军。"]
         self.assertEqual(len(distinct_verified_statements(statements, "sports")), 3)
 
+    def test_transliterated_athlete_result_is_counted_once(self):
+        statements = ["诺亚·莱尔斯在男子200米决赛中获得铜牌，成绩为19.70秒。",
+                      "诺亚·莱尔斯在决赛中以19.70秒的成绩获得铜牌。"]
+        self.assertEqual(len(distinct_verified_statements(statements, "sports")), 1)
+
     def test_global_record_restatements_keep_distinct_baselines_and_land(self):
         statements = ["2024年是自1850年以来最热的一年",
                       "2024年地球经历了有记录以来最热的一年",
