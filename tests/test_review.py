@@ -35,6 +35,11 @@ class ReviewTests(unittest.TestCase):
                 job_id = submitted.headers["location"].split("/")[2]
                 job = client.get(f"/jobs/{job_id}", headers={"Authorization": auth}).json()
                 self.assertEqual(job["payload"]["urls"], ["https://example.org/a", "https://example.org/b"])
+                self.assertEqual(client.post("/start", headers={"Authorization": auth},
+                                             data={"urls": "https://example.org/source"},
+                                             follow_redirects=False).status_code, 303)
+                self.assertEqual(client.post("/start", headers={"Authorization": auth},
+                                             data={"topic": "", "urls": ""}).status_code, 422)
 
     def test_authentication_and_source_screenshot_gate(self):
         with tempfile.TemporaryDirectory() as folder:

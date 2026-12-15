@@ -7,6 +7,7 @@ import os
 import secrets
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, Form, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
@@ -94,7 +95,7 @@ def dashboard(_reviewer: str = Depends(authenticate)) -> str:
     body = ('<h1>新闻工作台</h1><p>从主题或来源链接启动调查，在任务完成后逐句审阅证据与视频。</p>'
             '<div class="grid"><section class="card"><h2>创建新闻任务</h2>'
             '<form method="post" action="/start"><label for="topic">新闻主题</label>'
-            '<input id="topic" name="topic" required maxlength="300" placeholder="例如：某地暴雨最新情况">'
+            '<input id="topic" name="topic" maxlength="300" placeholder="例如：某地暴雨最新情况；也可只填写下方链接">'
             '<label for="urls">来源链接（可选，每行一个）</label>'
             '<textarea id="urls" name="urls" placeholder="https://..."></textarea>'
             '<label for="duration">视频时长</label><select id="duration" name="duration">'
@@ -109,15 +110,19 @@ def dashboard(_reviewer: str = Depends(authenticate)) -> str:
 
 
 @app.post("/start")
-def start_from_form(topic: str = Form(), urls: str = Form(""), duration: int = Form(90),
+def start_from_form(topic: str = Form(""), urls: str = Form(""), duration: int = Form(90),
                     style: str = Form("flash"), _reviewer: str = Depends(authenticate)):
     links = [line.strip() for line in urls.splitlines() if line.strip()]
-    if not topic.strip() or len(topic) > 300 or len(links) > 12 or style not in {"flash", "analysis"}:
+    if ((not topic.strip() and not links) or len(topic) > 300 or len(links) > 12
+            or style not in {"flash", "analysis"}
+            or any(urlparse(link).scheme not in {"http", "https"} or not urlparse(link).netloc
+                   for link in links)):
         raise HTTPException(status_code=422, detail="Invalid topic, source links or style")
+    subject = topic.strip() or "根据所提供的新闻资料制作报道"
     queue = JobStore(Path(os.environ.get("NEWS_AGENT_RUNS_DIR", "runs")))
     try:
         try:
-            job_id = queue.submit("research", {"topic": topic.strip(), "urls": links,
+            job_id = queue.submit("research", {"topic": subject, "urls": links,
                                                "duration": duration, "style": style,
                                                "search_api": None})
         except ValueError as exc:
