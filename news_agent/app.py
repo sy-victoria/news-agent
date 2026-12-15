@@ -178,6 +178,15 @@ def stage_supported(statement: str, quote: str, source: dict | None = None) -> b
             and final_table_row_supported(statement, quote, source))
 
 
+def record_scope_supported(statement: str, quote: str) -> bool:
+    """A continental record cannot substantiate a world-record claim."""
+    if re.search(r"世界(?:纪|记)录|world record", statement, re.I):
+        return bool(re.search(r"世界(?:纪|记)录|\bworld record\b|\bWR\b", quote, re.I))
+    if re.search(r"非洲(?:纪|记)录|African record", statement, re.I):
+        return bool(re.search(r"非洲(?:纪|记)录|\bAfrican record\b|\bAR\b", quote, re.I))
+    return True
+
+
 def focused_source_excerpt(text: str, terms: set[str] | None, limit: int = 6000) -> str:
     """Keep matching passages even when an event appears late in a long report."""
     if len(text) <= limit:
@@ -395,7 +404,8 @@ def validated_finding(claim: dict, source: dict, finding: dict) -> dict | None:
             or canonical_quote is None
             or not causal_attribution_supported(claim["fact"], quote_text)
             or (stance == "contradicts" and not contradiction_scope_compatible(claim["fact"], quote_text))
-            or not stage_supported(claim["fact"], quote_text, source)):
+            or not stage_supported(claim["fact"], quote_text, source)
+            or not record_scope_supported(claim["fact"], quote_text)):
         return None
     return {"source_id": source["id"], "quote": canonical_quote,
             "stance": stance, "origin": origin.strip()}
@@ -543,6 +553,7 @@ def verify(claims: list[dict], sources: list[dict]) -> list[dict]:
             if (not source or len(quote_text) < 4 or quote_text not in source["text"]
                     or not causal_attribution_supported(claim["fact"], quote_text)
                      or not stage_supported(claim["fact"], quote_text, source)
+                     or not record_scope_supported(claim["fact"], quote_text)
                     or (item.get("stance") == "contradicts" and not
                         contradiction_scope_compatible(claim["fact"], quote_text))):
                 continue

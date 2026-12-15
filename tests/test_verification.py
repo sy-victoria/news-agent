@@ -5,6 +5,26 @@ from news_agent.app import verify, check_script
 
 
 class VerificationTests(unittest.TestCase):
+    def test_african_record_quote_cannot_verify_world_record(self):
+        from news_agent.app import record_scope_supported
+
+        african = "Tebogo took the gold medal in an African record time of 19.46."
+        result_row = "| 1 | Letsile TEBOGO | BOT | 19.46 AR | 0.162 |"
+        world_claim = "特博戈以19.46秒打破世界纪录"
+        self.assertFalse(record_scope_supported(world_claim, african))
+        self.assertFalse(record_scope_supported(world_claim, result_row))
+        self.assertTrue(record_scope_supported("特博戈以19.46秒打破非洲纪录", african))
+        self.assertTrue(record_scope_supported("特博戈以19.46秒打破非洲纪录", result_row))
+        self.assertTrue(record_scope_supported("悉尼打破世界纪录", "Sydney broke the world record."))
+        sources = [{"id": "S1", "publisher": "athletics.example", "url": "https://athletics.example/result",
+                    "text": result_row},
+                   {"id": "S2", "publisher": "archive.example", "url": "https://archive.example/story",
+                    "text": african}]
+        candidate = {"fact": world_claim, "evidence": [
+            {"source_id": "S1", "quote": result_row, "stance": "supports", "origin": "athletics.example"},
+            {"source_id": "S2", "quote": african, "stance": "supports", "origin": "archive.example"}]}
+        self.assertEqual(verify([candidate], sources)[0]["status"], "unverified")
+
     def test_final_claim_rejects_matching_rows_from_other_rounds(self):
         from news_agent.app import final_table_row_supported
 
