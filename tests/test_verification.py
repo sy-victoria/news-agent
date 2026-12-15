@@ -347,6 +347,15 @@ class VerificationTests(unittest.TestCase):
                  {"text": "第二局9比9平后甲连得2分"}]
         self.assertEqual(collapse_repeated_games(lines), [lines[0], lines[2]])
 
+    def test_repeated_world_record_mark_drops_without_losing_new_milestone(self):
+        from news_agent.app import collapse_duplicate_world_records
+
+        lines = [{"text": "悉尼以50.37秒刷新女子400米栏世界纪录。"},
+                 {"text": "这是悉尼第六次打破女子400米栏世界纪录。"},
+                 {"text": "悉尼以50.37秒夺金并打破世界纪录。"},
+                 {"text": "悉尼在决赛以50.37秒打破自己的世界纪录。"}]
+        self.assertEqual(collapse_duplicate_world_records(lines), [lines[1], lines[2]])
+
     def test_composite_line_drops_repeated_fact_not_new_process(self):
         from news_agent.app import trim_redundant_claims
 

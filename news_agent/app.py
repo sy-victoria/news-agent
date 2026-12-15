@@ -692,7 +692,27 @@ def finish_script(sentences: list[dict], approved: list[dict], target_chars: int
     sentences = collapse_repeated_awards(sentences)
     sentences = retain_key_context(sentences, approved)
     sentences = retain_earlier_round(sentences, approved)
-    return collapse_global_year_restatements(lead_with_result(collapse_repeated_games(sentences)))
+    return lead_with_result(collapse_duplicate_world_records(
+        collapse_global_year_restatements(collapse_repeated_games(sentences))))
+
+
+def collapse_duplicate_world_records(sentences: list[dict]) -> list[dict]:
+    """Avoid reading the same measured record repeatedly in one report."""
+    groups: dict[str, list[int]] = {}
+    for index, sentence in enumerate(sentences):
+        text = sentence["text"]
+        if "世界纪录" not in text or re.search(r"第[一二三四五六七八九十\d]+次|此前|原纪录", text):
+            continue
+        for value in set(re.findall(r"(?<!\d)\d+\.\d+(?!\d)", text)):
+            groups.setdefault(value, []).append(index)
+    remove: set[int] = set()
+    for indexes in groups.values():
+        if len(indexes) < 2:
+            continue
+        best = max(indexes, key=lambda i: (bool(re.search(r"金牌|夺金", sentences[i]["text"])),
+                                           len(sentences[i]["text"])))
+        remove.update(index for index in indexes if index != best)
+    return [sentence for index, sentence in enumerate(sentences) if index not in remove]
 
 
 def retain_key_context(sentences: list[dict], approved: list[dict]) -> list[dict]:
