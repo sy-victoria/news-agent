@@ -26,6 +26,22 @@ class AgentPolicyTests(unittest.TestCase):
         second["conflict_count"] = 0
         self.assertTrue(evidence_score(second) > evidence_score(first))
 
+    def test_followup_selects_usable_draft_and_stops_on_unrelated_unverified_claims(self):
+        short = {"verified_count": 7, "conflict_count": 0,
+                 "script_chars": 49, "target_chars": 228}
+        longer = {"verified_count": 5, "conflict_count": 0,
+                  "script_chars": 142, "target_chars": 228}
+        self.assertGreater(evidence_score(longer), evidence_score(short))
+        weak = {"verified_count": 2, "conflict_count": 0,
+                "script_chars": 228, "target_chars": 228}
+        self.assertGreater(evidence_score(longer), evidence_score(weak))
+        ready = {"claims": [{"status": "verified", "statement": f"2024年事实{i}"}
+                            for i in range(3)] + [{"status": "unverified", "statement": "未核实线索"}],
+                 "sentences": [{"text": "已核实事实。" * 23}]}
+        gaps = assess_gaps("体育决赛", ready, 100)
+        self.assertFalse(gaps["needs_followup"])
+        self.assertEqual(gaps["unverified_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -46,14 +46,19 @@ def assess_gaps(topic: str, manifest: dict, target_chars: int) -> dict:
         missing.append("核实事件发生或官方发布的具体时间")
     if chars < target_chars:
         missing.append("查找已有报道中遗漏的独立、可核实过程或后续进展；不要重复同一结果")
+    needs_followup = len(verified) < 3 or chars < target_chars or bool(conflicts)
     return {"skill": skill, "skill_instruction": SKILLS[skill], "verified_count": len(verified),
             "conflict_count": len(conflicts), "unverified_count": len(unverified),
             "script_chars": chars, "target_chars": target_chars, "missing": missing,
             "unresolved_claims": [claim["statement"] for claim in conflicts + unverified][:12],
             "covered_claims": [claim["statement"] for claim in verified][:16],
-            "needs_followup": bool(missing)}
+            "needs_followup": needs_followup}
 
 
-def evidence_score(gaps: dict) -> tuple[int, int, int]:
-    """Prefer more verified claims, fewer conflicts, then more non-duplicated script."""
-    return gaps["verified_count"], -gaps["conflict_count"], gaps["script_chars"]
+def evidence_score(gaps: dict) -> tuple[bool, bool, int, int, int]:
+    """Select the revision closest to a usable draft without weakening the fact gate."""
+    verified = gaps["verified_count"]
+    chars = gaps["script_chars"]
+    target = gaps.get("target_chars", chars or 1)
+    return (verified >= 3, chars >= target, min(chars, target),
+            verified, -gaps["conflict_count"])
