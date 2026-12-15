@@ -35,5 +35,24 @@
     ],
     "duration": 60,
     "style": "flash"
+  },
+  {
+    "id": "safety_myanmar_quake_2025",
+    "event_key": "myanmar_earthquake_2025",
+    "split": "development",
+    "category": "public_safety",
+    "runs_dir": "../runs/replay-myanmar-all-v9",
+    "revision_id": "2bcf77171f364bc9a6b1f7a41d4f0dca",
+    "evidence_sha256": "2687c40600bd1b0909005278253c837a16cbe2b09945127837753e90ca527958",
+    "source_urls": [
+      "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us7000pn9s&format=geojson",
+      "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us7000pn9z&format=geojson",
+      "https://www.tbsnews.net/world/myanmar-quake-death-toll-passes-1600-junta-lets-foreign-rescuers-1105066",
+      "https://www.who.int/southeastasia/news/detail/01-04-2025-who-response-mmr-eq25"
+    ],
+    "duration": 60,
+    "style": "flash",
+    "baseline_status": "short_script_needs_research",
+    "regression_focus": "source_quote_provenance_and_earthquake_magnitude_conflict"
   }
 ]
