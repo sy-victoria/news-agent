@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from decimal import Decimal, ROUND_CEILING
 from difflib import SequenceMatcher
 from itertools import combinations
 import json
@@ -207,6 +208,8 @@ def common_ground_claims(sources: list[dict], topic: str,
 
 def contradiction_scope_compatible(statement: str, quote: str) -> bool:
     """A different measure or baseline cannot directly refute a numeric claim."""
+    if rounded_track_time_is_same_result(statement, quote):
+        return False
     claim, passage = statement.casefold(), quote.casefold()
     # Different event timestamps are separate observations, not contradictions.
     clock = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)")
@@ -269,6 +272,33 @@ def contradiction_scope_compatible(statement: str, quote: str) -> bool:
             term in passage for term in ("纪录低温", "记录低温", "record cold")):
         return False
     return True
+
+
+def rounded_track_time_is_same_result(statement: str, quote: str) -> bool:
+    """A thousandth rounded up to a hundredth is not a conflicting finish time."""
+    if not re.search(r"栏|跑|田径", statement) or "秒" not in statement:
+        return False
+    names = re.findall(r"[A-Za-zÀ-ÿ]+(?:[- ][A-Za-zÀ-ÿ]+)+", statement)
+    if not names or not any(name.casefold() in quote.casefold() for name in names):
+        return False
+    ordinal = re.search(r"第([一二三四五六七八九十\d]+)名", statement)
+    row = re.match(r"\s*\|?\s*(\d+)\s*\|", quote)
+    if not ordinal or not row:
+        return False
+    ranks = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
+             "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+    rank = int(ordinal[1]) if ordinal[1].isdigit() else ranks.get(ordinal[1])
+    if rank != int(row[1]):
+        return False
+    stated = re.search(r"以\s*(\d+\.\d{2})\s*秒", statement)
+    if not stated:
+        return False
+    official = Decimal(stated[1])
+    for value in re.findall(r"(?<!\d)(\d+\.\d{3})(?!\d)", quote):
+        rounded = Decimal(value).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
+        if rounded == official:
+            return True
+    return False
 
 
 def causal_attribution_supported(statement: str, quote: str) -> bool:
@@ -692,8 +722,16 @@ def finish_script(sentences: list[dict], approved: list[dict], target_chars: int
     sentences = collapse_repeated_awards(sentences)
     sentences = retain_key_context(sentences, approved)
     sentences = retain_earlier_round(sentences, approved)
-    return lead_with_result(collapse_duplicate_world_records(
-        collapse_global_year_restatements(collapse_repeated_games(sentences))))
+    return lead_with_result(collapse_contained_sentences(collapse_duplicate_world_records(
+        collapse_global_year_restatements(collapse_repeated_games(sentences)))))
+
+
+def collapse_contained_sentences(sentences: list[dict]) -> list[dict]:
+    """Keep the fuller of two sentences when one only adds an attributed qualifier."""
+    content = [sentence["text"].strip().rstrip("。！？") for sentence in sentences]
+    return [sentence for index, sentence in enumerate(sentences)
+            if not any(index != other and len(text) > len(content[index])
+                       and content[index] in text for other, text in enumerate(content))]
 
 
 def collapse_duplicate_world_records(sentences: list[dict]) -> list[dict]:

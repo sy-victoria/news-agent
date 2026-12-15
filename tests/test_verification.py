@@ -347,6 +347,27 @@ class VerificationTests(unittest.TestCase):
                  {"text": "第二局9比9平后甲连得2分"}]
         self.assertEqual(collapse_repeated_games(lines), [lines[0], lines[2]])
 
+    def test_track_timing_precision_does_not_create_false_conflict(self):
+        from news_agent.app import contradiction_scope_compatible
+
+        self.assertFalse(contradiction_scope_compatible(
+            "女子100米栏决赛中，Nadine Visser以12.43秒的成绩获得第四名。",
+            "4 | 3 | Nadine Visser | NED | 12.425 | 0.134 |"))
+        self.assertFalse(contradiction_scope_compatible(
+            "Grace Stark在女子100米栏决赛中以12.43秒获得第五名。",
+            "5 | 4 | Grace Stark | USA | 12.428 | 0.161 |"))
+        self.assertTrue(contradiction_scope_compatible(
+            "Nadine Visser在女子100米栏决赛中以12.53秒获得第九名。",
+            "4 | 3 | Nadine Visser | NED | 12.425 | 0.134 |"))
+
+    def test_fuller_medal_sentence_replaces_contained_restatement(self):
+        from news_agent.app import collapse_contained_sentences
+
+        lines = [{"text": "Jasmine Camacho-Quinn以12.36秒获得铜牌。"},
+                 {"text": "波多黎各选手Jasmine Camacho-Quinn以12.36秒获得铜牌。"},
+                 {"text": "法国选手Cyréna Samba-Mayela以12.34秒获得银牌。"}]
+        self.assertEqual(collapse_contained_sentences(lines), lines[1:])
+
     def test_repeated_world_record_mark_drops_without_losing_new_milestone(self):
         from news_agent.app import collapse_duplicate_world_records
 
