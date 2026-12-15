@@ -9,7 +9,7 @@ import sqlite3
 from collections import Counter
 from pathlib import Path
 
-from .agent_policy import choose_skill
+from .agent_policy import choose_skill, distinct_verified_statements
 from .episode import independently_supported
 
 
@@ -66,6 +66,10 @@ def inventory(root: Path) -> list[dict]:
                 claims = connection.execute("""SELECT id, status FROM claim
                     WHERE revision_id=?""", (revision["id"],)).fetchall()
                 verified, current_urls = currently_supported_evidence(connection, revision["id"])
+                statements = [connection.execute("SELECT statement FROM claim WHERE id=?", (claim_id,))
+                              .fetchone()[0] for claim_id in verified]
+                unique_count = len(distinct_verified_statements(
+                    statements, choose_skill(revision["topic"])))
                 urls = sorted(current_urls)
                 sentences = connection.execute("""SELECT text FROM sentence
                     WHERE revision_id=? ORDER BY position""", (revision["id"],)).fetchall()
@@ -74,11 +78,12 @@ def inventory(root: Path) -> list[dict]:
                                 "topic": revision["topic"], "category": choose_skill(revision["topic"]),
                                 "created_at": revision["created_at"],
                                 "verified_claims": len(verified),
+                                "distinct_verified_claims": unique_count,
                                 "conflicts": sum(row["status"] == "conflict" for row in claims),
                                 "source_urls": urls, "script_sentences": len(sentences),
                                 "script_chars": sum(len(row["text"]) for row in sentences),
                                 "evidence_sha256": evidence_fingerprint(connection, revision["id"]),
-                                "candidate": len(verified) >= 3 and len(urls) >= 2})
+                                "candidate": unique_count >= 3 and len(urls) >= 2})
         finally:
             connection.close()
     return records
@@ -127,7 +132,9 @@ def validate_corpus(cases: list[dict], *, strict: bool = True,
                 if revision is None:
                     raise ValueError(f"Unknown saved revision for {identifier}")
                 verified, saved_urls = currently_supported_evidence(connection, case["revision_id"])
-                if len(verified) < 3:
+                statements = [connection.execute("SELECT statement FROM claim WHERE id=?", (claim_id,))
+                              .fetchone()[0] for claim_id in verified]
+                if len(distinct_verified_statements(statements, category)) < 3:
                     raise ValueError(f"At least three verified claims required for {identifier}")
                 if set(urls) != saved_urls:
                     raise ValueError(f"Source URLs differ from saved evidence for {identifier}")

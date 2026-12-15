@@ -1,6 +1,7 @@
 import unittest
 
-from news_agent.agent_policy import assess_gaps, choose_skill, evidence_score
+from news_agent.agent_policy import (assess_gaps, choose_skill, distinct_verified_statements,
+                                     evidence_score)
 
 
 class AgentPolicyTests(unittest.TestCase):
@@ -41,6 +42,18 @@ class AgentPolicyTests(unittest.TestCase):
         gaps = assess_gaps("体育决赛", ready, 100)
         self.assertFalse(gaps["needs_followup"])
         self.assertEqual(gaps["unverified_count"], 1)
+
+    def test_podium_paraphrases_count_as_one_fact_for_followup(self):
+        statements = ["女子100米栏决赛中，Masai Russell以12.33秒获得金牌。",
+                      "美国选手Masai Russell在决赛中以12.33秒获得金牌。",
+                      "Cyréna Samba-Mayela以12.34秒获得银牌。"]
+        self.assertEqual(len(distinct_verified_statements(statements, "sports")), 2)
+        manifest = {"claims": [{"statement": text, "status": "verified"} for text in statements],
+                    "sentences": [{"text": "女子100米栏决赛。" * 30}]}
+        gaps = assess_gaps("女子100米栏决赛", manifest, 100)
+        self.assertEqual(gaps["verified_count"], 3)
+        self.assertEqual(gaps["distinct_verified_count"], 2)
+        self.assertTrue(gaps["needs_followup"])
 
 
 if __name__ == "__main__":
