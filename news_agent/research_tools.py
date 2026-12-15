@@ -18,10 +18,47 @@ from xml.etree import ElementTree
 
 import requests
 import trafilatura
-from bs4 import UnicodeDammit
+from bs4 import BeautifulSoup, UnicodeDammit
 from langchain_core.tools import tool
 
 DISMISS_LABELS = ["关闭", "拒绝", "稍后再说", "展开全文", "Close", "Reject"]
+
+
+def explicit_publication_date(html: str) -> str | None:
+    """Use an article's own publication field, not a date guessed from page chrome."""
+    soup = BeautifulSoup(html, "html.parser")
+    for attributes in (
+        {"property": "article:published_time"},
+        {"property": "og:article:published_time"},
+        {"name": "pubdate"},
+        {"itemprop": "datePublished"},
+    ):
+        tag = soup.find("meta", attrs=attributes)
+        if tag and tag.get("content", "").strip():
+            return tag["content"].strip()
+    tag = soup.find("time", attrs={"itemprop": "datePublished"})
+    if tag and tag.get("datetime", "").strip():
+        return tag["datetime"].strip()
+    for tag in soup.find_all("script", attrs={"type": "application/ld+json"}):
+        try:
+            data = json.loads(tag.string or tag.get_text())
+        except (TypeError, ValueError):
+            continue
+        pending = [data]
+        while pending:
+            item = pending.pop()
+            if isinstance(item, list):
+                pending.extend(item)
+            elif isinstance(item, dict):
+                kind = item.get("@type", [])
+                kinds = kind if isinstance(kind, list) else [kind]
+                if any(isinstance(value, str) and value in {"NewsArticle", "Article", "ReportageNewsArticle"}
+                       for value in kinds):
+                    published = item.get("datePublished")
+                    if isinstance(published, str) and published.strip():
+                        return published.strip()
+                pending.extend(value for value in item.values() if isinstance(value, (dict, list)))
+    return None
 
 
 @tool
@@ -331,7 +368,7 @@ def extract_article(url: str) -> dict:
     (root / f"{source_id}.png").write_bytes(screenshot if screenshot is not None else capture_screenshot(response_url))
     snapshot = {"id": source_id, "requested_url": url, "url": response_url,
                 "title": extracted.get("title"), "publisher": urlparse(response_url).hostname,
-                "published": extracted.get("date"), "retrieved": datetime.now(timezone.utc).isoformat(),
+                "published": explicit_publication_date(html), "retrieved": datetime.now(timezone.utc).isoformat(),
                 "method": extraction_method,
                 "http_fallback_status": response.status_code if status_fallback else None,
                 "paragraphs": [{"id": f"P{index}", "text": text} for index, text in enumerate(paragraphs, 1)]}

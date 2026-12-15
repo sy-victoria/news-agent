@@ -10,12 +10,24 @@ from threading import Thread
 from unittest.mock import Mock, patch
 
 from news_agent.research_tools import (article_text_is_access_challenge, article_text_is_javascript_shell,
+                                       explicit_publication_date,
                                        capture_user_file, extract_article, navigate_selenium,
                                        news_search, read_passages, require_public_url)
 from open_deep_research.utils import get_all_tools
 
 
 class ResearchToolTests(unittest.TestCase):
+    def test_publication_date_requires_article_metadata(self):
+        shell = '<html><meta name="copyright" content="2026"><p>2024 Olympic final</p></html>'
+        self.assertIsNone(explicit_publication_date(shell))
+        article = ('<html><meta property="article:published_time" content="2024-08-08T21:00:00Z">'
+                   '<p>Copyright 2026</p></html>')
+        self.assertEqual(explicit_publication_date(article), "2024-08-08T21:00:00Z")
+        structured = ('<script type="application/ld+json">'
+                      '{"@graph":[{"@type":"WebSite","datePublished":"2026-01-01"},'
+                      '{"@type":"NewsArticle","datePublished":"2024-08-08"}]}</script>')
+        self.assertEqual(explicit_publication_date(structured), "2024-08-08")
+
     def test_http_403_falls_back_to_reviewable_browser_article(self):
         body = ("<html><head><title>Official earthquake update</title></head><body><article><h1>"
                 "Official earthquake update</h1><p>" +
