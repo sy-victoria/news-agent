@@ -5,6 +5,15 @@ from news_agent.app import verify, check_script
 
 
 class VerificationTests(unittest.TestCase):
+    def test_champion_result_is_checked_separately_from_record(self):
+        from news_agent.app import atomic_champion_result
+
+        combined = "特博戈在巴黎奥运会男子200米决赛中以19.46秒的成绩夺冠，并创造了非洲纪录。"
+        self.assertEqual(atomic_champion_result(combined),
+                         "特博戈在巴黎奥运会男子200米决赛中以19.46秒的成绩夺冠")
+        self.assertEqual(atomic_champion_result("特博戈以19.46秒夺冠。"),
+                         "特博戈以19.46秒夺冠。")
+
     def test_african_record_quote_cannot_verify_world_record(self):
         from news_agent.app import record_scope_supported
 

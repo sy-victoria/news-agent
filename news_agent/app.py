@@ -244,6 +244,12 @@ def common_ground_claims(sources: list[dict], topic: str,
     return list(dict.fromkeys(proposed))
 
 
+def atomic_champion_result(statement: str) -> str:
+    """Separate the winning result from a model-appended record or milestone."""
+    match = re.match(r"^(.{4,150}?(?:夺冠|摘金|获得金牌|获得冠军))(?=[，,；;]|并)", statement)
+    return match[1] if match else statement
+
+
 def contradiction_scope_compatible(statement: str, quote: str) -> bool:
     """A different measure or baseline cannot directly refute a numeric claim."""
     if rounded_track_time_is_same_result(statement, quote):
@@ -492,6 +498,9 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
         r"20\d{2}年\s*\d{1,2}月\s*\d{1,2}日|首个|首次|首位", fact)][:4]
     proposed = [*priority_context, *core, *common, *result.get("facts", []), *shared] if already_covered else [
         *core, *common, *shared, *result.get("facts", [])]
+    if choose_skill(topic) == "sports" and re.search(r"夺冠|摘金|赢得金牌|获得冠军", topic):
+        proposed = [atomic_champion_result(fact) for fact in proposed if isinstance(fact, str)
+                    and atomic_champion_result(fact) != fact] + proposed
     statements = list(dict.fromkeys(text.strip() for text in proposed
                                     if isinstance(text, str) and text.strip()))[:28]
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
