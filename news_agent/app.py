@@ -17,7 +17,7 @@ from xml.etree import ElementTree
 
 import requests
 from bs4 import BeautifulSoup
-from .agent_policy import choose_skill
+from .agent_policy import choose_skill, core_result_verified
 from .episode import independently_supported
 
 USER_AGENT = "news-agent/1.0 (research and attribution)"
@@ -248,6 +248,16 @@ def atomic_champion_result(statement: str) -> str:
     """Separate the winning result from a model-appended record or milestone."""
     match = re.match(r"^(.{4,150}?(?:夺冠|摘金|获得金牌|获得冠军))(?=[，,；;]|并)", statement)
     return match[1] if match else statement
+
+
+def focused_claim_passages(source: dict, fact: str) -> list[str]:
+    """Find a small original-text window for a missed numeric lead result."""
+    numbers = set(re.findall(r"(?<!\d)\d+\.\d+(?!\d)", fact))
+    passages = source.get("passages", [])
+    matched = [item["text"] for item in passages
+               if any(number in item["text"] for number in numbers)]
+    matched.sort(key=lambda text: (text.lstrip().startswith("|"), len(text)))
+    return matched[:6]
 
 
 def contradiction_scope_compatible(statement: str, quote: str) -> bool:
@@ -526,6 +536,32 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
                 if evidence is not None:
                     claim["evidence"].append(evidence)
                     break
+    if choose_skill(topic) == "sports" and re.search(r"夺冠|摘金|赢得金牌|获得冠军", topic):
+        core_claim = next((claim for claim in claims
+                           if core_result_verified(topic, [claim["fact"]], "sports")
+                           and not re.search(r"纪录|记录|首次|首位", claim["fact"])), None)
+        if core_claim is not None:
+            supported = {item["source_id"] for item in core_claim["evidence"]
+                         if item["stance"] == "supports"}
+            if len(supported) < 2:
+                for source in sources:
+                    if source["id"] in supported:
+                        continue
+                    passages = focused_claim_passages(source, core_claim["fact"])
+                    if not passages:
+                        continue
+                    findings = model_json(
+                        "只核对这一条冠军结果与所列原始段落。若完整事实有直接证据，复制一段连续逐字原文；"
+                        "不要凭赛事常识补全。origin 写出原始报道机构。无直接证据返回空数组。"
+                        '仅返回 {"evidence":[{"quote":"原文","stance":"supports","origin":"机构"}]}。',
+                        {"claim": core_claim["fact"], "source_url": source["url"],
+                         "passages": passages})
+                    for finding in findings.get("evidence", []) if isinstance(findings.get("evidence"), list) else []:
+                        evidence = validated_finding(core_claim, source, finding)
+                        if evidence is not None:
+                            core_claim["evidence"].append(evidence)
+                            supported.add(source["id"])
+                            break
     # Re-evaluate the proposed quotations in isolation. A copied quote about
     # the same event can be accurate yet completely irrelevant to the claim.
     pairs = [(claim, item) for claim in claims for item in claim["evidence"]]

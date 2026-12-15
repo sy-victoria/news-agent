@@ -14,6 +14,16 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(atomic_champion_result("特博戈以19.46秒夺冠。"),
                          "特博戈以19.46秒夺冠。")
 
+    def test_missed_champion_quote_retry_uses_matching_original_passages(self):
+        from news_agent.app import focused_claim_passages
+
+        narrative = "Tebogo took the gold medal in an African record time of 19.46."
+        source = {"passages": [{"text": "Unrelated heat result: 20.84"},
+                               {"text": "| 1 | Letsile Tebogo | BOT | 19.46 |"},
+                               {"text": narrative}]}
+        self.assertEqual(focused_claim_passages(
+            source, "特博戈在决赛以19.46秒夺冠"), [narrative, "| 1 | Letsile Tebogo | BOT | 19.46 |"])
+
     def test_african_record_quote_cannot_verify_world_record(self):
         from news_agent.app import record_scope_supported
 
