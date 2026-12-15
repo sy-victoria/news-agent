@@ -28,7 +28,7 @@ def choose_skill(topic: str) -> str:
 
 
 def distinct_fact_key(statement: str, skill: str) -> str:
-    """Collapse repeated podium marks while retaining separate milestones."""
+    """Collapse narrow, equivalent result claims while retaining separate milestones."""
     normalized = re.sub(r"\W+", "", statement).casefold()
     if skill == "statistics":
         year = re.search(r"(20\d{2})年", statement)
@@ -44,7 +44,9 @@ def distinct_fact_key(statement: str, skill: str) -> str:
     time = re.search(r"(?<!\d)(\d+\.\d{2})\s*秒", statement)
     medal = re.search(r"金牌|银牌|铜牌|冠军|亚军|季军", statement)
     if athlete and time and medal:
-        return f"podium:{athlete[0].casefold()}:{time[1]}:{medal[0]}"
+        placing = {"金牌": 1, "冠军": 1, "银牌": 2, "亚军": 2,
+                   "铜牌": 3, "季军": 3}[medal[0]]
+        return f"podium:{athlete[0].casefold()}:{time[1]}:{placing}"
     return normalized
 
 

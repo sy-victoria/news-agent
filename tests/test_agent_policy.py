@@ -55,6 +55,15 @@ class AgentPolicyTests(unittest.TestCase):
         self.assertEqual(gaps["distinct_verified_count"], 2)
         self.assertTrue(gaps["needs_followup"])
 
+    def test_podium_medal_and_placing_wordings_are_one_fact(self):
+        statements = ["Masai Russell以12.33秒获得金牌。",
+                      "Masai Russell以12.33秒获得冠军。",
+                      "Cyréna Samba-Mayela以12.34秒获得银牌。",
+                      "Cyréna Samba-Mayela以12.34秒获得亚军。",
+                      "Jasmine Camacho-Quinn以12.36秒获得铜牌。",
+                      "Jasmine Camacho-Quinn以12.36秒获得季军。"]
+        self.assertEqual(len(distinct_verified_statements(statements, "sports")), 3)
+
     def test_global_record_restatements_keep_distinct_baselines_and_land(self):
         statements = ["2024年是自1850年以来最热的一年",
                       "2024年地球经历了有记录以来最热的一年",
