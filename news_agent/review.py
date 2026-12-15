@@ -53,6 +53,123 @@ class JobRequest(BaseModel):
     idempotency_key: str | None = None
 
 
+PAGE_STYLE = """<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#152238;font:16px/1.55 system-ui,sans-serif}
+header{background:#12213b;color:white;padding:22px max(24px,calc((100vw - 1120px)/2))}
+header a{color:white;text-decoration:none}main{max-width:1120px;margin:32px auto;padding:0 24px}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,.9fr);gap:22px}
+.card{background:white;border:1px solid #dde3ee;border-radius:14px;padding:24px;margin-bottom:22px;box-shadow:0 2px 9px #172b4d0a}
+h1{font-size:26px;margin:0 0 10px}h2{font-size:19px;margin:0 0 15px}p{margin:8px 0;color:#44546b}
+label{display:block;font-weight:600;margin:14px 0 6px}input,textarea,select{width:100%;font:inherit;border:1px solid #b9c6d8;border-radius:8px;padding:10px;background:white}
+textarea{min-height:90px}button,.button{display:inline-block;border:0;border-radius:8px;background:#1762d2;color:white;padding:10px 18px;font:inherit;cursor:pointer;text-decoration:none}
+.muted{color:#61718a;font-size:14px}.status{display:inline-block;border-radius:20px;padding:3px 10px;background:#e9f0fc;color:#174d96;font-size:14px}
+.row{border-top:1px solid #e3e8f0;padding:13px 0}.row:first-of-type{border:0}.row a{color:#1859b9;text-decoration:none}
+.actions{display:flex;gap:10px;flex-wrap:wrap}.actions form{margin:0}.secondary{background:#e8edf6;color:#172b49}
+@media(max-width:760px){.grid{grid-template-columns:1fr}main{padding:0 15px}header{padding:18px 15px}}
+</style>"""
+
+
+def page(title: str, body: str, *, refresh: bool = False) -> str:
+    auto = '<meta http-equiv="refresh" content="8">' if refresh else ""
+    return (f'<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+            f'<meta name="viewport" content="width=device-width,initial-scale=1">{auto}'
+            f'<title>{safe(title)} · 新闻视频 Agent</title>{PAGE_STYLE}</head><body>'
+            '<header><a href="/">新闻视频 Agent</a></header><main>' + body + '</main></body></html>')
+
+
+@app.get("/", response_class=HTMLResponse)
+def dashboard(_reviewer: str = Depends(authenticate)) -> str:
+    queue = JobStore(Path(os.environ.get("NEWS_AGENT_RUNS_DIR", "runs")))
+    try:
+        jobs = queue.recent()
+    finally:
+        queue.close()
+    rows = []
+    for job in jobs:
+        subject = job["payload"].get("topic") or job["payload"].get("revision_id", "")
+        rows.append(f'<div class="row"><a href="/jobs/{safe(job["id"])}/view">'
+                    f'{safe(subject)}</a> <span class="status">{safe(job["status"])}</span>'
+                    f'<div class="muted">{safe(job["kind"])} · {safe(job["created_at"])} · '
+                    f'{safe(job["id"][:8])}</div></div>')
+    body = ('<h1>新闻工作台</h1><p>从主题或来源链接启动调查，在任务完成后逐句审阅证据与视频。</p>'
+            '<div class="grid"><section class="card"><h2>创建新闻任务</h2>'
+            '<form method="post" action="/start"><label for="topic">新闻主题</label>'
+            '<input id="topic" name="topic" required maxlength="300" placeholder="例如：某地暴雨最新情况">'
+            '<label for="urls">来源链接（可选，每行一个）</label>'
+            '<textarea id="urls" name="urls" placeholder="https://..."></textarea>'
+            '<label for="duration">视频时长</label><select id="duration" name="duration">'
+            '<option value="60">1 分钟</option><option value="90" selected>1 分 30 秒</option>'
+            '<option value="120">2 分钟</option><option value="180">3 分钟</option></select>'
+            '<label for="style">风格</label><select id="style" name="style">'
+            '<option value="flash">快讯</option><option value="analysis">深度解读</option></select>'
+            '<p class="muted">启动任务需要后台 worker 运行。来源仍需逐条核查。</p>'
+            '<button type="submit">开始调查</button></form></section>'
+            '<section class="card"><h2>最近任务</h2>' + (''.join(rows) or '<p>还没有任务。</p>') + '</section></div>')
+    return page("工作台", body)
+
+
+@app.post("/start")
+def start_from_form(topic: str = Form(), urls: str = Form(""), duration: int = Form(90),
+                    style: str = Form("flash"), _reviewer: str = Depends(authenticate)):
+    links = [line.strip() for line in urls.splitlines() if line.strip()]
+    if not topic.strip() or len(topic) > 300 or len(links) > 12 or style not in {"flash", "analysis"}:
+        raise HTTPException(status_code=422, detail="Invalid topic, source links or style")
+    queue = JobStore(Path(os.environ.get("NEWS_AGENT_RUNS_DIR", "runs")))
+    try:
+        try:
+            job_id = queue.submit("research", {"topic": topic.strip(), "urls": links,
+                                               "duration": duration, "style": style,
+                                               "search_api": None})
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        queue.close()
+    return RedirectResponse(f"/jobs/{job_id}/view", status_code=303)
+
+
+@app.get("/jobs/{job_id}/view", response_class=HTMLResponse)
+def job_page(job_id: str, _reviewer: str = Depends(authenticate)) -> str:
+    queue = JobStore(Path(os.environ.get("NEWS_AGENT_RUNS_DIR", "runs")))
+    try:
+        try:
+            job = queue.get(job_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+    finally:
+        queue.close()
+    result = job.get("result") or {}
+    revision = result.get("revision_id") if isinstance(result, dict) else None
+    actions = []
+    if revision:
+        actions.append(f'<a class="button" href="/revisions/{safe(revision)}">审阅稿件和证据</a>')
+    if job["status"] in {"queued", "running"}:
+        actions.append(f'<form method="post" action="/jobs/{safe(job_id)}/cancel/view"><button class="secondary">取消任务</button></form>')
+    if job["status"] in {"failed", "cancelled"}:
+        actions.append(f'<form method="post" action="/jobs/{safe(job_id)}/retry/view"><button>重试任务</button></form>')
+    body = (f'<div class="card"><a href="/">← 返回工作台</a><h1>{safe(job["payload"].get("topic") or job["kind"])}</h1>'
+            f'<p>状态 <span class="status">{safe(job["status"])}</span> · 尝试 {safe(job["attempts"])} / {safe(job["max_attempts"])}</p>'
+            f'<p class="muted">任务 ID：{safe(job_id)} · 更新：{safe(job["updated_at"])}</p>'
+            + (f'<p>结果：{safe(result.get("status", "已完成"))}</p>' if result else '')
+            + (f'<p>错误：{safe(job["last_error"])}</p>' if job["last_error"] else '')
+            + '<div class="actions">' + ''.join(actions) + '</div></div>')
+    return page("任务详情", body, refresh=job["status"] in {"queued", "running"})
+
+
+@app.post("/jobs/{job_id}/{action}/view")
+def job_form_action(job_id: str, action: str, _reviewer: str = Depends(authenticate)):
+    if action not in {"cancel", "retry"}:
+        raise HTTPException(status_code=404, detail="Unknown action")
+    queue = JobStore(Path(os.environ.get("NEWS_AGENT_RUNS_DIR", "runs")))
+    try:
+        try:
+            getattr(queue, action)(job_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+    finally:
+        queue.close()
+    return RedirectResponse(f"/jobs/{job_id}/view", status_code=303)
+
+
 @app.post("/jobs")
 def submit_job(request: JobRequest, _reviewer: str = Depends(authenticate)) -> dict:
     if request.kind == "research" and request.payload.get("file"):
@@ -118,12 +235,22 @@ def revision_page(revision_id: str, _reviewer: str = Depends(authenticate)) -> s
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         revision = manifest["revision"]
-        lines = ["<!doctype html><html lang='zh'><meta charset='utf-8'><title>新闻视频审核</title>",
-                 "<style>body{font:18px/1.6 sans-serif;max-width:1100px;margin:3rem auto;padding:0 1rem}section{border-top:1px solid #bbb;padding:1rem 0}button{padding:.4rem .8rem;margin:.3rem}blockquote{background:#f4f4f4;padding:1rem}small{color:#555}</style>",
+        lines = ["<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
+                 "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                 "<title>新闻视频审核</title>", PAGE_STYLE,
+                 "<style>section{background:white;border:1px solid #dde3ee;border-radius:14px;padding:24px;margin:20px 0}"
+                 "blockquote{background:#f4f6fa;border-left:4px solid #1762d2;padding:14px;margin:12px 0}"
+                 "video{max-width:100%}small{color:#61718a}form{margin:10px 0}</style></head><body>"
+                 "<header><a href='/'>← 新闻工作台</a></header><main>",
                  f"<h1>审核版本 {safe(revision_id[:8])}</h1><p>状态 {safe(revision['status'])} · 核查截止 {safe(revision['checked_at'])}</p>"]
         if revision["status"] == "draft":
             lines.append(form(f"/revisions/{revision_id}/checked", "确认核查截止时间", {}))
             lines.append(form(f"/revisions/{revision_id}/approve", "批准此版本", {}))
+            lines.append(f'<form method="post" action="/revisions/{safe(revision_id)}/render/view">'
+                         '<label>生成视频草稿（秒） <select name="duration">'
+                         '<option value="60">60</option><option value="90" selected>90</option>'
+                         '<option value="120">120</option><option value="180">180</option>'
+                         '</select></label><button>提交视频生成任务</button></form>')
         video = store.root / revision["episode_id"] / "revisions" / revision_id / "news.mp4"
         if video.is_file():
             lines.append(f"<section><h2>成片预览</h2><video controls width='900' "
@@ -190,8 +317,29 @@ def revision_page(revision_id: str, _reviewer: str = Depends(authenticate)) -> s
                 if shot["review_status"] != "rejected":
                     lines.append(form("/review/shot", "驳回镜头画面", {**fields, "decision": "reject"}))
             lines.append("</section>")
-        lines.append("</html>")
+        lines.append("</main></body></html>")
         return "".join(lines)
+
+
+@app.post("/revisions/{revision_id}/render/view")
+def render_from_form(revision_id: str, duration: int = Form(90),
+                     _reviewer: str = Depends(authenticate)):
+    with opened_store() as store:
+        try:
+            revision = store.manifest(revision_id)["revision"]
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        if revision["status"] != "draft":
+            raise HTTPException(status_code=409, detail="Only drafts can be rendered")
+    queue = JobStore(Path(os.environ.get("NEWS_AGENT_RUNS_DIR", "runs")))
+    try:
+        try:
+            job_id = queue.submit("render", {"revision_id": revision_id, "duration": duration})
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        queue.close()
+    return RedirectResponse(f"/jobs/{job_id}/view", status_code=303)
 
 
 @app.get("/sources/{source_id}/screenshot")

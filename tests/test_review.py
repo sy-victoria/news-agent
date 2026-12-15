@@ -13,6 +13,29 @@ from news_agent.review import app
 
 
 class ReviewTests(unittest.TestCase):
+    def test_web_dashboard_creates_and_displays_research_job(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict(os.environ, {"NEWS_AGENT_RUNS_DIR": folder,
+                                      "NEWS_AGENT_REVIEW_USER": "editor",
+                                      "NEWS_AGENT_REVIEW_PASSWORD": "secret"}):
+                client = TestClient(app)
+                auth = "Basic " + base64.b64encode(b"editor:secret").decode()
+                self.assertEqual(client.get("/").status_code, 401)
+                dashboard = client.get("/", headers={"Authorization": auth})
+                self.assertEqual(dashboard.status_code, 200)
+                self.assertIn("创建新闻任务", dashboard.text)
+                submitted = client.post("/start", headers={"Authorization": auth}, data={
+                    "topic": "测试新闻事件", "urls": "https://example.org/a\nhttps://example.org/b",
+                    "duration": "60", "style": "flash"}, follow_redirects=False)
+                self.assertEqual(submitted.status_code, 303)
+                self.assertIn("/view", submitted.headers["location"])
+                detail = client.get(submitted.headers["location"], headers={"Authorization": auth})
+                self.assertEqual(detail.status_code, 200)
+                self.assertIn("测试新闻事件", detail.text)
+                job_id = submitted.headers["location"].split("/")[2]
+                job = client.get(f"/jobs/{job_id}", headers={"Authorization": auth}).json()
+                self.assertEqual(job["payload"]["urls"], ["https://example.org/a", "https://example.org/b"])
+
     def test_authentication_and_source_screenshot_gate(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

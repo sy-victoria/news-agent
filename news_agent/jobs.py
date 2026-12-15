@@ -88,6 +88,13 @@ class JobStore:
         result["cancel_requested"] = bool(result["cancel_requested"])
         return result
 
+    def recent(self, limit: int = 30) -> list[dict]:
+        rows = self.connection.execute(
+            "SELECT id FROM job ORDER BY created_at DESC, rowid DESC LIMIT ?",
+            (max(1, min(limit, 100)),),
+        ).fetchall()
+        return [self.get(row["id"]) for row in rows]
+
     def claim(self, stale_after: timedelta = timedelta(minutes=5)) -> dict | None:
         now = utc_now()
         stale = (datetime.now(timezone.utc) - stale_after).isoformat(timespec="seconds")
