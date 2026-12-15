@@ -72,5 +72,22 @@
     "style": "flash",
     "baseline_status": "short_script_needs_research",
     "regression_focus": "sports_result_table_cross_source_and_script_duration"
+  },
+  {
+    "id": "sports_paris_100m_hurdles_2024",
+    "event_key": "paris_2024_womens_100m_hurdles_final",
+    "split": "development",
+    "category": "sports",
+    "runs_dir": "../runs/replay-russell-100m-v4",
+    "revision_id": "a3e61b65094c409898e46ce1c01544ad",
+    "evidence_sha256": "479e240b4bcf6b7b083cbb8fa9c96500fbc679bc94e8451fc6deaf801070c558",
+    "source_urls": [
+      "https://www.olympedia.org/results/2013905",
+      "https://www.watchathletics.com/page/5853/women-s-100m-hurdles-results-paris-olympic-games-2024-athletics"
+    ],
+    "duration": 60,
+    "style": "flash",
+    "baseline_status": "short_script_needs_research",
+    "regression_focus": "final_table_context_timing_precision_and_podium_deduplication"
   }
 ]
