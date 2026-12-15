@@ -9,7 +9,8 @@ from __future__ import annotations
 import hashlib
 import re
 
-from .app import (NARRATION_CHARS_PER_SECOND, check_script, draft, model_json,
+from .app import (NARRATION_CHARS_PER_SECOND, check_script, collapse_contained_sentences,
+                  collapse_duplicate_world_records, draft, model_json,
                   rewrite_supported_by_fact, same_match_result)
 
 
@@ -189,6 +190,9 @@ def editorial_draft(topic: str, style: str, duration: int, approved: list[dict])
                 and sentence["text"][-1] not in "。！？.!?"):
             sentence["text"] += "。"
     script, polish_audit = polish_checked_script(script, approved)
+    before_deduplication = len(script)
+    script = collapse_duplicate_world_records(collapse_contained_sentences(script))
+    polish_audit["removed_restatements"] = before_deduplication - len(script)
     return script, {"brief": brief, "writing": audit,
                     "polish": polish_audit, "checked_sentences": script}
 

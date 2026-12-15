@@ -9,6 +9,24 @@ from news_agent.episode import EpisodeStore
 
 
 class EditorialTests(unittest.TestCase):
+    def test_editorial_path_removes_contained_podium_restatement(self):
+        from news_agent.editorial import editorial_draft
+
+        short = "Jasmine Camacho-Quinn以12.36秒获得铜牌。"
+        fuller = "波多黎各选手Jasmine Camacho-Quinn以12.36秒获得铜牌。"
+        facts = [{"id": "F1", "fact": short, "evidence": []},
+                 {"id": "F2", "fact": fuller, "evidence": []}]
+        lines = [{"text": short, "fact_id": "F1", "fact_ids": ["F1"]},
+                 {"text": fuller, "fact_id": "F2", "fact_ids": ["F2"]}]
+        with patch("news_agent.editorial.make_brief", return_value={"beats": []}), \
+             patch("news_agent.editorial.write_from_brief", return_value=(lines, {})), \
+             patch("news_agent.editorial.check_script", return_value=lines), \
+             patch("news_agent.editorial.merge_repeated_lead", side_effect=lambda script, _: script), \
+             patch("news_agent.editorial.polish_checked_script", return_value=(lines, {})):
+            script, audit = editorial_draft("女子100米栏", "flash", 60, facts)
+        self.assertEqual([item["text"] for item in script], [fuller])
+        self.assertEqual(audit["polish"]["removed_restatements"], 1)
+
     def setUp(self):
         self.facts = [
             {"id": "F1", "fact": "8月4日，甲队以3比1战胜乙队。", "evidence": [

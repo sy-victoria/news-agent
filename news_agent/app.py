@@ -276,7 +276,7 @@ def contradiction_scope_compatible(statement: str, quote: str) -> bool:
 
 def rounded_track_time_is_same_result(statement: str, quote: str) -> bool:
     """A thousandth rounded up to a hundredth is not a conflicting finish time."""
-    if not re.search(r"栏|跑|田径", statement) or "秒" not in statement:
+    if not re.search(r"栏|跑|田径|决赛", statement) or "秒" not in statement:
         return False
     names = re.findall(r"[A-Za-zÀ-ÿ]+(?:[- ][A-Za-zÀ-ÿ]+)+", statement)
     if not names or not any(name.casefold() in quote.casefold() for name in names):

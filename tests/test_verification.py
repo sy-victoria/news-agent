@@ -356,6 +356,9 @@ class VerificationTests(unittest.TestCase):
         self.assertFalse(contradiction_scope_compatible(
             "Grace Stark在女子100米栏决赛中以12.43秒获得第五名。",
             "5 | 4 | Grace Stark | USA | 12.428 | 0.161 |"))
+        self.assertFalse(contradiction_scope_compatible(
+            "荷兰选手Nadine Visser在决赛中以12.43秒获得第四名。",
+            "4 | 3 | Nadine Visser | NED | 12.425 | 0.134 |"))
         self.assertTrue(contradiction_scope_compatible(
             "Nadine Visser在女子100米栏决赛中以12.53秒获得第九名。",
             "4 | 3 | Nadine Visser | NED | 12.425 | 0.134 |"))
