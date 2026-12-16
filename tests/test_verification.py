@@ -5,6 +5,18 @@ from news_agent.app import verify, check_script
 
 
 class VerificationTests(unittest.TestCase):
+    def test_partial_quote_cannot_support_event_year_or_worker_role(self):
+        from news_agent.app import explicit_detail_supported
+
+        self.assertFalse(explicit_detail_supported(
+            "事故发生在2024年3月26日凌晨", "the early morning of March 26"))
+        self.assertFalse(explicit_detail_supported(
+            "六名道路维护人员在桥梁坍塌中丧生",
+            "recovered all six individuals who lost their lives"))
+        self.assertTrue(explicit_detail_supported(
+            "六名道路维护人员在桥梁坍塌中丧生",
+            "Six of the highway workers died as a result of the bridge collapse."))
+
     def test_empty_model_json_gets_one_bounded_retry(self):
         from news_agent.app import model_json
 

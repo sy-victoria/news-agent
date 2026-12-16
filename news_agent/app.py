@@ -424,6 +424,18 @@ def causal_attribution_supported(statement: str, quote: str) -> bool:
     return not (starts_effect and precursor)
 
 
+def explicit_detail_supported(statement: str, quote: str) -> bool:
+    """A quote must carry stated years and specific occupational qualifiers."""
+    for year in set(re.findall(r"(?:19|20)\d{2}(?=年)", statement)):
+        if year not in quote:
+            return False
+    if re.search(r"道路维护|公路维护|道路维修|公路维修", statement) and not re.search(
+            r"road maintenance|highway workers?|road workers?|roadwork|"
+            r"道路维护|公路维护|道路维修|公路维修", quote, re.I):
+        return False
+    return True
+
+
 def warmest_global_year(text: str) -> str | None:
     """Identify an unqualified annual global record without conflating submetrics."""
     year = re.search(r"(20\d{2})年", text)
@@ -478,6 +490,7 @@ def validated_finding(claim: dict, source: dict, finding: dict) -> dict | None:
             or not isinstance(quote_text, str) or len(quote_text.strip()) < 4
             or canonical_quote is None
             or not causal_attribution_supported(claim["fact"], quote_text)
+            or not explicit_detail_supported(claim["fact"], quote_text)
             or (stance == "contradicts" and not contradiction_scope_compatible(claim["fact"], quote_text))
             or not stage_supported(claim["fact"], quote_text, source)
             or not record_scope_supported(claim["fact"], quote_text)):
@@ -671,6 +684,7 @@ def verify(claims: list[dict], sources: list[dict]) -> list[dict]:
             quote_text = item.get("quote", "").strip()
             if (not source or len(quote_text) < 4 or quote_text not in source["text"]
                     or not causal_attribution_supported(claim["fact"], quote_text)
+                    or not explicit_detail_supported(claim["fact"], quote_text)
                      or not stage_supported(claim["fact"], quote_text, source)
                      or not record_scope_supported(claim["fact"], quote_text)
                     or (item.get("stance") == "contradicts" and not
