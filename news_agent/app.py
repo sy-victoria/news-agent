@@ -256,7 +256,9 @@ def common_ground_proposals(sources: list[dict], topic: str,
                 for source, quote, suffix in ((left, quote_a, "a"), (right, quote_b, "b")):
                     origin = item.get(f"origin_{suffix}")
                     if source.get("id") and isinstance(origin, str) and origin.strip():
-                        evidence.append({"source_id": source["id"], "quote": quote,
+                        passage = next((line for line in source["text"].splitlines()
+                                        if quote in line and len(line) <= 2000), quote)
+                        evidence.append({"source_id": source["id"], "quote": passage,
                                          "stance": "supports", "origin": origin.strip()})
                 proposed.append({"fact": fact.strip(), "evidence": evidence})
     unique, by_fact = [], {}

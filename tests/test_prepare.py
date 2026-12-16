@@ -22,14 +22,16 @@ class PrepareTests(unittest.TestCase):
              "text": "The Dali collided with the bridge on March 26, 2024."},
         ]
         proposal = {"claims": [{"fact": "2024年3月26日Dali货轮撞击大桥",
-                                "quote_a": sources[0]["text"], "origin_a": "NTSB",
-                                "quote_b": sources[1]["text"], "origin_b": "Maryland Governor"}]}
+                                "quote_a": "struck the bridge", "origin_a": "NTSB",
+                                "quote_b": "collided with the bridge", "origin_b": "Maryland Governor"}]}
         with patch("news_agent.app.model_json", return_value=proposal):
             shared = common_ground_proposals(sources, "基桥事故")
         self.assertEqual(len(shared), 1)
         self.assertEqual([item["source_id"] for item in shared[0]["evidence"]], ["S1", "S2"])
         self.assertEqual([item["origin"] for item in shared[0]["evidence"]],
                          ["NTSB", "Maryland Governor"])
+        self.assertEqual([item["quote"] for item in shared[0]["evidence"]],
+                         [source["text"] for source in sources])
 
     def test_paired_official_quotes_survive_into_final_verification(self):
         sources = [
