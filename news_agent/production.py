@@ -130,3 +130,52 @@ def render_revision(store: EpisodeStore, revision_id: str, topic: str,
                 (shot_id, path, sha256, kind, chart_json) VALUES (?, ?, ?, ?, ?)""",
                 (shot_id, relative_path, digest, shot["visual"],
                  json.dumps(shot.get("chart"), ensure_ascii=False)))
+
+def render_auto_imagery(store: EpisodeStore, revision_id: str, topic: str,
+                        target_seconds: int = 90, voice: str = "zh-CN-XiaoxiaoNeural",
+                        out_dir: Path | None = None) -> tuple[Path, int]:
+    """Render a real-photo preview: auto-extract source images and match sentences.
+
+    与 render_revision 的区别：不要求 asset 已批准，直接把自动提取的图按句子
+    语义匹配后渲染成预览版，让每条新闻自动产出真实画面。未匹配到图的句子
+    回退到数据卡。正式采用仍须走 render_revision + asset 审批。
+
+    返回 (视频路径, 配到图的句子数)。
+    """
+    from .imagery import gather_images, match_images_to_sentences
+
+    manifest = store.manifest(revision_id)
+    revision = manifest["revision"]
+    episode_id = revision["episode_id"]
+    destination = store.root / episode_id / "revisions" / revision_id
+    if out_dir is None:
+        out_dir = store.root / episode_id / "auto-images"
+
+    images = gather_images(store, episode_id, out_dir)
+    matches = match_images_to_sentences(manifest, images)
+
+    sources: dict[str, dict] = {}
+    sentences: list[dict] = []
+    for index, sentence in enumerate(manifest["sentences"], 1):
+        source_ids: list[str] = []
+        for claim in sentence["claims"]:
+            for evidence in claim["evidence"]:
+                if evidence["stance"] != "supports":
+                    continue
+                sid = evidence["source_id"]
+                sources[sid] = {"id": sid, "publisher": evidence["publisher"] or "来源"}
+                if sid not in source_ids:
+                    source_ids.append(sid)
+        entry = {"text": sentence["text"], "source_ids": source_ids,
+                 "chart": supported_share(sentence) or supported_score(sentence)
+                 or supported_game_score(sentence)}
+        img = matches.get(index)
+        if img is not None:
+            entry["photo"] = str(img["path"])
+            entry["asset_attribution"] = img["publisher"] or "来源网站"
+        sentences.append(entry)
+
+    render(destination, topic, revision["checked_at"], sentences,
+           list(sources.values()), target_seconds, voice)
+    return destination / "news.mp4", len(matches)
+

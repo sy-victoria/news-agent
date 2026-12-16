@@ -14,7 +14,7 @@ from .evaluation import evaluate_set
 from .corpus import validate_corpus, write_inventory
 from .jobs import JobStore, run_once
 from .episode import EpisodeStore
-from .production import render_revision
+from .production import render_revision, render_auto_imagery
 from .replay import replay_captures
 from .research import run as run_research
 from .research_tools import capture_directory, extract_article, news_search
@@ -53,6 +53,11 @@ def parser() -> argparse.ArgumentParser:
     render.add_argument("--duration", type=int, default=90)
     render.add_argument("--voice", default="zh-CN-XiaoxiaoNeural")
     render.add_argument("--asset-map", type=Path, help="JSON object mapping 1-based sentence positions to approved asset IDs")
+
+    auto_img = commands.add_parser("render-auto-image", help="Render a real-photo preview by auto-extracting source images")
+    auto_img.add_argument("revision_id")
+    auto_img.add_argument("--duration", type=int, default=90)
+    auto_img.add_argument("--voice", default="zh-CN-XiaoxiaoNeural")
 
     asset_add = commands.add_parser("asset-add", help="Register a licensed still image for an episode")
     asset_add.add_argument("episode_id")
@@ -270,6 +275,16 @@ def main(argv: list[str] | None = None) -> int:
                     parser().error("Asset map must be a JSON object of sentence positions to asset IDs")
                 asset_map = {int(key): value for key, value in raw.items()}
             render_revision(store, arguments.revision_id, topic, arguments.duration, arguments.voice, asset_map)
+        elif arguments.command == "render-auto-image":
+            if not 60 <= arguments.duration <= 180:
+                parser().error("Duration must be between 60 and 180 seconds")
+            revision = store.manifest(arguments.revision_id)["revision"]
+            topic = store.connection.execute("SELECT topic FROM episode WHERE id=?",
+                                             (revision["episode_id"],)).fetchone()[0]
+            video_path, n_matched = render_auto_imagery(
+                store, arguments.revision_id, topic, arguments.duration, arguments.voice)
+            print(json.dumps({"video": str(video_path), "photo_sentences": n_matched},
+                             ensure_ascii=False))
         elif arguments.command == "asset-add":
             if not arguments.path.is_file():
                 parser().error("Visual asset file is missing")

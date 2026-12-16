@@ -12,7 +12,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .episode import EpisodeStore
-from .production import render_revision
+from .production import render_revision, render_auto_imagery
 from .research import run as run_research
 
 
@@ -195,6 +195,12 @@ def execute_job(root: Path, job: dict) -> dict:
             revision = store.manifest(revision_id)["revision"]
             topic = store.connection.execute("SELECT topic FROM episode WHERE id=?",
                                              (revision["episode_id"],)).fetchone()[0]
+            if payload.get("auto_image"):
+                video_path, n_matched = render_auto_imagery(
+                    store, revision_id, topic, payload.get("duration", 90),
+                    payload.get("voice", "zh-CN-XiaoxiaoNeural"))
+                return {"revision_id": revision_id, "video": str(video_path),
+                        "photo_sentences": n_matched}
             render_revision(store, revision_id, topic, payload.get("duration", 90),
                             payload.get("voice", "zh-CN-XiaoxiaoNeural"),
                             {int(key): value for key, value in payload.get("asset_map", {}).items()})
