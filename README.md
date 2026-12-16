@@ -46,6 +46,8 @@ export OPENAI_API_KEY=local-experiment
 python -m news_agent --runs-dir runs research "新闻主题" --search-api none
 ```
 
+若本地 llama.cpp 服务运行 Qwen3，结构化核查请求可设置 `NEWS_AGENT_DISABLE_MODEL_THINKING=1`，将 `chat_template_kwargs.enable_thinking=false` 发送给该服务；其他 API 默认不附带此参数。`NEWS_AGENT_MODEL_MAX_TOKENS=2048` 可限定单次输出，`NEWS_AGENT_MODEL_TIMEOUT_SECONDS=300` 可调整请求超时。输出为空或 JSON 无效时最多重试一次，连续失败会明确报错。研究与核查输出仍须经原文引文和独立来源门禁。
+
 稿件低于按约每秒 3.8 字估算的目标时长时，研究主管最多再检索一轮，并重新检查已保存报道中遗漏的日期、人物、背景和过程；新事实仍须经过逐条双源核查。调查摘要记录原稿字数、目标字数、补查版本、新网址和未解决事项。`short_script_needs_research` 表示补查后仍不足目标字数；`insufficient_evidence` 表示没有通过双源核查的事实，`no_supported_sentences` 表示有事实通过核查，但没有稿句通过逐句检查。最终时长以实际配音为准。
 
 研究员按题材加载公共安全、体育、统计或通用核查要求。补查由当前证据账本中的未核实项、冲突、时间缺口和稿件覆盖度触发；最多一轮，并在 `research_policy.json` 记录目标与是否取得证据进展。历史 URL 只作为线索，补查后仍须重新采集和双源核查。

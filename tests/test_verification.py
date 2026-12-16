@@ -24,6 +24,22 @@ class VerificationTests(unittest.TestCase):
                 model_json("check", {})
             self.assertEqual(post.call_count, 2)
 
+    def test_local_model_can_disable_thinking_and_bound_output(self):
+        from news_agent.app import model_json
+
+        settings = {"OPENAI_API_KEY": "local", "OPENAI_MODEL": "news-qwen14",
+                    "NEWS_AGENT_DISABLE_MODEL_THINKING": "1",
+                    "NEWS_AGENT_MODEL_MAX_TOKENS": "2048"}
+        with patch.dict("os.environ", settings), patch("news_agent.app.requests.post") as post:
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = {"choices": [{"message": {"content": "{}"}}]}
+            self.assertEqual(model_json("check", {}), {})
+            body = post.call_args.kwargs["json"]
+            self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": False})
+            self.assertEqual(body["max_tokens"], 2048)
+        with patch.dict("os.environ", {**settings, "NEWS_AGENT_MODEL_MAX_TOKENS": "8193"}):
+            with self.assertRaises(ValueError):
+                model_json("check", {})
     def test_model_timeout_can_cover_slow_local_inference(self):
         from news_agent.app import model_json
 

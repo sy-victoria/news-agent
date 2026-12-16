@@ -85,6 +85,14 @@ def model_json(system: str, payload: dict) -> dict:
         "model": model, "temperature": 0, "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": system},
                      {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]}
+    if os.environ.get("NEWS_AGENT_DISABLE_MODEL_THINKING") == "1":
+        request_body["chat_template_kwargs"] = {"enable_thinking": False}
+    output_limit = os.environ.get("NEWS_AGENT_MODEL_MAX_TOKENS")
+    if output_limit is not None:
+        output_limit = int(output_limit)
+        if not 1 <= output_limit <= 8192:
+            raise ValueError("Model output token limit must be between 1 and 8192")
+        request_body["max_tokens"] = output_limit
     for _attempt in range(2):
         response = requests.post(url, headers={"Authorization": f"Bearer {key}"},
                                  json=request_body, timeout=timeout)
