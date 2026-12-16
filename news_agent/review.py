@@ -91,8 +91,13 @@ button{font-family:inherit}
 .sidebar nav a:hover{background:#f4f6fa;color:var(--ink)}
 .sidebar nav a.active{background:var(--brand-soft);color:var(--brand-deep);font-weight:600}
 .sidebar nav a .ico{width:18px;text-align:center}
+.sidebar .nav-group{margin-top:22px;padding:0 4px}
+.sidebar .nav-title{font-size:11px;font-weight:600;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.sidebar .nav-hint{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;font-size:13px;color:var(--ink-soft)}
+.sidebar .nav-hint .ico{width:20px;height:20px;border-radius:50%;background:#f1f5f9;color:#64748b;display:grid;place-items:center;font-size:11px;font-weight:700;flex-shrink:0}
+.sidebar .nav-hint:last-child .ico{background:var(--ok-soft);color:#047857}
 .sidebar .foot{margin-top:auto;padding:12px 10px;font-size:12px;color:var(--ink-soft);border-top:1px solid var(--line)}
-.main{flex:1;min-width:0;padding:32px 40px 72px;max-width:1080px}
+.main{flex:1;min-width:0;padding:32px 40px 72px;max-width:1280px}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px}
 .topbar .title h1{font-size:22px;font-weight:700;margin:0;letter-spacing:-.3px}
 .topbar .title p{margin:4px 0 0;color:var(--ink-soft);font-size:14px}
@@ -124,6 +129,8 @@ textarea{min-height:92px;resize:vertical;line-height:1.5}
 .btn-ok:hover{background:#047857}
 .btn-danger{background:var(--bad);color:#fff}
 .btn-danger:hover{background:#b91c1c}
+.btn-danger-soft{background:#fff;color:var(--bad);border-color:#fecaca}
+.btn-danger-soft:hover{background:var(--bad-soft);border-color:#fca5a5}
 .btn-sm{padding:7px 14px;font-size:13px;border-radius:8px}
 .btn:active{transform:translateY(1px)}
 /* ===== 徽章 ===== */
@@ -165,7 +172,10 @@ textarea{min-height:92px;resize:vertical;line-height:1.5}
 .review-actions{display:flex;gap:10px;flex-wrap:wrap;padding:16px 24px;border-top:1px solid var(--line);background:#fff}
 .claim{margin:18px 0;padding:16px 18px;background:#f8fafc;border:1px solid var(--line-2);border-radius:10px}
 .claim .fact{font-weight:600;color:var(--ink);margin-bottom:10px}
+.quote-label{font-size:12px;color:var(--ink-soft);font-weight:600;margin:10px 0 2px}
+.sep{color:#cbd5e1;margin:0 6px}
 .evidence{margin:12px 0;padding-left:14px;border-left:2px solid #e2e8f0}
+.evidence-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line-2)}
 .evidence blockquote{background:#fff;border:1px solid var(--line-2);border-radius:0 8px 8px 0;border-left:3px solid var(--accent);padding:11px 15px;margin:8px 0;color:var(--ink-2);font-size:14px}
 details{border:1px solid var(--line);border-radius:9px;padding:8px 13px;margin:8px 0;background:#fff}
 details summary{cursor:pointer;font-weight:600;color:var(--brand);font-size:13px}
@@ -196,12 +206,20 @@ def page(title: str, body: str, *, refresh: bool = False, active: str = "dashboa
         f'<a href="{href}" class="{"active" if key == active else ""}"><span class="ico">{ico}</span>{label}</a>'
         for key, href, label, ico in nav_items
     )
+    # 侧边栏分组：工作台 + 流程说明（静态，不引入无 GET 路由的链接）
+    sidebar_foot = (
+        '<div class="nav-group"><div class="nav-title">流程</div>'
+        '<div class="nav-hint"><span class="ico">1</span>启动调查</div>'
+        '<div class="nav-hint"><span class="ico">2</span>逐句审核</div>'
+        '<div class="nav-hint"><span class="ico">3</span>渲染批准</div></div>'
+    )
     return (f'<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1">{auto}'
             f'<title>{safe(title)} · 新闻视频 Agent</title>{PAGE_STYLE}</head><body>'
             '<div class="shell"><aside class="sidebar">'
             '<a class="brand" href="/"><span class="logo">📰</span>新闻视频 Agent</a>'
             f'<nav>{nav}</nav>'
+            + sidebar_foot +
             '<div class="foot">新闻采编 · 审核工作台</div>'
             '</aside><div class="main">' + body + '</div></div></body></html>')
 
@@ -398,10 +416,17 @@ def retry_job(job_id: str, _reviewer: str = Depends(authenticate)) -> dict:
         queue.close()
 
 
-def form(action: str, label: str, fields: dict[str, str]) -> str:
+def form(action: str, label: str, fields: dict[str, str], *, danger_soft: bool = False) -> str:
     hidden = "".join(f'<input type="hidden" name="{safe(key)}" value="{safe(value)}">'
                      for key, value in fields.items())
-    cls = "btn btn-ok" if any(k in label for k in ("确认", "批准")) else ("btn btn-danger" if any(k in label for k in ("驳回", "取消")) else "btn btn-ghost")
+    if danger_soft:
+        cls = "btn btn-danger-soft"
+    elif any(k in label for k in ("确认", "批准")):
+        cls = "btn btn-ok"
+    elif any(k in label for k in ("驳回", "取消")):
+        cls = "btn btn-danger"
+    else:
+        cls = "btn btn-ghost"
     return f'<form method="post" action="{safe(action)}">{hidden}<button class="{cls}">{safe(label)}</button></form>'
 
 
@@ -420,6 +445,10 @@ def revision_page(revision_id: str, _reviewer: str = Depends(authenticate)) -> s
                  "<div class='shell'><aside class='sidebar'>"
                  "<a class='brand' href='/'><span class='logo'>📰</span>新闻视频 Agent</a>"
                  "<nav><a href='/' class=''><span class='ico'>▦</span>工作台</a></nav>"
+                 "<div class='nav-group'><div class='nav-title'>流程</div>"
+                 "<div class='nav-hint'><span class='ico'>1</span>启动调查</div>"
+                 "<div class='nav-hint'><span class='ico'>2</span>逐句审核</div>"
+                 "<div class='nav-hint'><span class='ico'>3</span>渲染批准</div></div>"
                  "<div class='foot'>新闻采编 · 审核工作台</div></aside>"
                  "<div class='main'>",
                  "<div class='topbar'><div class='title'>"
@@ -458,7 +487,8 @@ def revision_page(revision_id: str, _reviewer: str = Depends(authenticate)) -> s
             sentence_fields = {"revision_id": revision_id, "sentence_id": sentence["id"]}
             for claim in sentence["claims"]:
                 lines.append("<div class='claim'>"
-                             f"<div class='fact'>🔍 {safe(claim['statement'])} <span class='badge {safe(claim['status'])}'>{safe(claim['status'])}</span></div>")
+                             f"<div class='fact'>🔍 {safe(claim['statement'])} <span class='badge {safe(claim['status'])}'>{safe(claim['status'])}</span></div>"
+                             "<div class='quote-label'>用于核查的逐字引文</div>")
                 for evidence in claim["evidence"]:
                     passage = store.connection.execute("SELECT text FROM passage WHERE source_id=? AND id=?",
                                                        (evidence["source_id"], evidence["passage_id"])).fetchone()
@@ -466,34 +496,40 @@ def revision_page(revision_id: str, _reviewer: str = Depends(authenticate)) -> s
                         "SELECT snapshot_path FROM source WHERE id=?", (evidence["source_id"],)).fetchone()
                     screenshot = Path(snapshot["snapshot_path"]).with_suffix(".png") if snapshot else None
                     lines.append("<div class='evidence'>")
-                    lines.append(f"<div style='font-size:12px;color:var(--ink-soft);font-weight:600;margin-bottom:6px'>用于核查的逐字引文</div>"
-                                 f"<blockquote>{safe(evidence['quote'])}</blockquote>")
+                    lines.append(f"<blockquote>{safe(evidence['quote'])}</blockquote>")
                     lines.append(f"<details><summary>查看引文所在的完整段落</summary>"
                                  f"<p>{safe(passage['text'] if passage else '')}</p></details>")
+                    # 元数据：拆成「来源链接行」+「审核状态行」两层，避免小字拥挤
                     lines.append("<div class='src-line'>"
                                  f"<a href='{safe(evidence['url'])}' rel='noopener noreferrer' target='_blank'>"
                                  f"来源 {safe(evidence['source_id'][:8])}/{safe(evidence['passage_id'])}</a>"
-                                 f" · 立场 {safe(evidence['stance'])} · 原始渠道 {safe(evidence['origin'])}<br>"
+                                 f"<span class='sep'>·</span>立场 {safe(evidence['stance'])}"
+                                 f"<span class='sep'>·</span>原始渠道 {safe(evidence['origin'])}</div>")
+                    lines.append("<div class='src-line'>"
                                  f"<small>页面审核 <span class='badge {safe(evidence['capture_review'])}'>{safe(evidence['capture_review'])}</span>"
-                                 f" · 出处审核 <span class='badge {safe(evidence['origin_review'])}'>{safe(evidence['origin_review'])}</span>"
-                                 f" · 发布于 {safe(friendly_time(evidence['published_at']))} · 采集于 {safe(friendly_time(evidence['captured_at']))}</small></div>")
+                                 f"<span class='sep'>·</span>出处审核 <span class='badge {safe(evidence['origin_review'])}'>{safe(evidence['origin_review'])}</span>"
+                                 f"<span class='sep'>·</span>发布于 {safe(friendly_time(evidence['published_at']))}"
+                                 f"<span class='sep'>·</span>采集于 {safe(friendly_time(evidence['captured_at']))}</small></div>")
+                    # 操作区：截图查看 + 审核按钮分组，驳回用弱化 outline 样式
+                    lines.append("<div class='evidence-actions'>")
                     if screenshot and screenshot.is_file():
                         lines.append(f"<a class='btn btn-ghost btn-sm' href='/sources/{safe(evidence['source_id'])}/screenshot' target='_blank'>查看采集截图</a>")
                     else:
-                        lines.append("<p class='muted' style='font-size:12px'>⚠ 采集截图缺失，不能批准来源。</p>")
+                        lines.append("<span class='muted' style='font-size:12px'>⚠ 采集截图缺失，不能批准来源。</span>")
                     fields = {"revision_id": revision_id, "claim_id": claim["id"],
                               "source_id": evidence["source_id"], "passage_id": evidence["passage_id"]}
                     src_verdict = []
                     if evidence["capture_review"] != "approved":
                         src_verdict.append(form("/review/source", "确认正文与截图", {**fields, "decision": "approve"}))
                     if evidence["capture_review"] != "rejected":
-                        src_verdict.append(form("/review/source", "驳回来源", {**fields, "decision": "reject"}))
+                        src_verdict.append(form("/review/source", "驳回来源", {**fields, "decision": "reject"}, danger_soft=True))
                     if evidence["origin_review"] != "approved":
                         src_verdict.append(form("/review/origin", "确认原始出处", {**fields, "decision": "approve"}))
                     if evidence["origin_review"] != "rejected":
-                        src_verdict.append(form("/review/origin", "驳回原始出处", {**fields, "decision": "reject"}))
+                        src_verdict.append(form("/review/origin", "驳回原始出处", {**fields, "decision": "reject"}, danger_soft=True))
                     if src_verdict:
                         lines.append("<div class='verdict'>" + "".join(src_verdict) + "</div>")
+                    lines.append("</div>")
                     lines.append("</div>")
                 lines.append("</div>")
             for shot in sentence["shots"]:
