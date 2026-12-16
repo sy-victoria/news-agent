@@ -4,11 +4,22 @@ from pathlib import Path
 from unittest.mock import patch
 
 from news_agent.editorial import (make_brief, write_from_brief, polish_checked_script,
-                                  semantic_certificate, semantic_surface_guard)
+                                  semantic_certificate, semantic_surface_guard,
+                                  anchor_deictic_lead)
 from news_agent.episode import EpisodeStore
 
 
 class EditorialTests(unittest.TestCase):
+    def test_dated_verified_sentence_anchors_deictic_lead(self):
+        lines = [
+            {"text": "这一年全球气温比工业化前水平高出超过1°C。",
+             "fact_id": "F1", "source_ids": ["S1", "S2"]},
+            {"text": "2023年成为自1850年以来最热的一年。",
+             "fact_id": "F2", "source_ids": ["S2", "S3"]},
+        ]
+        self.assertEqual(anchor_deictic_lead(lines), [lines[1], lines[0]])
+        self.assertEqual(anchor_deictic_lead(lines[1:]), lines[1:])
+
     def test_editorial_path_removes_contained_podium_restatement(self):
         from news_agent.editorial import editorial_draft
 

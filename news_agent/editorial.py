@@ -208,9 +208,20 @@ def editorial_draft(topic: str, style: str, duration: int, approved: list[dict])
                 seen_records.add(key)
             unique_script.append(sentence)
         script = unique_script
+    script = anchor_deictic_lead(script)
     polish_audit["removed_restatements"] = before_deduplication - len(script)
     return script, {"brief": brief, "writing": audit,
                     "polish": polish_audit, "checked_sentences": script}
+
+
+def anchor_deictic_lead(script: list[dict]) -> list[dict]:
+    """Introduce the dated event before referring to it as 'this year'."""
+    if len(script) < 2 or not re.match(r"^(?:这|那|当)一年", script[0]["text"]):
+        return script
+    for index, sentence in enumerate(script[1:], 1):
+        if re.search(r"(?<!\d)20\d{2}年", sentence["text"]):
+            return [sentence, *script[:index], *script[index + 1:]]
+    return script
 
 
 def polish_checked_script(script: list[dict], approved: list[dict]) -> tuple[list[dict], dict]:
