@@ -106,5 +106,23 @@
     "style": "flash",
     "baseline_status": "short_script_needs_research",
     "regression_focus": "core_champion_result_round_scope_record_scope_and_chinese_podium_deduplication"
+  },
+  {
+    "id": "statistics_global_temperature_2023",
+    "event_key": "global_temperature_2023_annual_reports_2024_01",
+    "split": "development",
+    "category": "statistics",
+    "runs_dir": "../runs/replay-climate-2023-v3",
+    "revision_id": "14c7d1becbc847d4b9f88037bf1ae1ad",
+    "evidence_sha256": "4e4dce2761ffd5d6cd07648a55cf3447ce3ba703d9ace0bbb3a5faa1415cc500",
+    "source_urls": [
+      "https://berkeleyearth.org/global-temperature-report-for-2023/",
+      "https://climate.copernicus.eu/global-climate-highlights-2023",
+      "https://www.ncei.noaa.gov/news/global-climate-202312"
+    ],
+    "duration": 60,
+    "style": "flash",
+    "baseline_status": "short_script_needs_research",
+    "regression_focus": "methodological_variance_false_conflict_temporal_record_scope_anaphoric_lead_and_script_duration"
   }
 ]
