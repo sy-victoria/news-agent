@@ -107,11 +107,16 @@ def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
     ledger_claim_ids = {}
     for fact in facts:
         evidence = []
+        seen_passages = set()
         for item in fact["evidence"]:
             snapshot = captures[int(item["source_id"][1:]) - 1][0]
             passage = next((part for part in snapshot["paragraphs"] if item["quote"] in part["text"]), None)
             if passage is None:
                 continue
+            key = (item["source_id"], passage["id"], item["stance"])
+            if key in seen_passages:
+                continue
+            seen_passages.add(key)
             evidence.append({"source_id": source_ids[item["source_id"]],
                              "passage_id": passage["id"], "quote": item["quote"],
                              "stance": item["stance"], "origin": item["origin"]})

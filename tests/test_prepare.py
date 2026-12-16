@@ -219,6 +219,7 @@ class PrepareTests(unittest.TestCase):
             claim = {"fact": "安置点已经开放", "key": True, "evidence": [
                 {"source_id": "S1", "quote": "安置点已经开放", "stance": "supports", "origin": "媒体一采访"},
                 {"source_id": "S2", "quote": "安置点已经开放", "stance": "supports", "origin": "媒体二采访"}]}
+            claim["evidence"].insert(1, {**claim["evidence"][0]})
             store = EpisodeStore(root / "runs")
             try:
                 with patch("news_agent.prepare.extract_claims", return_value=[claim]):
