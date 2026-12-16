@@ -51,8 +51,28 @@ class ResearchToolTests(unittest.TestCase):
     def test_access_challenge_is_not_saved_as_article_evidence(self):
         self.assertTrue(article_text_is_access_challenge(
             "Access denied. Verify you are human before continuing.", "403 Forbidden"))
+        self.assertTrue(article_text_is_access_challenge(
+            "The request is blocked. 20261215T164623Z-16c5b95d8f4q8lczhC1TPEzayn0000000d9g000000007aas",
+            "Service unavailable"))
         self.assertFalse(article_text_is_access_challenge(
             "The response team continued rescue operations after the earthquake.", "Official update"))
+
+    def test_blocked_browser_page_cannot_enter_evidence_store(self):
+        body = ('<html><head><title>Service unavailable</title></head><body><article>'
+                '<h1>Service unavailable</h1><p>The request is blocked.</p><p>'
+                '20261215T164623Z-16c5b95d8f4q8lczhC1TPEzayn0000000d9g000000007aas'
+                '</p></article></body></html>')
+        response = Mock(status_code=403, content=b'blocked', headers={'Content-Type': 'text/html'},
+                        url='https://example.org/report', is_redirect=False)
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict(os.environ, {'NEWS_AGENT_EVIDENCE_DIR': folder}):
+                with patch('news_agent.research_tools.require_public_url'):
+                    with patch('news_agent.research_tools.requests.get', return_value=response):
+                        with patch('news_agent.research_tools.capture_browser_article',
+                                   return_value=(body, 'https://example.org/report', b'png', 'selenium')):
+                            with self.assertRaisesRegex(ValueError, 'access challenge'):
+                                extract_article('https://example.org/report')
+            self.assertEqual(list(Path(folder).iterdir()), [])
 
     def test_javascript_shell_marker_only_applies_at_the_start_of_extracted_text(self):
         self.assertTrue(article_text_is_javascript_shell("This page requires JavaScript to continue."))

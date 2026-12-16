@@ -252,6 +252,22 @@ def dashboard(_reviewer: str = Depends(authenticate)) -> str:
             f'<span class="badge {safe(st)}">{safe(st)}</span></div>'
         )
     tasklist = '<div class="tasklist">' + (''.join(rows) or '<div class="empty"><div class="big">🗞️</div><div>还没有任务，从左侧创建第一个新闻调查</div></div>') + '</div>'
+    # 已有稿件与版本（融合远程 origin/main 的功能，用新版样式）
+    with opened_store() as store:
+        revisions = store.connection.execute(
+            """SELECT revision.id, revision.status, revision.created_at, episode.topic,
+                      (SELECT COUNT(*) FROM sentence WHERE sentence.revision_id=revision.id) AS sentence_count
+               FROM revision JOIN episode ON episode.id=revision.episode_id
+               ORDER BY revision.created_at DESC, revision.rowid DESC LIMIT 20"""
+        ).fetchall()
+    revision_rows = [
+        f'<div class="task"><div class="t-main">'
+        f'<a class="t-title" href="/revisions/{safe(item["id"])}">{safe(item["topic"])}</a>'
+        f'<div class="t-meta">{safe(item["sentence_count"])} 句 · {safe(friendly_time(item["created_at"]))} · #{safe(item["id"][:8])}</div></div>'
+        f'<span class="badge {safe(item["status"])}">{safe(item["status"])}</span></div>'
+        for item in revisions
+    ]
+    revision_list = '<div class="tasklist">' + (''.join(revision_rows) or '<div class="empty"><div class="big">📄</div><div>还没有稿件</div></div>') + '</div>'
     stats = (
         '<div class="stats">'
         f'<div class="stat"><div class="num" style="color:#4f46e5">{len(jobs)}</div><div class="lbl">全部任务</div></div>'
@@ -282,6 +298,8 @@ def dashboard(_reviewer: str = Depends(authenticate)) -> str:
         '<button class="btn btn-primary" type="submit">开始调查</button></form></div>'
         '<div class="card"><h2>最近任务</h2><p class="hint">最近提交的调查任务及其状态</p>'
         + tasklist + '</div>'
+        '<div class="card"><h2>已有稿件与版本</h2><p class="hint">已生成的稿件版本，点击进入审核</p>'
+        + revision_list + '</div>'
     )
     return page("工作台", body, active="dashboard")
 

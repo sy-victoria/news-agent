@@ -5,6 +5,82 @@ from news_agent.app import verify, check_script
 
 
 class VerificationTests(unittest.TestCase):
+    def test_model_timeout_can_cover_slow_local_inference(self):
+        from news_agent.app import model_json
+
+        settings = {"OPENAI_API_KEY": "local", "OPENAI_MODEL": "news-qwen14",
+                    "NEWS_AGENT_MODEL_TIMEOUT_SECONDS": "300"}
+        with patch.dict("os.environ", settings), patch("news_agent.app.requests.post") as post:
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = {"choices": [{"message": {"content": "{}"}}]}
+            self.assertEqual(model_json("check", {}), {})
+        self.assertEqual(post.call_args.kwargs["timeout"], 300)
+        with patch.dict("os.environ", {**settings, "NEWS_AGENT_MODEL_TIMEOUT_SECONDS": "901"}):
+            with self.assertRaises(ValueError):
+                model_json("check", {})
+
+    def test_champion_result_is_checked_separately_from_record(self):
+        from news_agent.app import atomic_champion_result
+
+        combined = "特博戈在巴黎奥运会男子200米决赛中以19.46秒的成绩夺冠，并创造了非洲纪录。"
+        self.assertEqual(atomic_champion_result(combined),
+                         "特博戈在巴黎奥运会男子200米决赛中以19.46秒的成绩夺冠")
+        self.assertEqual(atomic_champion_result("特博戈以19.46秒夺冠。"),
+                         "特博戈以19.46秒夺冠。")
+
+    def test_missed_champion_quote_retry_uses_matching_original_passages(self):
+        from news_agent.app import focused_claim_passages
+
+        narrative = "Tebogo took the gold medal in an African record time of 19.46."
+        source = {"passages": [{"text": "Unrelated heat result: 20.84"},
+                               {"text": "| 1 | Letsile Tebogo | BOT | 19.46 |"},
+                               {"text": narrative}]}
+        self.assertEqual(focused_claim_passages(
+            source, "特博戈在决赛以19.46秒夺冠"), [narrative, "| 1 | Letsile Tebogo | BOT | 19.46 |"])
+
+    def test_african_record_quote_cannot_verify_world_record(self):
+        from news_agent.app import record_scope_supported
+
+        african = "Tebogo took the gold medal in an African record time of 19.46."
+        result_row = "| 1 | Letsile TEBOGO | BOT | 19.46 AR | 0.162 |"
+        world_claim = "特博戈以19.46秒打破世界纪录"
+        self.assertFalse(record_scope_supported(world_claim, african))
+        self.assertFalse(record_scope_supported(world_claim, result_row))
+        self.assertTrue(record_scope_supported("特博戈以19.46秒打破非洲纪录", african))
+        self.assertTrue(record_scope_supported("特博戈以19.46秒打破非洲纪录", result_row))
+        self.assertTrue(record_scope_supported("悉尼打破世界纪录", "Sydney broke the world record."))
+        sources = [{"id": "S1", "publisher": "athletics.example", "url": "https://athletics.example/result",
+                    "text": result_row},
+                   {"id": "S2", "publisher": "archive.example", "url": "https://archive.example/story",
+                    "text": african}]
+        candidate = {"fact": world_claim, "evidence": [
+            {"source_id": "S1", "quote": result_row, "stance": "supports", "origin": "athletics.example"},
+            {"source_id": "S2", "quote": african, "stance": "supports", "origin": "archive.example"}]}
+        self.assertEqual(verify([candidate], sources)[0]["status"], "unverified")
+
+    def test_final_claim_rejects_matching_rows_from_other_rounds(self):
+        from news_agent.app import final_table_row_supported
+
+        heat_row = "| 5 | Tomáš NĚMEJC | CZE | 20.84 | 0.160 |"
+        watch = {"passages": [{"text": text} for text in [
+            "FINAL Wind +0.4", "| 1 | Letsile TEBOGO | BOT | 19.46 | 0.162 |",
+            "SEMI FINAL", "Repechage Round", "Heat 4 Wind +0.3", heat_row]]}
+        claim = "汤马斯·内梅茨在男子200米决赛中以20.84秒获得第5名"
+        self.assertFalse(final_table_row_supported(claim, heat_row, watch))
+        self.assertTrue(final_table_row_supported(
+            "特博戈在男子200米决赛中以19.46秒夺冠",
+            "| 1 | Letsile TEBOGO | BOT | 19.46 | 0.162 |", watch))
+
+        olympedia = {"passages": [{"text": text} for text in [
+            "| Date | 5 August 2024 |", "| 5 | Tomáš Němejc | CZE | 20.84 | 0.160 |",
+            "| Date | 8 August 2024 — 20:30 |", "| Pos | Lane | Competitor |",
+            "| 1 | Letsile Tebogo | BOT | 19.46 | 0.162 |"]]}
+        self.assertFalse(final_table_row_supported(
+            claim, "| 5 | Tomáš Němejc | CZE | 20.84 | 0.160 |", olympedia))
+        self.assertTrue(final_table_row_supported(
+            "特博戈在男子200米决赛中以19.46秒夺冠",
+            "| 1 | Letsile Tebogo | BOT | 19.46 | 0.162 |", olympedia))
+
     def test_recap_orders_date_and_game_process_before_result(self):
         from news_agent.app import lead_with_result
 
@@ -126,6 +202,16 @@ class VerificationTests(unittest.TestCase):
         self.assertTrue(contradiction_scope_compatible(
             "2024年全球陆地气温比1850至1900年高出2.28摄氏度",
             "Land temperature was 2.10 C above the 1850-1900 average."))
+
+    def test_different_temperature_record_start_is_not_a_contradiction(self):
+        from news_agent.app import contradiction_scope_compatible
+
+        self.assertFalse(contradiction_scope_compatible(
+            "2023年是自1850年以来最热的一年",
+            "2023 was Earth's warmest year since 1880"))
+        self.assertTrue(contradiction_scope_compatible(
+            "2023年是自1850年以来最热的一年",
+            "2023 was Earth's second warmest year since 1850"))
 
     def test_different_earthquake_times_are_not_a_contradiction(self):
         from news_agent.app import contradiction_scope_compatible
@@ -346,6 +432,30 @@ class VerificationTests(unittest.TestCase):
                  {"text": "甲在第二局以11比9获胜"},
                  {"text": "第二局9比9平后甲连得2分"}]
         self.assertEqual(collapse_repeated_games(lines), [lines[0], lines[2]])
+
+    def test_track_timing_precision_does_not_create_false_conflict(self):
+        from news_agent.app import contradiction_scope_compatible
+
+        self.assertFalse(contradiction_scope_compatible(
+            "女子100米栏决赛中，Nadine Visser以12.43秒的成绩获得第四名。",
+            "4 | 3 | Nadine Visser | NED | 12.425 | 0.134 |"))
+        self.assertFalse(contradiction_scope_compatible(
+            "Grace Stark在女子100米栏决赛中以12.43秒获得第五名。",
+            "5 | 4 | Grace Stark | USA | 12.428 | 0.161 |"))
+        self.assertFalse(contradiction_scope_compatible(
+            "荷兰选手Nadine Visser在决赛中以12.43秒获得第四名。",
+            "4 | 3 | Nadine Visser | NED | 12.425 | 0.134 |"))
+        self.assertTrue(contradiction_scope_compatible(
+            "Nadine Visser在女子100米栏决赛中以12.53秒获得第九名。",
+            "4 | 3 | Nadine Visser | NED | 12.425 | 0.134 |"))
+
+    def test_fuller_medal_sentence_replaces_contained_restatement(self):
+        from news_agent.app import collapse_contained_sentences
+
+        lines = [{"text": "Jasmine Camacho-Quinn以12.36秒获得铜牌。"},
+                 {"text": "波多黎各选手Jasmine Camacho-Quinn以12.36秒获得铜牌。"},
+                 {"text": "法国选手Cyréna Samba-Mayela以12.34秒获得银牌。"}]
+        self.assertEqual(collapse_contained_sentences(lines), lines[1:])
 
     def test_repeated_world_record_mark_drops_without_losing_new_milestone(self):
         from news_agent.app import collapse_duplicate_world_records

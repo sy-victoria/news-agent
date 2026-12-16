@@ -1,6 +1,7 @@
 import unittest
 
-from news_agent.agent_policy import assess_gaps, choose_skill, evidence_score
+from news_agent.agent_policy import (assess_gaps, choose_skill, distinct_verified_statements,
+                                     draft_gate, evidence_score)
 
 
 class AgentPolicyTests(unittest.TestCase):
@@ -25,6 +26,79 @@ class AgentPolicyTests(unittest.TestCase):
         self.assertFalse(evidence_score(second) > evidence_score(first))
         second["conflict_count"] = 0
         self.assertTrue(evidence_score(second) > evidence_score(first))
+
+    def test_followup_selects_usable_draft_and_stops_on_unrelated_unverified_claims(self):
+        short = {"verified_count": 7, "conflict_count": 0,
+                 "script_chars": 49, "target_chars": 228}
+        longer = {"verified_count": 5, "conflict_count": 0,
+                  "script_chars": 142, "target_chars": 228}
+        self.assertGreater(evidence_score(longer), evidence_score(short))
+        weak = {"verified_count": 2, "conflict_count": 0,
+                "script_chars": 228, "target_chars": 228}
+        self.assertGreater(evidence_score(longer), evidence_score(weak))
+        ready = {"claims": [{"status": "verified", "statement": f"2024年事实{i}"}
+                            for i in range(3)] + [{"status": "unverified", "statement": "未核实线索"}],
+                 "sentences": [{"text": "已核实事实。" * 23}]}
+        gaps = assess_gaps("体育决赛", ready, 100)
+        self.assertFalse(gaps["needs_followup"])
+        self.assertEqual(gaps["unverified_count"], 1)
+
+    def test_podium_paraphrases_count_as_one_fact_for_followup(self):
+        statements = ["女子100米栏决赛中，Masai Russell以12.33秒获得金牌。",
+                      "美国选手Masai Russell在决赛中以12.33秒获得金牌。",
+                      "Cyréna Samba-Mayela以12.34秒获得银牌。"]
+        self.assertEqual(len(distinct_verified_statements(statements, "sports")), 2)
+        manifest = {"claims": [{"statement": text, "status": "verified"} for text in statements],
+                    "sentences": [{"text": "女子100米栏决赛。" * 30}]}
+        gaps = assess_gaps("女子100米栏决赛", manifest, 100)
+        self.assertEqual(gaps["verified_count"], 3)
+        self.assertEqual(gaps["distinct_verified_count"], 2)
+        self.assertTrue(gaps["needs_followup"])
+        self.assertFalse(draft_gate(gaps))
+
+    def test_podium_medal_and_placing_wordings_are_one_fact(self):
+        statements = ["Masai Russell以12.33秒获得金牌。",
+                      "Masai Russell以12.33秒获得冠军。",
+                      "Cyréna Samba-Mayela以12.34秒获得银牌。",
+                      "Cyréna Samba-Mayela以12.34秒获得亚军。",
+                      "Jasmine Camacho-Quinn以12.36秒获得铜牌。",
+                      "Jasmine Camacho-Quinn以12.36秒获得季军。"]
+        self.assertEqual(len(distinct_verified_statements(statements, "sports")), 3)
+
+    def test_transliterated_athlete_result_is_counted_once(self):
+        statements = ["诺亚·莱尔斯在男子200米决赛中获得铜牌，成绩为19.70秒。",
+                      "诺亚·莱尔斯在决赛中以19.70秒的成绩获得铜牌。"]
+        self.assertEqual(len(distinct_verified_statements(statements, "sports")), 1)
+
+    def test_global_record_restatements_keep_distinct_baselines_and_land(self):
+        statements = ["2024年是自1850年以来最热的一年",
+                      "2024年地球经历了有记录以来最热的一年",
+                      "2024年的全球平均气温打破了2023年创下的纪录",
+                      "2024年全球陆地表面是自记录以来最热的一年",
+                      "2024年全球平均气温比20世纪基准值高出1.28摄氏度",
+                      "2024年全球平均气温比1850-1900年基准值高出1.46摄氏度"]
+        self.assertEqual(len(distinct_verified_statements(statements, "statistics")), 4)
+
+    def test_champion_title_needs_verified_champion_result(self):
+        statements = ["肯尼斯·贝德纳雷克以19.62秒获得银牌",
+                      "诺亚·莱尔斯以19.70秒获得铜牌",
+                      "特博戈的起跑反应时间为0.162秒",
+                      "贝德纳雷克的起跑反应时间为0.163秒"]
+        manifest = {"claims": [{"statement": text, "status": "verified"} for text in statements],
+                    "sentences": [{"text": "这些都是双源核实的事实。" * 30}]}
+        gaps = assess_gaps("巴黎奥运会男子200米决赛特博戈夺冠", manifest, 100)
+        self.assertEqual(gaps["distinct_verified_count"], 4)
+        self.assertFalse(gaps["core_result_verified"])
+        self.assertTrue(gaps["needs_followup"])
+        self.assertFalse(draft_gate(gaps))
+        manifest["claims"].append({"statement": "诺亚·莱尔斯夺冠", "status": "verified"})
+        wrong_winner = assess_gaps("巴黎奥运会男子200米决赛特博戈夺冠", manifest, 100)
+        self.assertFalse(wrong_winner["core_result_verified"])
+        manifest["claims"].append({"statement": "特博戈以19.46秒夺冠", "status": "verified"})
+        complete = assess_gaps("巴黎奥运会男子200米决赛特博戈夺冠", manifest, 100)
+        self.assertTrue(complete["core_result_verified"])
+        self.assertTrue(draft_gate(complete))
+        self.assertGreater(evidence_score(complete), evidence_score(gaps))
 
 
 if __name__ == "__main__":

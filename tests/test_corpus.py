@@ -7,6 +7,37 @@ from news_agent.episode import EpisodeStore
 
 
 class CorpusTests(unittest.TestCase):
+    def test_repeated_podium_wordings_do_not_meet_three_fact_gate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            store = EpisodeStore(root / "runs")
+            try:
+                episode, revision = store.new_episode("女子100米栏奥运决赛")
+                sources = [store.add_source(episode, {
+                    "url": f"https://independent{index}.example/results",
+                    "paragraphs": [{"id": "P1", "text": "| 1 | Masai Russell | 12.33 |"}]},
+                    root / f"source{index}.html", "digest") for index in range(2)]
+                for statement in ("Masai Russell以12.33秒获得金牌",
+                                  "美国选手Masai Russell以12.33秒获得金牌",
+                                  "决赛中Masai Russell以12.33秒获得金牌"):
+                    store.add_claim(revision, statement, [
+                        {"source_id": source, "passage_id": "P1",
+                         "quote": "| 1 | Masai Russell | 12.33 |", "stance": "supports",
+                         "origin": f"independent{index}"}
+                        for index, source in enumerate(sources)], "two sources")
+            finally:
+                store.close()
+            record = inventory(root)[0]
+            self.assertEqual(record["verified_claims"], 3)
+            self.assertEqual(record["distinct_verified_claims"], 1)
+            self.assertFalse(record["candidate"])
+            case = {"id": "podium_case", "event_key": "hurdles_final", "split": "development",
+                    "category": "sports", "runs_dir": str(root / "runs"),
+                    "revision_id": revision, "evidence_sha256": record["evidence_sha256"],
+                    "source_urls": record["source_urls"]}
+            with self.assertRaisesRegex(ValueError, "three verified claims"):
+                validate_corpus([case], strict=False, base_dir=root)
+
     def test_inventory_freezes_verified_evidence_and_rejects_drift(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

@@ -4,11 +4,99 @@ from pathlib import Path
 from unittest.mock import patch
 
 from news_agent.editorial import (make_brief, write_from_brief, polish_checked_script,
-                                  semantic_certificate, semantic_surface_guard)
+                                  semantic_certificate, semantic_surface_guard,
+                                  anchor_deictic_lead, promote_core_statistic_lead)
 from news_agent.episode import EpisodeStore
 
 
 class EditorialTests(unittest.TestCase):
+    def test_dated_verified_sentence_anchors_deictic_lead(self):
+        lines = [
+            {"text": "这一年全球气温比工业化前水平高出超过1°C。",
+             "fact_id": "F1", "source_ids": ["S1", "S2"]},
+            {"text": "2023年成为自1850年以来最热的一年。",
+             "fact_id": "F2", "source_ids": ["S2", "S3"]},
+        ]
+        self.assertEqual(anchor_deictic_lead(lines), [lines[1], lines[0]])
+        self.assertEqual(anchor_deictic_lead(lines[1:]), lines[1:])
+
+    def test_global_temperature_result_precedes_ocean_detail(self):
+        lines = [
+            {"text": "2023年全球海洋表面温度达到历史最高。", "fact_id": "F1"},
+            {"text": "2023年取代2016年成为有记录以来最热的年份。", "fact_id": "F2"},
+        ]
+        facts = {"F1": {"fact": lines[0]["text"]}, "F2": {"fact": lines[1]["text"]}}
+        self.assertEqual(promote_core_statistic_lead(
+            lines, "2023年全球气温报告", facts), [lines[1], lines[0]])
+        self.assertEqual(promote_core_statistic_lead(
+            lines, "2023年海洋温度报告", facts), lines)
+        ambiguous = [lines[0], {**lines[1], "text": "这使得取代2016年成为最热的年份。"}]
+        self.assertEqual(promote_core_statistic_lead(
+            ambiguous, "2023年全球气温报告", facts), ambiguous)
+
+    def test_causal_bridge_without_evidence_is_rejected(self):
+        from news_agent.app import rewrite_supported_by_fact
+
+        fact = "2023年取代2016年成为有记录以来最热的年份。"
+        candidate = "这使得取代2016年成为有记录以来最热的年份。"
+        self.assertFalse(semantic_surface_guard(candidate, fact))
+        self.assertFalse(rewrite_supported_by_fact(candidate, fact))
+
+    def test_editorial_path_removes_contained_podium_restatement(self):
+        from news_agent.editorial import editorial_draft
+
+        short = "Jasmine Camacho-Quinn以12.36秒获得铜牌。"
+        fuller = "波多黎各选手Jasmine Camacho-Quinn以12.36秒获得铜牌。"
+        facts = [{"id": "F1", "fact": short, "evidence": []},
+                 {"id": "F2", "fact": fuller, "evidence": []}]
+        lines = [{"text": short, "fact_id": "F1", "fact_ids": ["F1"]},
+                 {"text": fuller, "fact_id": "F2", "fact_ids": ["F2"]}]
+        with patch("news_agent.editorial.make_brief", return_value={"beats": []}), \
+             patch("news_agent.editorial.write_from_brief", return_value=(lines, {})), \
+             patch("news_agent.editorial.check_script", return_value=lines), \
+             patch("news_agent.editorial.merge_repeated_lead", side_effect=lambda script, _: script), \
+             patch("news_agent.editorial.polish_checked_script", return_value=(lines, {})):
+            script, audit = editorial_draft("女子100米栏", "flash", 60, facts)
+        self.assertEqual([item["text"] for item in script], [fuller])
+        self.assertEqual(audit["polish"]["removed_restatements"], 1)
+
+    def test_editorial_path_says_annual_global_record_once(self):
+        from news_agent.editorial import editorial_draft
+
+        texts = ["2024年是自1850年以来最热的一年。",
+                 "2024年地球经历了有记录以来最热的一年。",
+                 "2024年全球陆地表面是有记录以来最热的一年。"]
+        facts = [{"id": f"F{i}", "fact": text, "evidence": []}
+                 for i, text in enumerate(texts, 1)]
+        lines = [{"text": text, "fact_id": f"F{i}", "fact_ids": [f"F{i}"]}
+                 for i, text in enumerate(texts, 1)]
+        with patch("news_agent.editorial.make_brief", return_value={"beats": []}), \
+             patch("news_agent.editorial.write_from_brief", return_value=(lines, {})), \
+             patch("news_agent.editorial.check_script", return_value=lines), \
+             patch("news_agent.editorial.merge_repeated_lead", side_effect=lambda script, _: script), \
+             patch("news_agent.editorial.polish_checked_script", return_value=(lines, {})):
+            script, audit = editorial_draft("2024年全球气温", "flash", 60, facts)
+        self.assertEqual([item["text"] for item in script], [texts[0], texts[2]])
+        self.assertEqual(audit["polish"]["removed_restatements"], 1)
+
+    def test_editorial_deduplicates_record_after_pronoun_polish(self):
+        from news_agent.editorial import editorial_draft
+
+        facts = [{"id": "F1", "fact": "2024年是自1850年以来最热的一年。", "evidence": []},
+                 {"id": "F2", "fact": "2024年打破了2023年创下的全球气温记录。", "evidence": []},
+                 {"id": "F3", "fact": "2024年全球陆地表面是有记录以来最热的一年。", "evidence": []}]
+        lines = [{"text": fact["fact"], "fact_id": fact["id"], "fact_ids": [fact["id"]]}
+                 for fact in facts]
+        polished = [lines[0], {**lines[1], "text": "它打破了2023年创下的全球气温记录。"}, lines[2]]
+        with patch("news_agent.editorial.make_brief", return_value={"beats": []}), \
+             patch("news_agent.editorial.write_from_brief", return_value=(lines, {})), \
+             patch("news_agent.editorial.check_script", return_value=lines), \
+             patch("news_agent.editorial.merge_repeated_lead", side_effect=lambda script, _: script), \
+             patch("news_agent.editorial.polish_checked_script", return_value=(polished, {})):
+            script, audit = editorial_draft("2024年全球气温", "flash", 60, facts)
+        self.assertEqual([item["text"] for item in script], [polished[0]["text"], polished[2]["text"]])
+        self.assertEqual(audit["polish"]["removed_restatements"], 1)
+
     def setUp(self):
         self.facts = [
             {"id": "F1", "fact": "8月4日，甲队以3比1战胜乙队。", "evidence": [

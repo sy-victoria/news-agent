@@ -72,5 +72,57 @@
     "style": "flash",
     "baseline_status": "short_script_needs_research",
     "regression_focus": "sports_result_table_cross_source_and_script_duration"
+  },
+  {
+    "id": "sports_paris_100m_hurdles_2024",
+    "event_key": "paris_2024_womens_100m_hurdles_final",
+    "split": "development",
+    "category": "sports",
+    "runs_dir": "../runs/replay-russell-100m-v4",
+    "revision_id": "a3e61b65094c409898e46ce1c01544ad",
+    "evidence_sha256": "479e240b4bcf6b7b083cbb8fa9c96500fbc679bc94e8451fc6deaf801070c558",
+    "source_urls": [
+      "https://www.olympedia.org/results/2013905",
+      "https://www.watchathletics.com/page/5853/women-s-100m-hurdles-results-paris-olympic-games-2024-athletics"
+    ],
+    "duration": 60,
+    "style": "flash",
+    "baseline_status": "short_script_needs_research",
+    "regression_focus": "final_table_context_timing_precision_and_podium_deduplication"
+  },
+  {
+    "id": "sports_paris_mens_200m_2024",
+    "event_key": "paris_2024_mens_200m_final",
+    "split": "development",
+    "category": "sports",
+    "runs_dir": "../runs/replay-tebogo-200m-v6",
+    "revision_id": "29a6acb88cf947c79edb98d9e67614dd",
+    "evidence_sha256": "d372d82f1cdaaa26638c0f8ea2041424e23d5f6b79f88076d5f22acd2e305147",
+    "source_urls": [
+      "https://www.olympedia.org/results/2013518",
+      "https://www.watchathletics.com/page/5847/men-s-200m-results-paris-olympic-games-2024-athletics"
+    ],
+    "duration": 60,
+    "style": "flash",
+    "baseline_status": "short_script_needs_research",
+    "regression_focus": "core_champion_result_round_scope_record_scope_and_chinese_podium_deduplication"
+  },
+  {
+    "id": "statistics_global_temperature_2023",
+    "event_key": "global_temperature_2023_annual_reports_2024_01",
+    "split": "development",
+    "category": "statistics",
+    "runs_dir": "../runs/replay-climate-2023-v3",
+    "revision_id": "14c7d1becbc847d4b9f88037bf1ae1ad",
+    "evidence_sha256": "4e4dce2761ffd5d6cd07648a55cf3447ce3ba703d9ace0bbb3a5faa1415cc500",
+    "source_urls": [
+      "https://berkeleyearth.org/global-temperature-report-for-2023/",
+      "https://climate.copernicus.eu/global-climate-highlights-2023",
+      "https://www.ncei.noaa.gov/news/global-climate-202312"
+    ],
+    "duration": 60,
+    "style": "flash",
+    "baseline_status": "short_script_needs_research",
+    "regression_focus": "methodological_variance_false_conflict_temporal_record_scope_anaphoric_lead_and_script_duration"
   }
 ]

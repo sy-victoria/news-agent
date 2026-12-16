@@ -9,13 +9,15 @@ from __future__ import annotations
 import hashlib
 import re
 
-from .app import (NARRATION_CHARS_PER_SECOND, check_script, draft, model_json,
+from .app import (NARRATION_CHARS_PER_SECOND, check_script, collapse_contained_sentences,
+                  collapse_duplicate_world_records, draft, model_json,
                   rewrite_supported_by_fact, same_match_result)
+from .agent_policy import choose_skill, distinct_fact_key
 
 
 GUARDED_WORDING = ("领先", "优势", "逆转", "扳平", "追平", "锁定胜局", "夺冠", "晋级",
                    "淘汰", "赛点", "纪录", "首次", "首位", "突破", "原因", "导致",
-                   "因此", "证明", "显示", "意味着", "关键", "压力", "反击")
+                   "因此", "使得", "促使", "证明", "显示", "意味着", "关键", "压力", "反击")
 
 
 def make_brief(topic: str, style: str, duration: int, approved: list[dict]) -> dict:
@@ -189,8 +191,55 @@ def editorial_draft(topic: str, style: str, duration: int, approved: list[dict])
                 and sentence["text"][-1] not in "。！？.!?"):
             sentence["text"] += "。"
     script, polish_audit = polish_checked_script(script, approved)
+    before_deduplication = len(script)
+    script = collapse_duplicate_world_records(collapse_contained_sentences(script))
+    if choose_skill(topic) == "statistics":
+        seen_records = set()
+        unique_script = []
+        for sentence in script:
+            # Polishing can replace the year with a pronoun. Use the linked,
+            # verified facts so that equivalent records remain identifiable.
+            keys = {distinct_fact_key(by_id[identifier]["fact"], "statistics")
+                    for identifier in sentence.get("fact_ids", [sentence["fact_id"]])}
+            key = next(iter(keys)) if len(keys) == 1 else ""
+            if key.startswith("annual-global-temperature-record:"):
+                if key in seen_records:
+                    continue
+                seen_records.add(key)
+            unique_script.append(sentence)
+        script = unique_script
+    script = anchor_deictic_lead(promote_core_statistic_lead(script, topic, by_id))
+    polish_audit["removed_restatements"] = before_deduplication - len(script)
     return script, {"brief": brief, "writing": audit,
                     "polish": polish_audit, "checked_sentences": script}
+
+
+def anchor_deictic_lead(script: list[dict]) -> list[dict]:
+    """Introduce the dated event before referring to it as 'this year'."""
+    if len(script) < 2 or not re.match(r"^(?:这|那|当)一年", script[0]["text"]):
+        return script
+    for index, sentence in enumerate(script[1:], 1):
+        if re.search(r"(?<!\d)20\d{2}年", sentence["text"]):
+            return [sentence, *script[:index], *script[index + 1:]]
+    return script
+
+
+def promote_core_statistic_lead(script: list[dict], topic: str,
+                                by_id: dict[str, dict]) -> list[dict]:
+    """Lead a global temperature report with its annual result, if verified."""
+    if (choose_skill(topic) != "statistics" or
+            not ("全球" in topic and re.search(r"气温|温度", topic))):
+        return script
+    for index, sentence in enumerate(script):
+        facts = (by_id[identifier]["fact"] for identifier in
+                 sentence.get("fact_ids", [sentence["fact_id"]]))
+        if any((year := re.search(r"20\d{2}年", fact)) and
+               year[0] in sentence["text"] and
+               re.search(r"最热|最暖", fact) and
+               re.search(r"全球|地球|有记录以来|自18\d{2}年以来", fact) and
+               not re.search(r"海洋|海面|陆地", fact) for fact in facts):
+            return [sentence, *script[:index], *script[index + 1:]]
+    return script
 
 
 def polish_checked_script(script: list[dict], approved: list[dict]) -> tuple[list[dict], dict]:

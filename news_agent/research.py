@@ -11,7 +11,7 @@ from pathlib import Path
 from langchain_core.messages import HumanMessage
 
 from open_deep_research.deep_researcher import deep_researcher
-from .agent_policy import SKILLS, assess_gaps, choose_skill, evidence_score
+from .agent_policy import SKILLS, assess_gaps, choose_skill, draft_gate, evidence_score
 from .app import NARRATION_CHARS_PER_SECOND
 from .delivery import script_markdown, verification_markdown
 from .episode import EpisodeStore
@@ -126,10 +126,12 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
             (output / "research_policy.json").write_text(
                 json.dumps(gaps_report, ensure_ascii=False, indent=2), encoding="utf-8")
             verified_count = sum(claim["status"] == "verified" for claim in manifest["claims"])
-            status = "awaiting_review"
+            status = "awaiting_review" if draft_gate(gaps_report) else "insufficient_evidence"
             if not manifest["sentences"]:
                 status = "no_supported_sentences" if verified_count else "insufficient_evidence"
-            elif chars < target_chars:
+            elif (gaps_report["core_result_verified"]
+                  and gaps_report["distinct_verified_count"] >= 3
+                  and chars < target_chars):
                 status = "short_script_needs_research"
             (output / "candidate_script.md").write_text(
                 "# 未审核草稿，不可发布\n\n" + script_markdown(manifest), encoding="utf-8")

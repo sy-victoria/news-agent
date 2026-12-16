@@ -296,7 +296,8 @@ def article_text_is_access_challenge(text: str, title: str = "") -> bool:
     leading_text = (title + "\n" + text[:800]).casefold()
     return any(marker in leading_text for marker in (
         "access denied", "403 forbidden", "verify you are human", "checking your browser",
-        "request blocked", "automated requests", "unusual traffic", "captcha"))
+        "request blocked", "the request is blocked", "service unavailable",
+        "automated requests", "unusual traffic", "captcha"))
 
 
 def article_text_is_javascript_shell(text: str) -> bool:

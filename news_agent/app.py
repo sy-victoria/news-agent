@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from decimal import Decimal, ROUND_CEILING
 from difflib import SequenceMatcher
 from itertools import combinations
 import json
@@ -16,6 +17,7 @@ from xml.etree import ElementTree
 
 import requests
 from bs4 import BeautifulSoup
+from .agent_policy import choose_skill, core_result_verified
 from .episode import independently_supported
 
 USER_AGENT = "news-agent/1.0 (research and attribution)"
@@ -75,11 +77,14 @@ def model_json(system: str, payload: dict) -> dict:
     model = os.environ.get("OPENAI_MODEL")
     if not key or not model:
         raise RuntimeError("请设置 OPENAI_API_KEY 和 OPENAI_MODEL")
+    timeout = float(os.environ.get("NEWS_AGENT_MODEL_TIMEOUT_SECONDS", "120"))
+    if not 0 < timeout <= 900:
+        raise ValueError("Model timeout must be between 0 and 900 seconds")
     url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
     response = requests.post(url, headers={"Authorization": f"Bearer {key}"}, json={
         "model": model, "temperature": 0, "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": system},
-                     {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]}, timeout=120)
+                     {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]}, timeout=timeout)
     if response.status_code >= 400:
         try:
             detail = response.json().get("error", {}).get("message", "")
@@ -136,7 +141,34 @@ def paired_passages(sources: list[dict], limit: int = 16) -> list[tuple[str, str
     return result
 
 
-def stage_supported(statement: str, quote: str) -> bool:
+def final_table_row_supported(statement: str, quote: str, source: dict | None) -> bool:
+    """A result-table row must belong to the final before supporting a final claim."""
+    if "决赛" not in statement or not quote.lstrip().startswith("|") or not source:
+        return True
+    passages = source.get("passages")
+    if not passages:
+        return True
+    rows = [item["text"].strip() for item in passages]
+    matches = [index for index, row in enumerate(rows) if quote in row]
+    for index in matches:
+        previous = rows[:index]
+        headings = [(position, bool(re.match(r"^(?:FINAL\b|Final Round\b|决赛)", row, re.I)))
+                    for position, row in enumerate(previous) if re.match(
+                        r"^(?:FINAL\b|Final Round\b|决赛|SEMI[ -]?FINAL\b|Semi-Finals\b|"
+                        r"HEATS\b|Heat\s*[#\d]|Repechage\b|Round One\b|Round 1\b|"
+                        r"半决赛|预赛|复活赛)", row, re.I)]
+        if headings and headings[-1][1]:
+            return True
+        # Olympedia exports the final as the last dated table, while its HTML
+        # "Final Round" heading is absent from the extracted plain text.
+        dates = [position for position, row in enumerate(rows)
+                 if re.match(r"^\|\s*Date\s*\|", row, re.I)]
+        if dates and index > dates[-1] and len(rows) - dates[-1] <= 20:
+            return True
+    return False
+
+
+def stage_supported(statement: str, quote: str, source: dict | None = None) -> bool:
     required = {
         "半决赛": ("半决赛", "semifinal", "semi-final"),
         "1/4决赛": ("1/4决赛", "四分之一决赛", "quarterfinal", "quarter-final"),
@@ -144,8 +176,18 @@ def stage_supported(statement: str, quote: str) -> bool:
         "16强赛": ("16强", "十六强", "round of 16"),
         "32强赛": ("32强", "三十二强", "round of 32"),
     }
-    return all(any(term in quote.casefold() for term in alternatives)
-               for stage, alternatives in required.items() if stage in statement)
+    return (all(any(term in quote.casefold() for term in alternatives)
+                for stage, alternatives in required.items() if stage in statement)
+            and final_table_row_supported(statement, quote, source))
+
+
+def record_scope_supported(statement: str, quote: str) -> bool:
+    """A continental record cannot substantiate a world-record claim."""
+    if re.search(r"世界(?:纪|记)录|world record", statement, re.I):
+        return bool(re.search(r"世界(?:纪|记)录|\bworld record\b|\bWR\b", quote, re.I))
+    if re.search(r"非洲(?:纪|记)录|African record", statement, re.I):
+        return bool(re.search(r"非洲(?:纪|记)录|\bAfrican record\b|\bAR\b", quote, re.I))
+    return True
 
 
 def focused_source_excerpt(text: str, terms: set[str] | None, limit: int = 6000) -> str:
@@ -205,8 +247,26 @@ def common_ground_claims(sources: list[dict], topic: str,
     return list(dict.fromkeys(proposed))
 
 
+def atomic_champion_result(statement: str) -> str:
+    """Separate the winning result from a model-appended record or milestone."""
+    match = re.match(r"^(.{4,150}?(?:夺冠|摘金|获得金牌|获得冠军))(?=[，,；;]|并)", statement)
+    return match[1] if match else statement
+
+
+def focused_claim_passages(source: dict, fact: str) -> list[str]:
+    """Find a small original-text window for a missed numeric lead result."""
+    numbers = set(re.findall(r"(?<!\d)\d+\.\d+(?!\d)", fact))
+    passages = source.get("passages", [])
+    matched = [item["text"] for item in passages
+               if any(number in item["text"] for number in numbers)]
+    matched.sort(key=lambda text: (text.lstrip().startswith("|"), len(text)))
+    return matched[:6]
+
+
 def contradiction_scope_compatible(statement: str, quote: str) -> bool:
     """A different measure or baseline cannot directly refute a numeric claim."""
+    if rounded_track_time_is_same_result(statement, quote):
+        return False
     claim, passage = statement.casefold(), quote.casefold()
     # Different event timestamps are separate observations, not contradictions.
     clock = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)")
@@ -265,10 +325,44 @@ def contradiction_scope_compatible(statement: str, quote: str) -> bool:
     if ("1850" in claim and "1900" in claim) and not (
             "1850" in passage and "1900" in passage or "pre-industrial" in passage):
         return False
+    # Record start years describe the coverage of each temperature series.
+    # A record beginning in 1880 does not dispute a record beginning in 1850.
+    record_start = re.compile(r"(?:自|从|since|back to|dates back to)\s*(18\d{2})")
+    claim_starts = set(record_start.findall(claim))
+    passage_starts = set(record_start.findall(passage))
+    if claim_starts and passage_starts and claim_starts.isdisjoint(passage_starts):
+        return False
     if any(term in claim for term in ("纪录低温", "记录低温", "record cold")) and not any(
             term in passage for term in ("纪录低温", "记录低温", "record cold")):
         return False
     return True
+
+
+def rounded_track_time_is_same_result(statement: str, quote: str) -> bool:
+    """A thousandth rounded up to a hundredth is not a conflicting finish time."""
+    if not re.search(r"栏|跑|田径|决赛", statement) or "秒" not in statement:
+        return False
+    names = re.findall(r"[A-Za-zÀ-ÿ]+(?:[- ][A-Za-zÀ-ÿ]+)+", statement)
+    if not names or not any(name.casefold() in quote.casefold() for name in names):
+        return False
+    ordinal = re.search(r"第([一二三四五六七八九十\d]+)名", statement)
+    row = re.match(r"\s*\|?\s*(\d+)\s*\|", quote)
+    if not ordinal or not row:
+        return False
+    ranks = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
+             "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+    rank = int(ordinal[1]) if ordinal[1].isdigit() else ranks.get(ordinal[1])
+    if rank != int(row[1]):
+        return False
+    stated = re.search(r"以\s*(\d+\.\d{2})\s*秒", statement)
+    if not stated:
+        return False
+    official = Decimal(stated[1])
+    for value in re.findall(r"(?<!\d)(\d+\.\d{3})(?!\d)", quote):
+        rounded = Decimal(value).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
+        if rounded == official:
+            return True
+    return False
 
 
 def causal_attribution_supported(statement: str, quote: str) -> bool:
@@ -336,7 +430,8 @@ def validated_finding(claim: dict, source: dict, finding: dict) -> dict | None:
             or canonical_quote is None
             or not causal_attribution_supported(claim["fact"], quote_text)
             or (stance == "contradicts" and not contradiction_scope_compatible(claim["fact"], quote_text))
-            or not stage_supported(claim["fact"], quote_text)):
+            or not stage_supported(claim["fact"], quote_text, source)
+            or not record_scope_supported(claim["fact"], quote_text)):
         return None
     return {"source_id": source["id"], "quote": canonical_quote,
             "stance": stance, "origin": origin.strip()}
@@ -344,7 +439,7 @@ def validated_finding(claim: dict, source: dict, finding: dict) -> dict | None:
 
 def batch_source_evidence(source: dict, claims: list[dict], batch_size: int = 4) -> None:
     """Ask for several claim-to-passage matches in one bounded model call."""
-    source_context = {k: v for k, v in source.items() if k != "id"}
+    source_context = {k: v for k, v in source.items() if k not in {"id", "passages"}}
     for offset in range(0, len(claims), batch_size):
         batch = claims[offset:offset + batch_size]
         findings = model_json(
@@ -380,15 +475,32 @@ def batch_source_evidence(source: dict, claims: list[dict], batch_size: int = 4)
 def extract_claims(sources: list[dict], topic: str = "", already_covered: list[str] | None = None,
                    focus_terms: set[str] | None = None) -> list[dict]:
     already_covered = already_covered or []
+    model_sources = [{key: value for key, value in source.items() if key != "passages"}
+                     for source in sources]
+    sports_priority = ("若选题是体育决赛，先把冠军及其决赛成绩写成一条可单独核查的事实；"
+                       "奖牌、纪录和国家首次夺金分别成句，不要把它们与冠军成绩合成一个断言。"
+                       "起跑反应时间等次要指标只能排在核心赛果之后。"
+                       if choose_skill(topic) == "sports" else "")
     result = model_json("你是中文新闻编辑。通读资料，列出最多28个值得单独核查的中文事实句，"
         "优先各篇独立报道共同提及的时间、地点和观测。各篇资料权重相同。"
         "覆盖事件结果、事发前背景和过程中的不同阶段及关键转折。"
         "特别检查准确日期、参与者或对手、首次达成的成就以及事件后续；已有稿件可能漏掉这些事实。"
         "同一比赛结果或同一局比分只提出一次，不得用改写凑数。"
         "日期、路径和机制分别成句，避免把多个断言拼在一起。"
-        "每句写明主体和动作；记者署名、电头、标题和图注标签本身不可成稿。"
+        "每句写明主体和动作；记者署名、电头、标题和图注标签本身不可成稿。" + sports_priority +
         '返回 {"facts":["事实句","另一事实句"]}。',
-        {"topic": topic, "sources": sources, "already_covered": already_covered})
+        {"topic": topic, "sources": model_sources, "already_covered": already_covered})
+    core = []
+    if choose_skill(topic) == "sports" and re.search(r"夺冠|摘金|赢得金牌|获得冠军", topic):
+        proposal = model_json(
+            "只提议选题中的冠军结果。如果至少两篇资料明确支持，写一句包含冠军姓名和决赛成绩的中文原子事实。"
+            "不要合并非洲纪录、世界纪录、历史首次、其他名次或反应时间；没有共同证据返回空数组。"
+            '仅返回 {"facts":["一句事实"]}。',
+            {"topic": topic, "sources": [{"url": source["url"],
+                                      "text": source["text"][:3500] + "\n" + source["text"][-3500:]}
+                                     for source in model_sources[:3]]})
+        if isinstance(proposal.get("facts"), list):
+            core = [fact for fact in proposal["facts"][:1] if isinstance(fact, str)]
     common = (common_ground_claims(sources, topic, already_covered, focus_terms)
               if topic and len(sources) >= 2 else [])
     shared = []
@@ -404,8 +516,11 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
             shared.extend(fact.strip() for fact in proposed[:3] if isinstance(fact, str) and fact.strip())
     priority_context = [fact for fact in already_covered if re.search(
         r"20\d{2}年\s*\d{1,2}月\s*\d{1,2}日|首个|首次|首位", fact)][:4]
-    proposed = [*priority_context, *common, *result.get("facts", []), *shared] if already_covered else [
-        *common, *shared, *result.get("facts", [])]
+    proposed = [*priority_context, *core, *common, *result.get("facts", []), *shared] if already_covered else [
+        *core, *common, *shared, *result.get("facts", [])]
+    if choose_skill(topic) == "sports" and re.search(r"夺冠|摘金|赢得金牌|获得冠军", topic):
+        proposed = [atomic_champion_result(fact) for fact in proposed if isinstance(fact, str)
+                    and atomic_champion_result(fact) != fact] + proposed
     statements = list(dict.fromkeys(text.strip() for text in proposed
                                     if isinstance(text, str) and text.strip()))[:28]
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
@@ -418,7 +533,7 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
         if batch_size > 1:
             batch_source_evidence(source, claims, batch_size)
             continue
-        source_context = {k: v for k, v in source.items() if k != "id"}
+        source_context = {k: v for k, v in source.items() if k not in {"id", "passages"}}
         for claim in claims:
             findings = model_json("核对给定的唯一一个事实与这一篇原文。判断完整陈述是否由原文直接支持或明确反驳。"
                 "对有证据的事实给出一条原文同语言连续逐字引文，不翻译引文。跳过无关、部分支持和出处不明的项。"
@@ -431,6 +546,32 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
                 if evidence is not None:
                     claim["evidence"].append(evidence)
                     break
+    if choose_skill(topic) == "sports" and re.search(r"夺冠|摘金|赢得金牌|获得冠军", topic):
+        core_claim = next((claim for claim in claims
+                           if core_result_verified(topic, [claim["fact"]], "sports")
+                           and not re.search(r"纪录|记录|首次|首位", claim["fact"])), None)
+        if core_claim is not None:
+            supported = {item["source_id"] for item in core_claim["evidence"]
+                         if item["stance"] == "supports"}
+            if len(supported) < 2:
+                for source in sources:
+                    if source["id"] in supported:
+                        continue
+                    passages = focused_claim_passages(source, core_claim["fact"])
+                    if not passages:
+                        continue
+                    findings = model_json(
+                        "只核对这一条冠军结果与所列原始段落。若完整事实有直接证据，复制一段连续逐字原文；"
+                        "不要凭赛事常识补全。origin 写出原始报道机构。无直接证据返回空数组。"
+                        '仅返回 {"evidence":[{"quote":"原文","stance":"supports","origin":"机构"}]}。',
+                        {"claim": core_claim["fact"], "source_url": source["url"],
+                         "passages": passages})
+                    for finding in findings.get("evidence", []) if isinstance(findings.get("evidence"), list) else []:
+                        evidence = validated_finding(core_claim, source, finding)
+                        if evidence is not None:
+                            core_claim["evidence"].append(evidence)
+                            supported.add(source["id"])
+                            break
     # Re-evaluate the proposed quotations in isolation. A copied quote about
     # the same event can be accurate yet completely irrelevant to the claim.
     pairs = [(claim, item) for claim in claims for item in claim["evidence"]]
@@ -466,7 +607,8 @@ def verify(claims: list[dict], sources: list[dict]) -> list[dict]:
             quote_text = item.get("quote", "").strip()
             if (not source or len(quote_text) < 4 or quote_text not in source["text"]
                     or not causal_attribution_supported(claim["fact"], quote_text)
-                    or not stage_supported(claim["fact"], quote_text)
+                     or not stage_supported(claim["fact"], quote_text, source)
+                     or not record_scope_supported(claim["fact"], quote_text)
                     or (item.get("stance") == "contradicts" and not
                         contradiction_scope_compatible(claim["fact"], quote_text))):
                 continue
@@ -596,7 +738,8 @@ def rewrite_supported_by_fact(text: str, fact: str) -> bool:
         return False
     guarded_terms = ("扳平", "追平", "领先", "赛点", "逆转", "晋级", "淘汰", "金牌",
                      "夺冠", "首次", "纪录", "大满贯", "调整状态", "连得", "半决赛", "1/4决赛", "四分之一决赛",
-                     "掌控", "节奏", "锁定胜局", "闯入决赛", "关键", "压力", "反击", "突破")
+                     "掌控", "节奏", "锁定胜局", "闯入决赛", "关键", "压力", "反击", "突破",
+                     "使得", "促使")
     if not all(term not in text or term in fact for term in guarded_terms):
         return False
     # A second model can overlook plausible sounding invented detail. Keep only
@@ -692,8 +835,16 @@ def finish_script(sentences: list[dict], approved: list[dict], target_chars: int
     sentences = collapse_repeated_awards(sentences)
     sentences = retain_key_context(sentences, approved)
     sentences = retain_earlier_round(sentences, approved)
-    return lead_with_result(collapse_duplicate_world_records(
-        collapse_global_year_restatements(collapse_repeated_games(sentences))))
+    return lead_with_result(collapse_contained_sentences(collapse_duplicate_world_records(
+        collapse_global_year_restatements(collapse_repeated_games(sentences)))))
+
+
+def collapse_contained_sentences(sentences: list[dict]) -> list[dict]:
+    """Keep the fuller of two sentences when one only adds an attributed qualifier."""
+    content = [sentence["text"].strip().rstrip("。！？") for sentence in sentences]
+    return [sentence for index, sentence in enumerate(sentences)
+            if not any(index != other and len(text) > len(content[index])
+                       and content[index] in text for other, text in enumerate(content))]
 
 
 def collapse_duplicate_world_records(sentences: list[dict]) -> list[dict]:
