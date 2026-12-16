@@ -17,7 +17,7 @@ from .agent_policy import choose_skill, distinct_fact_key
 
 GUARDED_WORDING = ("领先", "优势", "逆转", "扳平", "追平", "锁定胜局", "夺冠", "晋级",
                    "淘汰", "赛点", "纪录", "首次", "首位", "突破", "原因", "导致",
-                   "因此", "证明", "显示", "意味着", "关键", "压力", "反击")
+                   "因此", "使得", "促使", "证明", "显示", "意味着", "关键", "压力", "反击")
 
 
 def make_brief(topic: str, style: str, duration: int, approved: list[dict]) -> dict:
@@ -208,7 +208,7 @@ def editorial_draft(topic: str, style: str, duration: int, approved: list[dict])
                 seen_records.add(key)
             unique_script.append(sentence)
         script = unique_script
-    script = anchor_deictic_lead(script)
+    script = anchor_deictic_lead(promote_core_statistic_lead(script, topic, by_id))
     polish_audit["removed_restatements"] = before_deduplication - len(script)
     return script, {"brief": brief, "writing": audit,
                     "polish": polish_audit, "checked_sentences": script}
@@ -220,6 +220,23 @@ def anchor_deictic_lead(script: list[dict]) -> list[dict]:
         return script
     for index, sentence in enumerate(script[1:], 1):
         if re.search(r"(?<!\d)20\d{2}年", sentence["text"]):
+            return [sentence, *script[:index], *script[index + 1:]]
+    return script
+
+
+def promote_core_statistic_lead(script: list[dict], topic: str,
+                                by_id: dict[str, dict]) -> list[dict]:
+    """Lead a global temperature report with its annual result, if verified."""
+    if (choose_skill(topic) != "statistics" or
+            not ("全球" in topic and re.search(r"气温|温度", topic))):
+        return script
+    for index, sentence in enumerate(script):
+        facts = (by_id[identifier]["fact"] for identifier in
+                 sentence.get("fact_ids", [sentence["fact_id"]]))
+        if any(re.search(r"20\d{2}年", fact) and
+               re.search(r"最热|最暖", fact) and
+               re.search(r"全球|地球|有记录以来|自18\d{2}年以来", fact) and
+               not re.search(r"海洋|海面|陆地", fact) for fact in facts):
             return [sentence, *script[:index], *script[index + 1:]]
     return script
 

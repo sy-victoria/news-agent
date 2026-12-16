@@ -738,7 +738,8 @@ def rewrite_supported_by_fact(text: str, fact: str) -> bool:
         return False
     guarded_terms = ("扳平", "追平", "领先", "赛点", "逆转", "晋级", "淘汰", "金牌",
                      "夺冠", "首次", "纪录", "大满贯", "调整状态", "连得", "半决赛", "1/4决赛", "四分之一决赛",
-                     "掌控", "节奏", "锁定胜局", "闯入决赛", "关键", "压力", "反击", "突破")
+                     "掌控", "节奏", "锁定胜局", "闯入决赛", "关键", "压力", "反击", "突破",
+                     "使得", "促使")
     if not all(term not in text or term in fact for term in guarded_terms):
         return False
     # A second model can overlook plausible sounding invented detail. Keep only

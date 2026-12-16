@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from news_agent.editorial import (make_brief, write_from_brief, polish_checked_script,
                                   semantic_certificate, semantic_surface_guard,
-                                  anchor_deictic_lead)
+                                  anchor_deictic_lead, promote_core_statistic_lead)
 from news_agent.episode import EpisodeStore
 
 
@@ -19,6 +19,25 @@ class EditorialTests(unittest.TestCase):
         ]
         self.assertEqual(anchor_deictic_lead(lines), [lines[1], lines[0]])
         self.assertEqual(anchor_deictic_lead(lines[1:]), lines[1:])
+
+    def test_global_temperature_result_precedes_ocean_detail(self):
+        lines = [
+            {"text": "2023年全球海洋表面温度达到历史最高。", "fact_id": "F1"},
+            {"text": "2023年取代2016年成为有记录以来最热的年份。", "fact_id": "F2"},
+        ]
+        facts = {"F1": {"fact": lines[0]["text"]}, "F2": {"fact": lines[1]["text"]}}
+        self.assertEqual(promote_core_statistic_lead(
+            lines, "2023年全球气温报告", facts), [lines[1], lines[0]])
+        self.assertEqual(promote_core_statistic_lead(
+            lines, "2023年海洋温度报告", facts), lines)
+
+    def test_causal_bridge_without_evidence_is_rejected(self):
+        from news_agent.app import rewrite_supported_by_fact
+
+        fact = "2023年取代2016年成为有记录以来最热的年份。"
+        candidate = "这使得取代2016年成为有记录以来最热的年份。"
+        self.assertFalse(semantic_surface_guard(candidate, fact))
+        self.assertFalse(rewrite_supported_by_fact(candidate, fact))
 
     def test_editorial_path_removes_contained_podium_restatement(self):
         from news_agent.editorial import editorial_draft
