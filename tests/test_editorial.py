@@ -30,6 +30,9 @@ class EditorialTests(unittest.TestCase):
             lines, "2023年全球气温报告", facts), [lines[1], lines[0]])
         self.assertEqual(promote_core_statistic_lead(
             lines, "2023年海洋温度报告", facts), lines)
+        ambiguous = [lines[0], {**lines[1], "text": "这使得取代2016年成为最热的年份。"}]
+        self.assertEqual(promote_core_statistic_lead(
+            ambiguous, "2023年全球气温报告", facts), ambiguous)
 
     def test_causal_bridge_without_evidence_is_rejected(self):
         from news_agent.app import rewrite_supported_by_fact

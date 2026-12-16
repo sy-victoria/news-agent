@@ -233,7 +233,8 @@ def promote_core_statistic_lead(script: list[dict], topic: str,
     for index, sentence in enumerate(script):
         facts = (by_id[identifier]["fact"] for identifier in
                  sentence.get("fact_ids", [sentence["fact_id"]]))
-        if any(re.search(r"20\d{2}年", fact) and
+        if any((year := re.search(r"20\d{2}年", fact)) and
+               year[0] in sentence["text"] and
                re.search(r"最热|最暖", fact) and
                re.search(r"全球|地球|有记录以来|自18\d{2}年以来", fact) and
                not re.search(r"海洋|海面|陆地", fact) for fact in facts):
