@@ -297,7 +297,9 @@ def article_text_is_access_challenge(text: str, title: str = "") -> bool:
     return any(marker in leading_text for marker in (
         "access denied", "403 forbidden", "verify you are human", "checking your browser",
         "request blocked", "the request is blocked", "service unavailable",
-        "automated requests", "unusual traffic", "captcha"))
+        "automated requests", "unusual traffic", "captcha",
+        "performing security verification", "verifies you are not a bot",
+        "incompatible browser extension or network configuration"))
 
 
 def article_content_markup(html: str) -> str:

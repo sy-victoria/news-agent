@@ -54,6 +54,10 @@ class ResearchToolTests(unittest.TestCase):
         self.assertTrue(article_text_is_access_challenge(
             "The request is blocked. 20261215T164623Z-16c5b95d8f4q8lczhC1TPEzayn0000000d9g000000007aas",
             "Service unavailable"))
+        self.assertTrue(article_text_is_access_challenge(
+            "This website uses a security service and verifies you are not a bot. "
+            "Incompatible browser extension or network configuration.",
+            "Performing security verification"))
         self.assertFalse(article_text_is_access_challenge(
             "The response team continued rescue operations after the earthquake.", "Official update"))
 
