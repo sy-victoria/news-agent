@@ -5,6 +5,20 @@ from news_agent.app import verify, check_script
 
 
 class VerificationTests(unittest.TestCase):
+    def test_model_timeout_can_cover_slow_local_inference(self):
+        from news_agent.app import model_json
+
+        settings = {"OPENAI_API_KEY": "local", "OPENAI_MODEL": "news-qwen14",
+                    "NEWS_AGENT_MODEL_TIMEOUT_SECONDS": "300"}
+        with patch.dict("os.environ", settings), patch("news_agent.app.requests.post") as post:
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = {"choices": [{"message": {"content": "{}"}}]}
+            self.assertEqual(model_json("check", {}), {})
+        self.assertEqual(post.call_args.kwargs["timeout"], 300)
+        with patch.dict("os.environ", {**settings, "NEWS_AGENT_MODEL_TIMEOUT_SECONDS": "901"}):
+            with self.assertRaises(ValueError):
+                model_json("check", {})
+
     def test_champion_result_is_checked_separately_from_record(self):
         from news_agent.app import atomic_champion_result
 

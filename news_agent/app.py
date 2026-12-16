@@ -77,11 +77,14 @@ def model_json(system: str, payload: dict) -> dict:
     model = os.environ.get("OPENAI_MODEL")
     if not key or not model:
         raise RuntimeError("请设置 OPENAI_API_KEY 和 OPENAI_MODEL")
+    timeout = float(os.environ.get("NEWS_AGENT_MODEL_TIMEOUT_SECONDS", "120"))
+    if not 0 < timeout <= 900:
+        raise ValueError("Model timeout must be between 0 and 900 seconds")
     url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
     response = requests.post(url, headers={"Authorization": f"Bearer {key}"}, json={
         "model": model, "temperature": 0, "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": system},
-                     {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]}, timeout=120)
+                     {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]}, timeout=timeout)
     if response.status_code >= 400:
         try:
             detail = response.json().get("error", {}).get("message", "")
