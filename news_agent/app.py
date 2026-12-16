@@ -322,6 +322,13 @@ def contradiction_scope_compatible(statement: str, quote: str) -> bool:
     if ("1850" in claim and "1900" in claim) and not (
             "1850" in passage and "1900" in passage or "pre-industrial" in passage):
         return False
+    # Record start years describe the coverage of each temperature series.
+    # A record beginning in 1880 does not dispute a record beginning in 1850.
+    record_start = re.compile(r"(?:自|从|since|back to|dates back to)\s*(18\d{2})")
+    claim_starts = set(record_start.findall(claim))
+    passage_starts = set(record_start.findall(passage))
+    if claim_starts and passage_starts and claim_starts.isdisjoint(passage_starts):
+        return False
     if any(term in claim for term in ("纪录低温", "记录低温", "record cold")) and not any(
             term in passage for term in ("纪录低温", "记录低温", "record cold")):
         return False

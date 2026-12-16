@@ -189,6 +189,16 @@ class VerificationTests(unittest.TestCase):
             "2024年全球陆地气温比1850至1900年高出2.28摄氏度",
             "Land temperature was 2.10 C above the 1850-1900 average."))
 
+    def test_different_temperature_record_start_is_not_a_contradiction(self):
+        from news_agent.app import contradiction_scope_compatible
+
+        self.assertFalse(contradiction_scope_compatible(
+            "2023年是自1850年以来最热的一年",
+            "2023 was Earth's warmest year since 1880"))
+        self.assertTrue(contradiction_scope_compatible(
+            "2023年是自1850年以来最热的一年",
+            "2023 was Earth's second warmest year since 1850"))
+
     def test_different_earthquake_times_are_not_a_contradiction(self):
         from news_agent.app import contradiction_scope_compatible
 
