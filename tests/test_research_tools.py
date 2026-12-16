@@ -119,6 +119,28 @@ class ResearchToolTests(unittest.TestCase):
         self.assertNotIn("miracle treatment", article)
         self.assertNotIn("Subscribe to continue", article)
 
+    def test_sitewide_notice_outside_marked_article_is_not_evidence(self):
+        html = ("<html><head><title>Official bridge response</title></head><body>"
+                "<div class='maryland-alert'>The unemployment portal is temporarily unavailable."
+                "</div><div id='page-content'><div class='usa-prose'>"
+                "<p>Officials reported that the vessel struck the bridge on March 26, 2024. "
+                "The response team then began work to clear the channel.</p>"
+                "<p>Investigators documented the bridge damage and recovered all six victims. "
+                "The state announced the recovery status in its official update.</p>"
+                "</div></div></body></html>")
+        response = Mock(status_code=200, content=html.encode("utf-8"),
+                        headers={"Content-Type": "text/html; charset=utf-8"},
+                        url="https://example.org/report", is_redirect=False)
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict(os.environ, {"NEWS_AGENT_EVIDENCE_DIR": folder}):
+                with patch("news_agent.research_tools.require_public_url"):
+                    with patch("news_agent.research_tools.requests.get", return_value=response):
+                        with patch("news_agent.research_tools.capture_screenshot", return_value=b"png"):
+                            snapshot = extract_article("https://example.org/report")
+        body = " ".join(item["text"] for item in snapshot["paragraphs"])
+        self.assertIn("vessel struck the bridge", body)
+        self.assertNotIn("unemployment portal", body)
+
     def test_rss_search_returns_leads_not_evidence(self):
         xml = ("<rss><channel><item><title>Official report</title>"
                "<link>https://example.org/first</link><pubDate>Fri, 04 Dec 2026 09:00:00 GMT</pubDate>"

@@ -300,6 +300,17 @@ def article_text_is_access_challenge(text: str, title: str = "") -> bool:
         "automated requests", "unusual traffic", "captcha"))
 
 
+def article_content_markup(html: str) -> str:
+    """Prefer a marked article body when a page also carries sitewide notices."""
+    soup = BeautifulSoup(html, "html.parser")
+    body = soup.select_one("#page-content .usa-prose")
+    if body is None or len(body.get_text(" ", strip=True)) < 200:
+        return html
+    title = soup.title.get_text(" ", strip=True) if soup.title else ""
+    return ("<html><head><title>" + html_module.escape(title) + "</title></head>"
+            "<body><article>" + str(body) + "</article></body></html>")
+
+
 def article_text_is_javascript_shell(text: str) -> bool:
     leading_text = text[:500].casefold()
     return "requires javascript" in leading_text or "supports most recent browsers" in leading_text
@@ -340,13 +351,15 @@ def extract_article(url: str) -> dict:
         if html is None:
             raise ValueError("Article encoding could not be decoded")
 
-    article = trafilatura.extract(html, output_format="json", with_metadata=True, include_tables=True)
+    article = trafilatura.extract(article_content_markup(html), output_format="json",
+                                 with_metadata=True, include_tables=True)
     extracted = json.loads(article) if article else {}
     extracted_text = extracted.get("text", "")
     js_shell = article_text_is_javascript_shell(extracted_text)
     if (not article or len(extracted_text) < 80 or js_shell) and not status_fallback:
         html, response_url, screenshot, extraction_method = capture_browser_article(url)
-        article = trafilatura.extract(html, output_format="json", with_metadata=True, include_tables=True)
+        article = trafilatura.extract(article_content_markup(html), output_format="json",
+                                     with_metadata=True, include_tables=True)
         extracted = json.loads(article) if article else {}
         extracted_text = extracted.get("text", "")
     if article_text_is_access_challenge(extracted_text, extracted.get("title") or ""):
