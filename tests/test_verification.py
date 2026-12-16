@@ -5,6 +5,25 @@ from news_agent.app import verify, check_script
 
 
 class VerificationTests(unittest.TestCase):
+    def test_empty_model_json_gets_one_bounded_retry(self):
+        from news_agent.app import model_json
+
+        settings = {"OPENAI_API_KEY": "local", "OPENAI_MODEL": "news-qwen14"}
+        with patch.dict("os.environ", settings), patch("news_agent.app.requests.post") as post:
+            post.return_value.status_code = 200
+            post.return_value.json.side_effect = [
+                {"choices": [{"message": {"content": ""}}]},
+                {"choices": [{"message": {"content": "{\"facts\":[]}"}}]},
+            ]
+            self.assertEqual(model_json("check", {}), {"facts": []})
+            self.assertEqual(post.call_count, 2)
+        with patch.dict("os.environ", settings), patch("news_agent.app.requests.post") as post:
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = {"choices": [{"message": {"content": ""}}]}
+            with self.assertRaisesRegex(ValueError, "twice"):
+                model_json("check", {})
+            self.assertEqual(post.call_count, 2)
+
     def test_model_timeout_can_cover_slow_local_inference(self):
         from news_agent.app import model_json
 

@@ -81,19 +81,28 @@ def model_json(system: str, payload: dict) -> dict:
     if not 0 < timeout <= 900:
         raise ValueError("Model timeout must be between 0 and 900 seconds")
     url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
-    response = requests.post(url, headers={"Authorization": f"Bearer {key}"}, json={
+    request_body = {
         "model": model, "temperature": 0, "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": system},
-                     {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]}, timeout=timeout)
-    if response.status_code >= 400:
+                     {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]}
+    for _attempt in range(2):
+        response = requests.post(url, headers={"Authorization": f"Bearer {key}"},
+                                 json=request_body, timeout=timeout)
+        if response.status_code >= 400:
+            try:
+                detail = response.json().get("error", {}).get("message", "")
+            except (ValueError, AttributeError):
+                detail = ""
+            raise requests.HTTPError(
+                f"Model API HTTP {response.status_code}: {str(detail)[:300]}", response=response)
         try:
-            detail = response.json().get("error", {}).get("message", "")
-        except (ValueError, AttributeError):
-            detail = ""
-        raise requests.HTTPError(
-            f"Model API HTTP {response.status_code}: {str(detail)[:300]}", response=response)
-    content = response.json()["choices"][0]["message"]["content"]
-    return json.loads(content)
+            content = response.json()["choices"][0]["message"]["content"]
+            parsed = json.loads(content) if isinstance(content, str) and content.strip() else None
+            if isinstance(parsed, dict):
+                return parsed
+        except (KeyError, IndexError, TypeError, ValueError):
+            pass
+    raise ValueError("Model API returned empty or invalid JSON twice")
 
 
 def paired_passages(sources: list[dict], limit: int = 16) -> list[tuple[str, str]]:
