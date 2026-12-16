@@ -11,6 +11,7 @@ from .agent_policy import assess_gaps, draft_gate
 from .app import NARRATION_CHARS_PER_SECOND
 from .episode import EpisodeStore, file_sha256
 from .prepare import prepare_episode
+from .research_tools import validate_pdf_capture
 
 
 def stage_captures(capture_dirs: list[Path], destination: Path) -> list[dict]:
@@ -33,11 +34,13 @@ def stage_captures(capture_dirs: list[Path], destination: Path) -> list[dict]:
                 raise ValueError(f"Missing saved HTML for {snapshot_path}")
             if not snapshot_path.with_suffix(".png").is_file():
                 raise ValueError(f"Missing saved screenshot for {snapshot_path}")
+            extra_files = validate_pdf_capture(snapshot, html_path)
             urls.add(url)
             filenames.add(snapshot_path.name)
             inputs.append({"url": url, "snapshot": str(snapshot_path.resolve()),
                            "json_sha256": file_sha256(snapshot_path),
-                           "html_sha256": file_sha256(html_path)})
+                           "html_sha256": file_sha256(html_path),
+                           "extra_files": [str(path.resolve()) for path in extra_files]})
     if len(urls) < 2:
         raise ValueError("Replay requires at least two distinct saved source URLs")
     destination.mkdir(parents=True)
@@ -47,6 +50,9 @@ def stage_captures(capture_dirs: list[Path], destination: Path) -> list[dict]:
             sibling = source.with_suffix(suffix)
             if sibling.is_file():
                 shutil.copy2(sibling, destination / sibling.name)
+        for extra_path in item["extra_files"]:
+            extra = Path(extra_path)
+            shutil.copy2(extra, destination / extra.name)
     (destination.parent / "replay_inputs.json").write_text(
         json.dumps(inputs, ensure_ascii=False, indent=2), encoding="utf-8")
     return inputs

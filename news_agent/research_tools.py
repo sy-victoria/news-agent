@@ -7,7 +7,10 @@ import html as html_module
 import ipaddress
 import json
 import os
+import re
+import subprocess
 import socket
+import tempfile
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -318,6 +321,103 @@ def article_text_is_javascript_shell(text: str) -> bool:
     return "requires javascript" in leading_text or "supports most recent browsers" in leading_text
 
 
+def capture_pdf_response(response: requests.Response, requested_url: str) -> dict:
+    """Keep an official PDF, page text, and page renders as one auditable capture."""
+    response.raise_for_status()
+    pdf_bytes = response.content
+    if not pdf_bytes.startswith(b"%PDF-") or len(pdf_bytes) > 25_000_000:
+        raise ValueError("PDF is invalid or exceeds 25 MB")
+    final_url = response.url or requested_url
+    require_public_url(final_url)
+    with tempfile.TemporaryDirectory() as temporary:
+        pdf_path = Path(temporary) / "source.pdf"
+        pdf_path.write_bytes(pdf_bytes)
+        try:
+            info = subprocess.run(["pdfinfo", str(pdf_path)], capture_output=True,
+                                  text=True, check=True, timeout=30)
+        except FileNotFoundError as error:
+            raise RuntimeError("PDF capture requires poppler-utils (pdfinfo, pdftotext, pdftoppm)") from error
+        match = re.search(r"^Pages:\s*(\d+)", info.stdout, re.M)
+        pages = int(match.group(1)) if match else 0
+        if not 1 <= pages <= 40:
+            raise ValueError("PDF capture supports 1 to 40 reviewable pages")
+        paragraphs, rendered = [], []
+        for page_number in range(1, pages + 1):
+            result = subprocess.run(["pdftotext", "-f", str(page_number), "-l",
+                                     str(page_number), "-raw", str(pdf_path), "-"],
+                                    capture_output=True, text=True, check=True, timeout=30)
+            lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+            chunk = ""
+            for line in lines:
+                if chunk and len(chunk) + len(line) + 1 > 900:
+                    paragraphs.append({"id": f"P{page_number}-{len(paragraphs)+1}",
+                                       "text": chunk, "page": page_number})
+                    chunk = ""
+                chunk = f"{chunk} {line}".strip()
+            if chunk:
+                paragraphs.append({"id": f"P{page_number}-{len(paragraphs)+1}",
+                                   "text": chunk, "page": page_number})
+            prefix = Path(temporary) / f"page-{page_number:03d}"
+            subprocess.run(["pdftoppm", "-f", str(page_number), "-l",
+                            str(page_number), "-singlefile", "-scale-to", "1200",
+                            "-png", str(pdf_path), str(prefix)],
+                           capture_output=True, check=True, timeout=60)
+            rendered.append(prefix.with_suffix(".png").read_bytes())
+    if sum(len(item["text"]) for item in paragraphs) < 80:
+        raise ValueError("PDF has no substantive extractable text; OCR review is required")
+    pdf_hash = hashlib.sha256(pdf_bytes).hexdigest()
+    html = ("<html><head><meta name=\"source-pdf-sha256\" content=\"" + pdf_hash +
+            "\"></head><body><article data-derived-from=\"pdf\">" +
+            "".join(f'<p data-page="{item["page"]}">{html_module.escape(item["text"])}</p>'
+                    for item in paragraphs) + "</article></body></html>")
+    source_id = hashlib.sha256((final_url + html).encode("utf-8")).hexdigest()[:16]
+    root = evidence_dir()
+    page_images = []
+    for page_number, png in enumerate(rendered, 1):
+        name = f"{source_id}.png" if page_number == 1 else f"{source_id}-page-{page_number:03d}.png"
+        (root / name).write_bytes(png)
+        page_images.append(name)
+    (root / f"{source_id}.pdf").write_bytes(pdf_bytes)
+    (root / f"{source_id}.html").write_text(html, encoding="utf-8")
+    snapshot = {"id": source_id, "requested_url": requested_url, "url": final_url,
+                "title": Path(urlparse(final_url).path).name or "PDF report",
+                "publisher": urlparse(final_url).hostname, "published": None,
+                "retrieved": datetime.now(timezone.utc).isoformat(), "method": "pdf",
+                "pdf_sha256": pdf_hash, "pdf_pages": pages, "page_images": page_images,
+                "paragraphs": paragraphs}
+    (root / f"{source_id}.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
+    return snapshot
+
+
+def validate_pdf_capture(snapshot: dict, html_path: Path) -> list[Path]:
+    """Verify the original PDF and every page image against its derived HTML."""
+    html_text = html_path.read_text(encoding="utf-8")
+    if snapshot.get("method") != "pdf":
+        if 'name="source-pdf-sha256"' in html_text:
+            raise ValueError("PDF derivative is missing PDF metadata")
+        return []
+    source_id = snapshot.get("id")
+    digest = snapshot.get("pdf_sha256")
+    pages = snapshot.get("pdf_pages")
+    if (not isinstance(source_id, str) or not re.fullmatch(r"[0-9a-f]{16}", source_id)
+            or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+            or not isinstance(pages, int) or not 1 <= pages <= 40):
+        raise ValueError("PDF capture metadata is invalid")
+    pdf_path = html_path.with_suffix(".pdf")
+    if (not pdf_path.is_file() or hashlib.sha256(pdf_path.read_bytes()).hexdigest() != digest
+            or f'name="source-pdf-sha256" content="{digest}"' not in html_text):
+        raise ValueError("Original PDF is missing or changed")
+    names = [f"{source_id}.png"] + [f"{source_id}-page-{number:03d}.png"
+                                          for number in range(2, pages + 1)]
+    if snapshot.get("page_images") != names:
+        raise ValueError("PDF page image list is invalid")
+    images = [html_path.parent / name for name in names]
+    if any(not image.is_file() or not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+           for image in images):
+        raise ValueError("PDF page screenshot is missing or invalid")
+    return [pdf_path, *images[1:]]
+
+
 def extract_article(url: str) -> dict:
     require_public_url(url)
     response = requests.get(url, timeout=20, headers={"User-Agent": "news-agent/0.2"}, allow_redirects=False)
@@ -335,6 +435,8 @@ def extract_article(url: str) -> dict:
     if (urlparse(response.url or url).hostname == "earthquake.usgs.gov"
             and ("json" in content_type or urlparse(url).path.endswith(".geojson"))):
         return capture_usgs_geojson(response, url)
+    if "application/pdf" in content_type or response.content.startswith(b"%PDF-"):
+        return capture_pdf_response(response, url)
 
     status_fallback = response.status_code in {401, 403, 429, 503}
     extraction_method = "http"

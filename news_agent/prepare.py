@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 from .app import NARRATION_CHARS_PER_SECOND, check_script, draft, extract_claims, verify
 from .editorial import editorial_draft
 from .episode import EpisodeStore
+from .research_tools import validate_pdf_capture
 
 
 MAX_SOURCE_CONTEXT_CHARS = 12000
@@ -79,6 +80,7 @@ def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
         body = html_path.read_bytes()
         if hashlib.sha256((snapshot["url"] + body.decode("utf-8")).encode("utf-8")).hexdigest()[:16] != snapshot["id"]:
             raise ValueError(f"Snapshot hash mismatch for {path.name}")
+        validate_pdf_capture(snapshot, html_path)
         captures.append((snapshot, html_path, hashlib.sha256(body).hexdigest()))
     if not captures:
         raise ValueError("Research produced no saved article captures")

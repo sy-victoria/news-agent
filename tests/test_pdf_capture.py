@@ -1,0 +1,80 @@
+"""The saved PDF, page images and derived text must stay linked."""
+
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from news_agent.episode import EpisodeStore
+from news_agent.prepare import prepare_episode
+from news_agent.replay import stage_captures
+from news_agent.research_tools import validate_pdf_capture
+
+
+PNG = b"\x89PNG\r\n\x1a\nfixture"
+
+
+def saved_pdf_capture(root: Path) -> tuple[dict, Path]:
+    url = "https://agency.example/report.pdf"
+    pdf = b"%PDF-1.4\noriginal report fixture"
+    digest = hashlib.sha256(pdf).hexdigest()
+    html = (f'<html><head><meta name="source-pdf-sha256" content="{digest}"></head>'
+            '<body><article data-derived-from="pdf"><p data-page="1">'
+            'The bridge collapsed on March 26, 2024.</p></article></body></html>')
+    source_id = hashlib.sha256((url + html).encode()).hexdigest()[:16]
+    path = root / f"{source_id}.html"
+    path.write_text(html, encoding="utf-8")
+    path.with_suffix(".pdf").write_bytes(pdf)
+    path.with_suffix(".png").write_bytes(PNG)
+    second = root / f"{source_id}-page-002.png"
+    second.write_bytes(PNG)
+    snapshot = {"id": source_id, "url": url, "method": "pdf",
+                "pdf_sha256": digest, "pdf_pages": 2,
+                "page_images": [f"{source_id}.png", second.name],
+                "paragraphs": [{"id": "P1-1", "text": "The bridge collapsed on March 26, 2024.", "page": 1}]}
+    path.with_suffix(".json").write_text(json.dumps(snapshot), encoding="utf-8")
+    return snapshot, path
+
+
+class PdfCaptureTests(unittest.TestCase):
+    def test_replay_preserves_original_pdf_and_page_images(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            snapshots = root / "snapshots"
+            snapshots.mkdir()
+            snapshot, html_path = saved_pdf_capture(snapshots)
+            other_url = "https://other.example/bridge"
+            other_html = "<html><article>Other independent report.</article></html>"
+            other_id = hashlib.sha256((other_url + other_html).encode()).hexdigest()[:16]
+            (snapshots / f"{other_id}.html").write_text(other_html, encoding="utf-8")
+            (snapshots / f"{other_id}.png").write_bytes(PNG)
+            (snapshots / f"{other_id}.json").write_text(json.dumps(
+                {"id": other_id, "url": other_url, "paragraphs": []}), encoding="utf-8")
+            destination = root / "staged" / "evidence"
+            stage_captures([snapshots], destination)
+            self.assertEqual((destination / f'{snapshot["id"]}.pdf').read_bytes(),
+                             html_path.with_suffix(".pdf").read_bytes())
+            self.assertTrue((destination / snapshot["page_images"][1]).is_file())
+
+    def test_changed_pdf_blocks_prepare_and_capture_review(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            snapshot, html_path = saved_pdf_capture(root)
+            store = EpisodeStore(root / "runs")
+            try:
+                episode_id, _revision_id = store.new_episode("bridge")
+                source_id = store.add_source(episode_id, snapshot, html_path,
+                                             hashlib.sha256(html_path.read_bytes()).hexdigest())
+                self.assertEqual(len(validate_pdf_capture(snapshot, html_path)), 2)
+                html_path.with_suffix(".pdf").write_bytes(b"%PDF-1.4\nchanged")
+                with self.assertRaisesRegex(ValueError, "Original PDF"):
+                    prepare_episode("bridge", root, store)
+                with self.assertRaisesRegex(ValueError, "Original PDF"):
+                    store.review_capture(source_id, True, "reviewed")
+            finally:
+                store.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -268,6 +268,8 @@ class EpisodeStore:
             expected = hashlib.sha256((snapshot["url"] + html.decode("utf-8")).encode("utf-8")).hexdigest()[:16]
             if snapshot["id"] != expected:
                 raise ValueError("Fresh capture hash mismatch")
+            from .research_tools import validate_pdf_capture
+            validate_pdf_capture(snapshot, html_path)
             if snapshot["url"] in fresh:
                 raise ValueError("Fresh captures contain a duplicate URL")
             fresh[snapshot["url"]] = (snapshot, html_path, hashlib.sha256(html).hexdigest())
@@ -328,6 +330,12 @@ class EpisodeStore:
                 raise ValueError("Source HTML is missing or changed")
             if not screenshot_path.is_file() or screenshot_path.stat().st_size == 0:
                 raise ValueError("Source screenshot is missing")
+            snapshot_path = html_path.with_suffix(".json")
+            if 'name="source-pdf-sha256"' in html_path.read_text(encoding="utf-8") and not snapshot_path.is_file():
+                raise ValueError("PDF capture metadata is missing")
+            if snapshot_path.is_file():
+                from .research_tools import validate_pdf_capture
+                validate_pdf_capture(json.loads(snapshot_path.read_text(encoding="utf-8")), html_path)
         with self.connection:
             self.connection.execute("UPDATE source SET capture_review=?, review_note=? WHERE id=?",
                                     ("approved" if approved else "rejected", note, source_id))
