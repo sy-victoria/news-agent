@@ -210,10 +210,10 @@ def focused_source_excerpt(text: str, terms: set[str] | None, limit: int = 6000)
     return "\n".join(passages[index] for index in sorted(selected))
 
 
-def common_ground_claims(sources: list[dict], topic: str,
-                         already_covered: list[str] | None = None,
-                         focus_terms: set[str] | None = None) -> list[str]:
-    """Propose claims anchored by literal excerpts from two distinct articles."""
+def common_ground_proposals(sources: list[dict], topic: str,
+                            already_covered: list[str] | None = None,
+                            focus_terms: set[str] | None = None) -> list[dict]:
+    """Keep exact paired quotations with the proposed shared claim."""
     proposed = []
     for left, right in list(combinations(sources, 2))[:6]:
         if left.get("url") == right.get("url"):
@@ -227,9 +227,12 @@ def common_ground_claims(sources: list[dict], topic: str,
             "whole fact. Compare dates, subjects, units, baselines, and time periods. "
             "Different agencies' estimates with different values are not a common "
             "fact; a broad shared conclusion may be. Do not infer or combine partial "
-            "support. Omit facts already covered. Return only JSON "
-            '{"claims":[{"fact":"中文事实","quote_a":"exact text","quote_b":"exact text"}]}.',
-            {"topic": topic, "already_covered": [*(already_covered or []), *proposed],
+            "support. Omit facts already covered. Name each quote's original reporting "
+            "organization in origin_a and origin_b. Return only JSON "
+            '{"claims":[{"fact":"中文事实","quote_a":"exact text","quote_b":"exact text",'
+            '"origin_a":"organization","origin_b":"organization"}]}.',
+            {"topic": topic, "already_covered": [*(already_covered or []),
+                                                   *(item["fact"] for item in proposed)],
              "article_a": {"url": left.get("url"), "text": excerpt_a},
              "article_b": {"url": right.get("url"), "text": excerpt_b}})
         items = result.get("claims", [])
@@ -243,8 +246,29 @@ def common_ground_claims(sources: list[dict], topic: str,
                     and isinstance(quote_a, str) and len(quote_a.strip()) >= 8
                     and isinstance(quote_b, str) and len(quote_b.strip()) >= 8
                     and quote_a in excerpt_a and quote_b in excerpt_b):
-                proposed.append(fact.strip())
-    return list(dict.fromkeys(proposed))
+                evidence = []
+                for source, quote, suffix in ((left, quote_a, "a"), (right, quote_b, "b")):
+                    origin = item.get(f"origin_{suffix}")
+                    if source.get("id") and isinstance(origin, str) and origin.strip():
+                        evidence.append({"source_id": source["id"], "quote": quote,
+                                         "stance": "supports", "origin": origin.strip()})
+                proposed.append({"fact": fact.strip(), "evidence": evidence})
+    unique, by_fact = [], {}
+    for item in proposed:
+        if item["fact"] not in by_fact:
+            unique.append(item)
+            by_fact[item["fact"]] = item
+        else:
+            by_fact[item["fact"]]["evidence"].extend(item["evidence"])
+    return unique
+
+
+def common_ground_claims(sources: list[dict], topic: str,
+                         already_covered: list[str] | None = None,
+                         focus_terms: set[str] | None = None) -> list[str]:
+    """Return shared fact wording for callers that do not need paired quotes."""
+    return [item["fact"] for item in common_ground_proposals(
+        sources, topic, already_covered, focus_terms)]
 
 
 def atomic_champion_result(statement: str) -> str:
@@ -501,8 +525,9 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
                                      for source in model_sources[:3]]})
         if isinstance(proposal.get("facts"), list):
             core = [fact for fact in proposal["facts"][:1] if isinstance(fact, str)]
-    common = (common_ground_claims(sources, topic, already_covered, focus_terms)
-              if topic and len(sources) >= 2 else [])
+    common_proposals = (common_ground_proposals(sources, topic, already_covered, focus_terms)
+                        if topic and len(sources) >= 2 else [])
+    common = [item["fact"] for item in common_proposals]
     shared = []
     for left, right in paired_passages(sources, limit=8):
         proposal = model_json("为给定新闻主题提取最多三个具体而简短的中文事实句。只取两段报道共同明确支持的信息。"
@@ -526,6 +551,14 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
     if not claims:
         return []
+    common_by_fact = {item["fact"]: item["evidence"] for item in common_proposals}
+    by_source_id = {source["id"]: source for source in sources}
+    for claim in claims:
+        for item in common_by_fact.get(claim["fact"], []):
+            source = by_source_id.get(item["source_id"])
+            finding = validated_finding(claim, source, item) if source else None
+            if finding:
+                claim["evidence"].append(finding)
     batch_size = int(os.environ.get("NEWS_AGENT_EVIDENCE_BATCH_SIZE", "4")) if topic else 1
     if not 1 <= batch_size <= 8:
         raise ValueError("Evidence batch size must be between 1 and 8")
@@ -574,7 +607,13 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
                             break
     # Re-evaluate the proposed quotations in isolation. A copied quote about
     # the same event can be accurate yet completely irrelevant to the claim.
-    pairs = [(claim, item) for claim in claims for item in claim["evidence"]]
+    pairs, seen_pairs = [], set()
+    for claim in claims:
+        for item in claim["evidence"]:
+            key = (claim["fact"], item["source_id"], item["quote"], item["stance"])
+            if key not in seen_pairs:
+                pairs.append((claim, item))
+                seen_pairs.add(key)
     for claim in claims:
         claim["evidence"] = []
     for offset in range(0, len(pairs), 6):

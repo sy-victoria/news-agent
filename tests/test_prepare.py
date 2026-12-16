@@ -7,12 +7,60 @@ from unittest.mock import patch
 
 from news_agent.episode import EpisodeStore
 from news_agent.app import (batch_source_evidence, canonical_source_quote, common_ground_claims,
+                            common_ground_proposals,
                             extract_claims, focused_source_excerpt, paired_passages,
                             stage_supported, validated_finding, verify)
 from news_agent.prepare import MAX_SOURCE_CONTEXT_CHARS, model_source_text, prepare_episode
 
 
 class PrepareTests(unittest.TestCase):
+    def test_official_common_ground_keeps_exact_quoted_sources(self):
+        sources = [
+            {"id": "S1", "url": "https://www.ntsb.gov/report",
+             "text": "The Dali struck the bridge on March 26, 2024."},
+            {"id": "S2", "url": "https://governor.maryland.gov/report",
+             "text": "The Dali collided with the bridge on March 26, 2024."},
+        ]
+        proposal = {"claims": [{"fact": "2024年3月26日Dali货轮撞击大桥",
+                                "quote_a": sources[0]["text"], "origin_a": "NTSB",
+                                "quote_b": sources[1]["text"], "origin_b": "Maryland Governor"}]}
+        with patch("news_agent.app.model_json", return_value=proposal):
+            shared = common_ground_proposals(sources, "基桥事故")
+        self.assertEqual(len(shared), 1)
+        self.assertEqual([item["source_id"] for item in shared[0]["evidence"]], ["S1", "S2"])
+        self.assertEqual([item["origin"] for item in shared[0]["evidence"]],
+                         ["NTSB", "Maryland Governor"])
+
+    def test_paired_official_quotes_survive_into_final_verification(self):
+        sources = [
+            {"id": "S1", "url": "https://www.ntsb.gov/report",
+             "text": "On March 26, 2024, the Dali struck the Key Bridge."},
+            {"id": "S2", "url": "https://governor.maryland.gov/report",
+             "text": "On March 26, 2024, the Dali collided with the Key Bridge."},
+        ]
+        fact = "2024年3月26日Dali货轮撞击基桥"
+        paired = {"fact": fact, "evidence": [
+            {"source_id": source["id"], "quote": source["text"],
+             "stance": "supports", "origin": source["url"].split("/")[2]}
+            for source in sources]}
+
+        def answer(system, payload):
+            if "Judge textual entailment" in system:
+                return {"verdicts": [{"id": pair["id"], "relation": "entails"}
+                                     for pair in payload["pairs"]]}
+            if "通读资料" in system:
+                return {"facts": []}
+            if "For each numbered Chinese claim" in system:
+                return {"evidence": []}
+            return {"facts": []}
+
+        with patch("news_agent.app.common_ground_proposals", return_value=[paired]):
+            with patch("news_agent.app.model_json", side_effect=answer):
+                claims = extract_claims(sources, "巴尔的摩基桥事故")
+        self.assertEqual(claims[0]["fact"], fact)
+        self.assertEqual(len(claims[0]["evidence"]), 2)
+        self.assertEqual(verify(claims, sources)[0]["status"], "verified")
+
     def test_quote_case_is_restored_from_immutable_source(self):
         source = {"id": "S1", "url": "https://example.org/report",
                   "text": "The first earthquake had a magnitude of 7.7."}
