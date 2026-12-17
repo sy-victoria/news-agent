@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS source (
     id TEXT PRIMARY KEY, episode_id TEXT NOT NULL REFERENCES episode(id),
     url TEXT NOT NULL, snapshot_path TEXT NOT NULL, snapshot_hash TEXT NOT NULL,
     publisher TEXT, published_at TEXT, captured_at TEXT NOT NULL,
-    capture_review TEXT NOT NULL DEFAULT 'pending', review_note TEXT
+    capture_review TEXT NOT NULL DEFAULT 'pending', review_note TEXT,
+    screenshot_sha256 TEXT
 );
 CREATE TABLE IF NOT EXISTS passage (
     source_id TEXT NOT NULL REFERENCES source(id), id TEXT NOT NULL,
@@ -132,13 +133,16 @@ def actionable_asset_license(text: str | None) -> bool:
         "license pending", "rights pending", "unknown license"))
 
 
-def validate_source_artifacts(html_path: Path, digest: str) -> None:
+def validate_source_artifacts(html_path: Path, digest: str,
+                              screenshot_digest: str | None = None) -> None:
     """Recheck saved source files at review and final approval."""
     if not html_path.is_file() or file_sha256(html_path) != digest:
         raise ValueError("Source HTML is missing or changed")
     screenshot = html_path.with_suffix(".png")
     if not screenshot.is_file() or screenshot.stat().st_size == 0:
         raise ValueError("Source screenshot is missing")
+    if screenshot_digest is not None and file_sha256(screenshot) != screenshot_digest:
+        raise ValueError("Source screenshot changed after review")
     snapshot_path = html_path.with_suffix(".json")
     html_text = html_path.read_text(encoding="utf-8")
     if 'name="source-pdf-sha256"' in html_text and not snapshot_path.is_file():
@@ -191,6 +195,10 @@ class EpisodeStore:
         self.connection = sqlite3.connect(self.root / "episodes.sqlite3")
         self.connection.row_factory = sqlite3.Row
         self.connection.executescript(SCHEMA)
+        source_columns = {row["name"] for row in self.connection.execute("PRAGMA table_info(source)")}
+        if "screenshot_sha256" not in source_columns:
+            with self.connection:
+                self.connection.execute("ALTER TABLE source ADD COLUMN screenshot_sha256 TEXT")
         self.connection.execute("""CREATE TABLE IF NOT EXISTS generated_visual (
             shot_id TEXT PRIMARY KEY REFERENCES shot(id), path TEXT NOT NULL,
             sha256 TEXT NOT NULL, kind TEXT NOT NULL, chart_json TEXT NOT NULL)""")
@@ -350,8 +358,11 @@ class EpisodeStore:
         if approved:
             validate_source_artifacts(Path(source["snapshot_path"]), source["snapshot_hash"])
         with self.connection:
-            self.connection.execute("UPDATE source SET capture_review=?, review_note=? WHERE id=?",
-                                    ("approved" if approved else "rejected", note, source_id))
+            screenshot_digest = (file_sha256(Path(source["snapshot_path"]).with_suffix(".png"))
+                                 if approved else None)
+            self.connection.execute("""UPDATE source SET capture_review=?, review_note=?,
+                screenshot_sha256=? WHERE id=?""",
+                ("approved" if approved else "rejected", note, screenshot_digest, source_id))
             if not approved:
                 self.connection.execute("""UPDATE revision SET status='needs_review', approved_at=NULL, approved_by=NULL
                     WHERE status='approved' AND id IN (
@@ -612,13 +623,17 @@ class EpisodeStore:
             WHERE sentence.revision_id=? AND source.capture_review!='approved' LIMIT 1""", (revision_id,)).fetchone()
         if unreviewed:
             raise ValueError("Every cited source must pass capture review")
-        cited_sources = self.connection.execute("""SELECT DISTINCT source.snapshot_path, source.snapshot_hash
+        cited_sources = self.connection.execute("""SELECT DISTINCT source.snapshot_path, source.snapshot_hash,
+            source.screenshot_sha256
             FROM source JOIN evidence ON evidence.source_id=source.id
             JOIN sentence_claim ON sentence_claim.claim_id=evidence.claim_id
             JOIN sentence ON sentence.id=sentence_claim.sentence_id
             WHERE sentence.revision_id=?""", (revision_id,)).fetchall()
         for source in cited_sources:
-            validate_source_artifacts(Path(source["snapshot_path"]), source["snapshot_hash"])
+            if not source["screenshot_sha256"]:
+                raise ValueError("Every cited screenshot must be reviewed again to record its hash")
+            validate_source_artifacts(Path(source["snapshot_path"]), source["snapshot_hash"],
+                                      source["screenshot_sha256"])
         pending_origin = self.connection.execute("""SELECT 1 FROM evidence
             JOIN sentence_claim ON evidence.claim_id=sentence_claim.claim_id
             JOIN sentence ON sentence.id=sentence_claim.sentence_id
@@ -667,7 +682,7 @@ class EpisodeStore:
         for claim in all_claims:
             evidence = self.connection.execute("""SELECT evidence.*, source.url, source.publisher,
                 source.published_at, source.captured_at, source.snapshot_path,
-                source.snapshot_hash, source.capture_review FROM evidence JOIN source
+                source.snapshot_hash, source.screenshot_sha256, source.capture_review FROM evidence JOIN source
                 ON source.id=evidence.source_id WHERE evidence.claim_id=?""", (claim["id"],)).fetchall()
             records = []
             for item in evidence:

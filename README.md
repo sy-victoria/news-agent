@@ -125,6 +125,8 @@ python -m news_agent validate-corpus --manifest cases.json
 
 默认画面使用自制图表和文字。外部照片必须先登记原始网址、许可和署名，再由编辑审核；审核时记录文件哈希。渲染时按句子位置指定已审核素材，画面显示署名，成片批准时再次校验原图哈希。未指定素材的句子仍使用自制画面。
 
+来源网页的正文和截图也会分别记录哈希。旧来源若在新增截图哈希字段前获批，需要重新执行来源审阅；正式成片批准和评测入集均会拒绝缺少截图哈希或截图已变化的来源。重新审阅会改变评测证据指纹，须重新冻结对应案例。
+
 ```bash
 python -m news_agent --runs-dir runs asset-add EPISODE_ID --path licensed/photo.jpg --origin-url https://example.org/photo --license "CC BY 4.0" --attribution "摄影：示例机构"
 python -m news_agent --runs-dir runs asset-review ASSET_ID --decision approve

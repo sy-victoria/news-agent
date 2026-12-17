@@ -10,12 +10,15 @@ from collections import Counter
 from pathlib import Path
 
 from .agent_policy import choose_skill, distinct_verified_statements
-from .episode import independently_supported
+from .episode import independently_supported, validate_source_artifacts
 
 
 def evidence_fingerprint(connection: sqlite3.Connection, revision_id: str) -> str:
-    rows = connection.execute("""SELECT claim.statement, evidence.stance, evidence.quote,
-        evidence.origin, evidence.passage_id, source.url, source.snapshot_hash
+    screenshot_column = ("source.screenshot_sha256" if "screenshot_sha256" in {
+        row[1] for row in connection.execute("PRAGMA table_info(source)")} else "NULL")
+    rows = connection.execute(f"""SELECT claim.statement, evidence.stance, evidence.quote,
+        evidence.origin, evidence.passage_id, source.url, source.snapshot_hash,
+        {screenshot_column}
         FROM claim JOIN evidence ON evidence.claim_id=claim.id
         JOIN source ON source.id=evidence.source_id
         WHERE claim.revision_id=? AND claim.status='verified'
@@ -95,6 +98,7 @@ def validate_corpus(cases: list[dict], *, strict: bool = True,
     if not isinstance(cases, list):
         raise ValueError("Corpus must be a JSON array")
     ids, events = set(), set()
+    source_owner: dict[str, str] = {}
     by_split = Counter()
     categories = {"development": Counter(), "holdout": Counter()}
     urls_by_split = {"development": set(), "holdout": set()}
@@ -115,8 +119,11 @@ def validate_corpus(cases: list[dict], *, strict: bool = True,
             raise ValueError("Freeze each case with a 64-character evidence_sha256")
         urls = case.get("source_urls")
         if (not isinstance(urls, list) or not all(isinstance(url, str) for url in urls)
-                or len(set(urls)) < 2):
+                or len(set(urls)) < 2 or len(set(urls)) != len(urls)):
             raise ValueError("Each case needs at least two source URLs")
+        for url in urls:
+            if url in source_owner:
+                raise ValueError(f"Source URL reused across cases: {source_owner[url]} and {identifier}")
         if base_dir is not None:
             runs_dir = Path(case["runs_dir"])
             if not runs_dir.is_absolute():
@@ -131,6 +138,9 @@ def validate_corpus(cases: list[dict], *, strict: bool = True,
                     WHERE revision.id=?""", (case["revision_id"],)).fetchone()
                 if revision is None:
                     raise ValueError(f"Unknown saved revision for {identifier}")
+                inferred_category = choose_skill(revision[0])
+                if inferred_category != "general" and inferred_category != category:
+                    raise ValueError(f"Category differs from saved topic for {identifier}")
                 verified, saved_urls = currently_supported_evidence(connection, case["revision_id"])
                 statements = [connection.execute("SELECT statement FROM claim WHERE id=?", (claim_id,))
                               .fetchone()[0] for claim_id in verified]
@@ -138,12 +148,29 @@ def validate_corpus(cases: list[dict], *, strict: bool = True,
                     raise ValueError(f"At least three verified claims required for {identifier}")
                 if set(urls) != saved_urls:
                     raise ValueError(f"Source URLs differ from saved evidence for {identifier}")
+                if "screenshot_sha256" not in {row[1] for row in connection.execute("PRAGMA table_info(source)")}:
+                    raise ValueError(f"Source screenshot needs hash review for {identifier}")
+                sources = connection.execute("""SELECT DISTINCT source.url, source.snapshot_path,
+                    source.snapshot_hash, source.capture_review, source.screenshot_sha256 FROM source
+                    JOIN evidence ON evidence.source_id=source.id
+                    JOIN claim ON claim.id=evidence.claim_id
+                    WHERE claim.revision_id=? AND claim.status='verified'
+                    AND evidence.stance='supports'""", (case["revision_id"],)).fetchall()
+                for source in sources:
+                    if source[0] not in saved_urls:
+                        continue
+                    if source[3] != "approved":
+                        raise ValueError(f"Source capture was not reviewed for {identifier}: {source[0]}")
+                    if not source[4]:
+                        raise ValueError(f"Source screenshot needs hash review for {identifier}: {source[0]}")
+                    validate_source_artifacts(Path(source[1]), source[2], source[4])
                 if evidence_fingerprint(connection, case["revision_id"]) != case["evidence_sha256"]:
                     raise ValueError(f"Frozen evidence changed for {identifier}")
             finally:
                 connection.close()
         ids.add(identifier)
         events.add(event)
+        source_owner.update({url: identifier for url in urls})
         by_split[split] += 1
         categories[split][category] += 1
         urls_by_split[split].update(urls)

@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from news_agent.corpus import inventory, validate_corpus
-from news_agent.episode import EpisodeStore
+from news_agent.episode import EpisodeStore, file_sha256
 
 
 class CorpusTests(unittest.TestCase):
@@ -47,9 +47,13 @@ class CorpusTests(unittest.TestCase):
                 episode, revision = store.new_episode("奥运决赛")
                 sources = []
                 for index in range(2):
+                    snapshot = root / f"site{index}.html"
+                    snapshot.write_text("甲获得金牌，乙获得银牌，比赛于8月4日举行。", encoding="utf-8")
+                    snapshot.with_suffix(".png").write_bytes(b"reviewed screenshot")
                     source = store.add_source(episode, {"url": f"https://site{index}.example/report",
                         "paragraphs": [{"id": "P1", "text": "甲获得金牌，乙获得银牌，比赛于8月4日举行。"}]},
-                        root / f"site{index}.html", "digest")
+                        snapshot, file_sha256(snapshot))
+                    store.review_capture(source, True, "snapshot checked")
                     sources.append(source)
                 for fact in ("甲获得金牌", "乙获得银牌", "比赛于8月4日举行"):
                     evidence = [{"source_id": source, "passage_id": "P1", "quote": fact,
@@ -66,6 +70,14 @@ class CorpusTests(unittest.TestCase):
                     "evidence_sha256": record["evidence_sha256"],
                     "source_urls": record["source_urls"]}
             self.assertEqual(validate_corpus([case], strict=False, base_dir=root)["cases"], 1)
+            (root / "site0.html").write_text("changed", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Source HTML"):
+                validate_corpus([case], strict=False, base_dir=root)
+            (root / "site0.html").write_text("甲获得金牌，乙获得银牌，比赛于8月4日举行。", encoding="utf-8")
+            (root / "site0.png").write_bytes(b"altered screenshot")
+            with self.assertRaisesRegex(ValueError, "Source screenshot changed"):
+                validate_corpus([case], strict=False, base_dir=root)
+            (root / "site0.png").write_bytes(b"reviewed screenshot")
             with self.assertRaisesRegex(ValueError, "Source URLs differ"):
                 validate_corpus([{**case, "source_urls": ["https://unrelated.example/report",
                                                      case["source_urls"][0]]}],
@@ -89,6 +101,9 @@ class CorpusTests(unittest.TestCase):
                   "evidence_sha256": "0" * 64, "source_urls": ["https://a", "https://b"]}
         with self.assertRaisesRegex(ValueError, "event_key"):
             validate_corpus([sample, {**sample, "id": "case_b"}], strict=False)
+        with self.assertRaisesRegex(ValueError, "Source URL reused"):
+            validate_corpus([sample, {**sample, "id": "case_b", "event_key": "other_event"}],
+                            strict=False)
 
     def test_stale_verified_rows_do_not_bypass_current_independence_policy(self):
         with tempfile.TemporaryDirectory() as folder:
