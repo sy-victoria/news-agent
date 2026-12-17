@@ -34,8 +34,11 @@ def reusable_research_result(root: Path, job: dict, path: Path) -> dict | None:
             return None
         trace = path.with_name("trace.jsonl")
         with trace.open(encoding="utf-8") as stream:
-            first = json.loads(stream.readline())
-        if first.get("run_id") != record["run_id"] or first.get("event") != "start":
+            events = [json.loads(line) for line in stream if line.strip()]
+        if (not events or events[0].get("run_id") != record["run_id"]
+                or events[0].get("phase") != "run" or events[0].get("event") != "start"
+                or events[-1].get("run_id") != record["run_id"]
+                or events[-1].get("phase") != "run" or events[-1].get("event") != "finish"):
             return None
         if any(not path.with_name(name).is_file() for name in
                ("candidate_script.md", "candidate_verification.md", "research_policy.json")):

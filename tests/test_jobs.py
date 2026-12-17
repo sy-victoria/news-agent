@@ -36,7 +36,9 @@ class JobTests(unittest.TestCase):
                               "status": "insufficient_evidence", "script_sha256": script_fingerprint(manifest),
                               "script_sentences": 0, "script_chars": 0}
                     (folder_path / "trace.jsonl").write_text(
-                        json.dumps({"run_id": "test-run", "event": "start"}) + "\n", encoding="utf-8")
+                        json.dumps({"run_id": "test-run", "phase": "run", "event": "start"}) + "\n"
+                        + json.dumps({"run_id": "test-run", "phase": "run", "event": "finish"}) + "\n",
+                        encoding="utf-8")
                     for name in ("candidate_script.md", "candidate_verification.md", "research_policy.json"):
                         (folder_path / name).write_text("saved", encoding="utf-8")
                     (folder_path / "research.json").write_text(json.dumps(record), encoding="utf-8")
@@ -45,6 +47,11 @@ class JobTests(unittest.TestCase):
                 valid = save_artifact(first)
                 with patch("news_agent.jobs.run_research", side_effect=AssertionError("should reuse")):
                     self.assertEqual(execute_job(root, job), valid)
+                (first / "trace.jsonl").write_text(
+                    json.dumps({"run_id": "test-run", "phase": "run", "event": "start"}) + "\n",
+                    encoding="utf-8")
+                self.assertIsNone(reusable_research_result(root, job, first / "research.json"))
+                save_artifact(first)
                 unsupported_success = {**valid, "status": "awaiting_review"}
                 (first / "research.json").write_text(json.dumps(unsupported_success), encoding="utf-8")
                 self.assertIsNone(reusable_research_result(root, job, first / "research.json"))
