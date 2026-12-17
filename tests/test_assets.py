@@ -2,13 +2,33 @@ import tempfile
 import unittest
 import json
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from news_agent.episode import EpisodeStore, file_sha256
+from news_agent.imagery import download_image
 from news_agent.production import render_auto_imagery, render_revision
 
 
 class AssetTests(unittest.TestCase):
+    def test_image_download_blocks_private_redirect_and_oversized_response(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            redirect = MagicMock(is_redirect=True, headers={"Location": "http://127.0.0.1/private.jpg"})
+            redirect.__enter__.return_value = redirect
+            with patch("news_agent.imagery.require_public_url",
+                       side_effect=[None, ValueError("private address")]) as guard:
+                with patch("news_agent.imagery.requests.get", return_value=redirect) as get:
+                    self.assertIsNone(download_image("https://images.example/photo.jpg", out))
+                    self.assertEqual(guard.call_count, 2)
+                    self.assertEqual(get.call_count, 1)
+            response = MagicMock(is_redirect=False, headers={"Content-Type": "image/jpeg"})
+            response.__enter__.return_value = response
+            response.iter_content.return_value = [b"x" * (25 * 1024 * 1024 + 1)]
+            with patch("news_agent.imagery.require_public_url"):
+                with patch("news_agent.imagery.requests.get", return_value=response):
+                    self.assertIsNone(download_image("https://images.example/huge.jpg", out))
+            self.assertFalse(list(out.glob("*.jpg")))
+
     def test_auto_imagery_renders_only_approved_licensed_assets(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

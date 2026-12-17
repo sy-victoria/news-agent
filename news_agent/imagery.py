@@ -14,13 +14,14 @@
 from __future__ import annotations
 
 import re
-import urllib.request
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
+import requests
 from PIL import Image
 
 from .episode import EpisodeStore, file_sha256
+from .research_tools import require_public_url
 
 # 排除规则：URL 子串（小写）命中即视为非正文图（logo/图标/UI/占位）。
 _BLOCK_SUBSTRINGS = [
@@ -36,6 +37,7 @@ _BLOCK_SUBSTRINGS = [
 _MIN_WIDTH = 400
 _MIN_HEIGHT = 300
 _MIN_BYTES = 5000
+_MAX_BYTES = 25 * 1024 * 1024
 
 _USER_AGENT = "news-agent/0.2"
 
@@ -102,6 +104,10 @@ def download_image(url: str, out_dir: Path) -> Path | None:
     避免重复下载同一 URL。
     """
     import hashlib as _hashlib
+    try:
+        require_public_url(url)
+    except (OSError, ValueError):
+        return None
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = re.sub(r"[^a-zA-Z0-9._-]", "_", urlparse(url).path.split("/")[-1] or "img")
     if len(stem) > 48:
@@ -120,10 +126,34 @@ def download_image(url: str, out_dir: Path) -> Path | None:
         except Exception:
             out_path.unlink(missing_ok=True)
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            data = resp.read()
-    except Exception:
+        current = url
+        for _ in range(6):
+            response = requests.get(current, headers={"User-Agent": _USER_AGENT},
+                                    timeout=30, allow_redirects=False, stream=True)
+            with response:
+                if response.is_redirect:
+                    location = response.headers.get("Location")
+                    if not location:
+                        return None
+                    current = urljoin(current, location)
+                    require_public_url(current)
+                    continue
+                response.raise_for_status()
+                content_type = response.headers.get("Content-Type", "").split(";", 1)[0].lower()
+                if content_type and not content_type.startswith("image/"):
+                    return None
+                chunks = []
+                size = 0
+                for chunk in response.iter_content(chunk_size=65536):
+                    size += len(chunk)
+                    if size > _MAX_BYTES:
+                        return None
+                    chunks.append(chunk)
+                data = b"".join(chunks)
+                break
+        else:
+            return None
+    except (OSError, ValueError, requests.RequestException):
         return None
     if len(data) < _MIN_BYTES:
         return None
