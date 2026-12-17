@@ -19,6 +19,7 @@ import requests
 from bs4 import BeautifulSoup
 from .agent_policy import choose_skill, core_result_verified
 from .episode import independently_supported
+from .telemetry import phase, record
 
 USER_AGENT = "news-agent/1.0 (research and attribution)"
 TIMEOUT = 20
@@ -94,8 +95,9 @@ def model_json(system: str, payload: dict) -> dict:
             raise ValueError("Model output token limit must be between 1 and 8192")
         request_body["max_tokens"] = output_limit
     for _attempt in range(2):
-        response = requests.post(url, headers={"Authorization": f"Bearer {key}"},
-                                 json=request_body, timeout=timeout)
+        with phase("model_api_request"):
+            response = requests.post(url, headers={"Authorization": f"Bearer {key}"},
+                                     json=request_body, timeout=timeout)
         if response.status_code >= 400:
             try:
                 detail = response.json().get("error", {}).get("message", "")
@@ -104,9 +106,13 @@ def model_json(system: str, payload: dict) -> dict:
             raise requests.HTTPError(
                 f"Model API HTTP {response.status_code}: {str(detail)[:300]}", response=response)
         try:
-            content = response.json()["choices"][0]["message"]["content"]
+            response_body = response.json()
+            content = response_body["choices"][0]["message"]["content"]
             parsed = json.loads(content) if isinstance(content, str) and content.strip() else None
             if isinstance(parsed, dict):
+                usage = response_body.get("usage") or {}
+                if type(usage.get("total_tokens")) is int:
+                    record("model_api_request", "usage", count=usage["total_tokens"])
                 return parsed
         except (KeyError, IndexError, TypeError, ValueError):
             pass

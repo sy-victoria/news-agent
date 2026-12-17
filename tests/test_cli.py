@@ -52,6 +52,14 @@ class CliTests(unittest.TestCase):
             self.assertEqual(summary["script_chars"], 240)
             self.assertEqual(summary["followup"]["new_urls"], [])
             self.assertEqual(summary["revision_id"], summary["followup"]["attempted_revision"])
+            trace = [json.loads(line) for line in (output / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(trace[0]["phase"], "run")
+            self.assertEqual(summary["run_id"], trace[0]["run_id"])
+            self.assertEqual(trace[-1]["event"], "finish")
+            self.assertTrue(any(item["phase"] == "followup_graph" and item["event"] == "finish"
+                                for item in trace))
+            self.assertTrue(any(item["phase"] == "draft" and item["status"] == "awaiting_review"
+                                for item in trace))
 
     def test_short_research_rechecks_saved_sources_even_without_new_urls(self):
         for found_new in [False, True]:
@@ -90,6 +98,10 @@ class CliTests(unittest.TestCase):
             prompt = graph.call_args.args[0]["messages"][0].content
             self.assertIn("saved", prompt)
             self.assertIn(urls[0], prompt)
+            trace_text = (output / "trace.jsonl").read_text(encoding="utf-8")
+            self.assertNotIn(urls[0], trace_text)
+            self.assertNotIn("stop at graph", trace_text)
+            self.assertIn('"phase":"research_graph","event":"error"', trace_text)
 
     def test_no_key_search_command_returns_candidates(self):
         with patch("news_agent.cli.news_search") as search:

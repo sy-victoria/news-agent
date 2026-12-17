@@ -18,6 +18,7 @@ from .delivery import script_markdown, verification_markdown
 from .episode import EpisodeStore
 from .prepare import prepare_episode
 from .research_tools import capture_directory, capture_user_file, extract_article
+from .telemetry import current_run_id, phase, record, trace_run
 
 
 def captured_urls(folder: Path) -> set[str]:
@@ -31,6 +32,16 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
     if output.exists() and any(output.iterdir()):
         raise FileExistsError(f"Research output must be empty: {output}")
     output.mkdir(parents=True, exist_ok=True)
+    with trace_run(output / "trace.jsonl"):
+        return await _run(topic, output, store_root=store_root, style=style, duration=duration,
+                          search_api=search_api, research_prompt=research_prompt,
+                          source_file=source_file, episode_id=episode_id, source_urls=source_urls)
+
+
+async def _run(topic: str, output: Path, *, store_root: Path | None = None,
+               style: str = "flash", duration: int = 90, search_api: str | None = None,
+               research_prompt: str | None = None, source_file: Path | None = None,
+               episode_id: str | None = None, source_urls: list[str] | None = None) -> dict:
     search_api = search_api or ("tavily" if os.environ.get("TAVILY_API_KEY") else "none")
     if search_api == "tavily" and not os.environ.get("TAVILY_API_KEY"):
         raise RuntimeError("TAVILY_API_KEY is required for Tavily search")
@@ -60,7 +71,8 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
         failed_sources = []
         for url in dict.fromkeys(source_urls or []):
             try:
-                snapshot = await asyncio.to_thread(extract_article, url)
+                with phase("supplied_source_capture"):
+                    snapshot = await asyncio.to_thread(extract_article, url)
             except Exception as exc:
                 failed_sources.append({"url": url, "error": type(exc).__name__, "detail": str(exc)})
                 continue
@@ -72,15 +84,17 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
                 json.dumps(failed_sources, ensure_ascii=False, indent=2), encoding="utf-8")
             prompt += ("\nThese sources could not be captured. Seek alternative independent reporting: "
                        + ", ".join(item["url"] for item in failed_sources))
-        result = await deep_researcher.ainvoke(
-            {"messages": [HumanMessage(content=prompt)]},
-            {"configurable": configurable},
-        )
+        with phase("research_graph"):
+            result = await deep_researcher.ainvoke(
+                {"messages": [HumanMessage(content=prompt)]},
+                {"configurable": configurable},
+            )
         store = EpisodeStore(store_root or output.parent)
         try:
-            episode_id, revision_id = prepare_episode(topic, output / "evidence", store,
-                                                      style=style, duration=duration,
-                                                      episode_id=episode_id)
+            with phase("prepare_episode"):
+                episode_id, revision_id = prepare_episode(topic, output / "evidence", store,
+                                                          style=style, duration=duration,
+                                                          episode_id=episode_id)
             manifest = store.manifest(revision_id)
             # A short but nonempty script can still be too brief to render.
             # Search again, then recheck overlooked details in saved articles.
@@ -103,15 +117,17 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
                             + json.dumps({"missing": gaps_report["missing"], "existing_urls": sorted(before), "claims": gaps[:12],
                                           "covered": covered[:16]}, ensure_ascii=False))
                 try:
-                    await deep_researcher.ainvoke({"messages": [HumanMessage(content=followup)]},
-                                                  {"configurable": configurable})
+                    with phase("followup_graph"):
+                        await deep_researcher.ainvoke({"messages": [HumanMessage(content=followup)]},
+                                                      {"configurable": configurable})
                 except Exception as exc:
                     recovery["error"] = f"{type(exc).__name__}: {exc}"
                 recovery["new_urls"] = sorted(captured_urls(folder) - before)
                 try:
-                    _episode_id, alternative_id = prepare_episode(
-                        topic, folder, store, style=style, duration=duration,
-                        episode_id=episode_id, already_covered=covered)
+                    with phase("followup_prepare"):
+                        _episode_id, alternative_id = prepare_episode(
+                            topic, folder, store, style=style, duration=duration,
+                            episode_id=episode_id, already_covered=covered)
                     alternative = store.manifest(alternative_id)
                     alternative_chars = sum(len(s["text"]) for s in alternative["sentences"])
                     alternative_gaps = assess_gaps(topic, alternative, target_chars)
@@ -142,6 +158,7 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
             store.close()
     (output / "research.json").write_text(
         json.dumps({"topic": topic, "run_mode": "autonomous_research",
+                    "run_id": current_run_id(),
                     "script_sha256": script_fingerprint(manifest),
                     "brief": result.get("research_brief"),
                     "notes": result.get("notes", []), "report": result.get("final_report"),
@@ -152,6 +169,8 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
                     "script_chars": chars, "target_chars": target_chars,
                     "episode_id": episode_id, "revision_id": revision_id},
                    ensure_ascii=False, indent=2), encoding="utf-8")
+    record("draft", "saved", revision_id=revision_id, status=status,
+           count=len(manifest["sentences"]))
     return result
 
 
