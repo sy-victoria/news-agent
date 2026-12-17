@@ -123,6 +123,31 @@ class ResearchToolTests(unittest.TestCase):
         self.assertNotIn("miracle treatment", article)
         self.assertNotIn("Subscribe to continue", article)
 
+    def test_overlays_inside_article_are_removed_from_evidence_but_kept_in_snapshot(self):
+        html = ("<html><head><title>Official report</title></head><body><article>"
+                "<h1>Official report</h1><p>The agency opened three shelters at 8 a.m. "
+                "The notice lists their locations and the time of the next update.</p>"
+                "<div class='advertisement'><p>Miracle treatment cures every disease.</p></div>"
+                "<div role='dialog'><p>Subscribe now for the exclusive offer.</p></div>"
+                "<div hidden><p>Unpublished draft says five shelters opened.</p></div>"
+                "</article></body></html>")
+        response = Mock(status_code=200, content=html.encode("utf-8"),
+                        headers={"Content-Type": "text/html; charset=utf-8"},
+                        url="https://example.org/report", is_redirect=False)
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict(os.environ, {"NEWS_AGENT_EVIDENCE_DIR": folder}):
+                with patch("news_agent.research_tools.require_public_url"):
+                    with patch("news_agent.research_tools.requests.get", return_value=response):
+                        with patch("news_agent.research_tools.capture_screenshot", return_value=b"png"):
+                            snapshot = extract_article("https://example.org/report")
+            passages = " ".join(item["text"] for item in snapshot["paragraphs"])
+            self.assertIn("three shelters", passages)
+            self.assertNotIn("Miracle treatment", passages)
+            self.assertNotIn("Subscribe now", passages)
+            self.assertNotIn("five shelters", passages)
+            saved_html = (Path(folder) / f"{snapshot['id']}.html").read_text(encoding="utf-8")
+            self.assertIn("Unpublished draft", saved_html)
+
     def test_sitewide_notice_outside_marked_article_is_not_evidence(self):
         html = ("<html><head><title>Official bridge response</title></head><body>"
                 "<div class='maryland-alert'>The unemployment portal is temporarily unavailable."

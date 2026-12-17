@@ -306,11 +306,24 @@ def article_text_is_access_challenge(text: str, title: str = "") -> bool:
 
 
 def article_content_markup(html: str) -> str:
-    """Prefer a marked article body when a page also carries sitewide notices."""
+    """Remove UI overlays, then prefer the publisher's marked article body."""
     soup = BeautifulSoup(html, "html.parser")
+    ui_tokens = {"ad", "ads", "advert", "advertisement", "ad-container",
+                 "cookie-banner", "cookie-consent", "consent-banner",
+                 "newsletter-popup", "subscribe-modal", "paywall-overlay",
+                 "popup-overlay"}
+    for node in list(soup.select("[role='dialog'], [aria-modal='true'], [hidden], [aria-hidden='true']")):
+        node.decompose()
+    for node in list(soup.select("[class], [id]")):
+        if node.parent is None:
+            continue
+        tokens = {str(value).casefold() for value in node.get("class", [])}
+        tokens.add(str(node.get("id", "")).casefold())
+        if tokens & ui_tokens:
+            node.decompose()
     body = soup.select_one("#page-content .usa-prose")
     if body is None or len(body.get_text(" ", strip=True)) < 200:
-        return html
+        return str(soup)
     title = soup.title.get_text(" ", strip=True) if soup.title else ""
     return ("<html><head><title>" + html_module.escape(title) + "</title></head>"
             "<body><article>" + str(body) + "</article></body></html>")
