@@ -41,7 +41,7 @@ def parser() -> argparse.ArgumentParser:
     research.add_argument("--episode-id", help="Create a new revision of an existing event")
     research.add_argument("--style", choices=["flash", "analysis"], default="flash")
     research.add_argument("--duration", type=int, default=90)
-    research.add_argument("--search-api", choices=["none", "tavily", "openai"], default=None)
+    research.add_argument("--search-api", choices=["none", "tavily"], default=None)
 
     replay = commands.add_parser("replay-captures", help="Recheck saved article snapshots without refetching")
     replay.add_argument("topic")
@@ -119,7 +119,7 @@ def parser() -> argparse.ArgumentParser:
     submit_research.add_argument("--episode-id")
     submit_research.add_argument("--style", choices=["flash", "analysis"], default="flash")
     submit_research.add_argument("--duration", type=int, default=90)
-    submit_research.add_argument("--search-api", choices=["none", "tavily", "openai"])
+    submit_research.add_argument("--search-api", choices=["none", "tavily"])
     submit_research.add_argument("--idempotency-key")
     submit_render = commands.add_parser("job-render", help="Queue a durable video rendering task")
     submit_render.add_argument("revision_id")

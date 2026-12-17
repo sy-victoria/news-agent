@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import re
 from contextlib import contextmanager
 from contextvars import ContextVar
 from urllib.parse import urldefrag, urlsplit, urlunsplit
@@ -68,3 +69,21 @@ def require_source_lead(url: str) -> None:
     leads = _source_leads.get()
     if leads is not None and not leads.contains(url):
         raise ValueError("Research capture URL was not returned by search or supplied by the user")
+
+
+def validate_search_query(query: str) -> str:
+    """Keep outbound discovery queries short and free of obvious payloads.
+
+    This is a guard on tool arguments, not a substitute for treating source text
+    as untrusted. The search provider receives every accepted query.
+    """
+    if not isinstance(query, str):
+        raise ValueError("Search query must be text")
+    query = query.strip()
+    if not query or len(query) > 240 or any(ord(char) < 32 for char in query):
+        raise ValueError("Search query is empty, too long, or contains control characters")
+    if re.search(r"(?:https?://|www\.|\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b)", query, re.I):
+        raise ValueError("Search query contains a URL or email address")
+    if re.search(r"(?:%[0-9a-fA-F]{2}){3,}|[A-Za-z0-9_+/=-]{48,}", query):
+        raise ValueError("Search query contains an encoded or opaque payload")
+    return query

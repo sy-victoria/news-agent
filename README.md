@@ -59,6 +59,8 @@ python -m news_agent --runs-dir runs research "新闻主题" --search-api none
 
 研究员按题材加载公共安全、体育、统计或通用核查要求。补查由当前证据账本中的未核实项、冲突、时间缺口和稿件覆盖度触发；最多一轮，并在 `research_policy.json` 记录目标与是否取得证据进展。历史 URL 只作为线索，补查后仍须重新采集和双源核查。
 
+网页、PDF、用户资料及检索结果均按不可信数据处理。采集工具只接受用户提供或搜索实际返回的准确网址；RSS 和 Tavily 外发查询会拒绝 URL、邮箱、明显编码载荷、控制字符与超长内容，研究提示也禁止执行来源文字中的指令。研究入口只支持 `--search-api none` 或 `tavily`，避免原生模型搜索绕开证据快照。该参数校验是防护层，不能证明所有提示注入都已被阻止；正式发表仍须经过证据和来源审阅。
+
 ```bash
 python -m news_agent --runs-dir runs research "某地暴雨最新情况" --duration 90 --style flash
 python -m news_agent --runs-dir runs research --url https://example.org/report --search-api none

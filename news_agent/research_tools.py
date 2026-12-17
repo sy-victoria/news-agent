@@ -23,7 +23,7 @@ import requests
 import trafilatura
 from bs4 import BeautifulSoup, UnicodeDammit
 from langchain_core.tools import tool
-from .tool_policy import register_source_leads, require_source_lead
+from .tool_policy import register_source_leads, require_source_lead, validate_search_query
 
 DISMISS_LABELS = ["关闭", "拒绝", "稍后再说", "展开全文", "Close", "Reject"]
 
@@ -68,9 +68,7 @@ def explicit_publication_date(html: str) -> str | None:
 @tool
 def news_search(query: str, max_results: int = 10) -> str:
     """Find candidate news URLs in public RSS feeds; each result must be captured and checked before citation."""
-    query = query.strip()
-    if not query:
-        raise ValueError("Search query is empty")
+    query = validate_search_query(query)
     limit = max(1, min(int(max_results), 20))
     encoded = quote(query)
     feeds = [f"https://api.gdeltproject.org/api/v2/doc/doc?query={encoded}&mode=artlist&format=rss&maxrecords={limit}&timespan=7d&sort=datedesc",

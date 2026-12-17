@@ -44,6 +44,8 @@ async def _run(topic: str, output: Path, *, store_root: Path | None = None,
                research_prompt: str | None = None, source_file: Path | None = None,
                episode_id: str | None = None, source_urls: list[str] | None = None) -> dict:
     search_api = search_api or ("tavily" if os.environ.get("TAVILY_API_KEY") else "none")
+    if search_api not in {"none", "tavily"}:
+        raise ValueError("Only RSS or Tavily search is supported for auditable news research")
     if search_api == "tavily" and not os.environ.get("TAVILY_API_KEY"):
         raise RuntimeError("TAVILY_API_KEY is required for Tavily search")
     model = os.environ.get("NEWS_AGENT_RESEARCH_MODEL")

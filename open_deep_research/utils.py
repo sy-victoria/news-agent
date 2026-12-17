@@ -58,6 +58,10 @@ async def tavily_search(
     Returns:
         Formatted string containing summarized search results
     """
+    from news_agent.tool_policy import validate_search_query
+    if not isinstance(queries, list) or not 1 <= len(queries) <= 5:
+        raise ValueError("Tavily search requires 1 to 5 queries")
+    queries = [validate_search_query(query) for query in queries]
     # Step 1: Execute search queries asynchronously
     search_results = await tavily_search_async(
         queries,

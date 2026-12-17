@@ -10,6 +10,11 @@ from news_agent.tool_policy import require_source_lead
 
 
 class ResearchTests(unittest.TestCase):
+    def test_native_web_search_cannot_bypass_captured_source_policy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(ValueError, "Only RSS or Tavily"):
+                asyncio.run(run("Flood update", Path(folder) / "attempt", search_api="openai"))
+
     def test_historical_urls_are_context_not_reused_evidence(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
