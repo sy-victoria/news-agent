@@ -55,6 +55,37 @@ def currently_supported_evidence(connection: sqlite3.Connection,
     return accepted, urls
 
 
+def source_review_gaps(connection: sqlite3.Connection, revision_id: str,
+                       source_urls: set[str]) -> list[dict]:
+    """Identify cited captures that still need human review or artifact repair."""
+    has_hash = "screenshot_sha256" in {
+        row[1] for row in connection.execute("PRAGMA table_info(source)")}
+    digest_column = "source.screenshot_sha256" if has_hash else "NULL"
+    rows = connection.execute(f"""SELECT DISTINCT source.id, source.url, source.snapshot_path,
+        source.snapshot_hash, source.capture_review, {digest_column}
+        FROM source JOIN evidence ON evidence.source_id=source.id
+        JOIN claim ON claim.id=evidence.claim_id
+        WHERE claim.revision_id=? AND claim.status='verified'
+        AND evidence.stance='supports' ORDER BY source.url""", (revision_id,)).fetchall()
+    gaps = []
+    for row in rows:
+        if row[1] not in source_urls:
+            continue
+        if row[4] != "approved":
+            reason = "capture_review_required"
+        elif not row[5]:
+            reason = "screenshot_hash_review_required"
+        else:
+            try:
+                validate_source_artifacts(Path(row[2]), row[3], row[5])
+            except (OSError, ValueError, json.JSONDecodeError):
+                reason = "source_artifact_changed_or_missing"
+            else:
+                continue
+        gaps.append({"source_id": row[0], "url": row[1], "reason": reason})
+    return gaps
+
+
 def inventory(root: Path) -> list[dict]:
     """Read existing episode databases without migrating or changing them."""
     records = []
@@ -74,6 +105,7 @@ def inventory(root: Path) -> list[dict]:
                 unique_count = len(distinct_verified_statements(
                     statements, choose_skill(revision["topic"])))
                 urls = sorted(current_urls)
+                review_gaps = source_review_gaps(connection, revision["id"], current_urls)
                 sentences = connection.execute("""SELECT text FROM sentence
                     WHERE revision_id=? ORDER BY position""", (revision["id"],)).fetchall()
                 records.append({"runs_dir": str(database.parent.resolve()),
@@ -86,7 +118,10 @@ def inventory(root: Path) -> list[dict]:
                                 "source_urls": urls, "script_sentences": len(sentences),
                                 "script_chars": sum(len(row["text"]) for row in sentences),
                                 "evidence_sha256": evidence_fingerprint(connection, revision["id"]),
-                                "candidate": unique_count >= 3 and len(urls) >= 2})
+                                "source_review_gaps": review_gaps,
+                                "candidate": unique_count >= 3 and len(urls) >= 2,
+                                "ready_for_freeze": unique_count >= 3 and len(urls) >= 2
+                                and not review_gaps})
         finally:
             connection.close()
     return records
@@ -202,6 +237,7 @@ def write_inventory(root: Path, output: Path) -> dict:
                                         "shared_source_urls": shared})
     result = {"databases": len({row["runs_dir"] for row in records}),
               "revisions": len(records), "candidate_revisions": sum(row["candidate"] for row in records),
+              "freeze_ready_revisions": sum(row["ready_for_freeze"] for row in records),
               "duplicate_hints": duplicate_hints, "records": records}
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")

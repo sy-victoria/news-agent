@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from news_agent.cli import main as cli_main
 from news_agent.corpus import inventory, validate_corpus
 from news_agent.episode import EpisodeStore, file_sha256
 
@@ -31,6 +32,7 @@ class CorpusTests(unittest.TestCase):
             self.assertEqual(record["verified_claims"], 3)
             self.assertEqual(record["distinct_verified_claims"], 1)
             self.assertFalse(record["candidate"])
+            self.assertFalse(record["ready_for_freeze"])
             case = {"id": "podium_case", "event_key": "hurdles_final", "split": "development",
                     "category": "sports", "runs_dir": str(root / "runs"),
                     "revision_id": revision, "evidence_sha256": record["evidence_sha256"],
@@ -64,6 +66,8 @@ class CorpusTests(unittest.TestCase):
                 store.close()
             record = inventory(root)[0]
             self.assertTrue(record["candidate"])
+            self.assertTrue(record["ready_for_freeze"])
+            self.assertEqual(record["source_review_gaps"], [])
             self.assertEqual(record["verified_claims"], 3)
             case = {"id": "sports_01", "event_key": "olympic_final_2024", "split": "development",
                     "category": "sports", "runs_dir": str(runs), "revision_id": revision,
@@ -104,6 +108,38 @@ class CorpusTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Source URL reused"):
             validate_corpus([sample, {**sample, "id": "case_b", "event_key": "other_event"}],
                             strict=False)
+
+    def test_inventory_lists_capture_review_gaps_and_cli_records_review(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            runs = root / "runs"
+            store = EpisodeStore(runs)
+            try:
+                episode, revision = store.new_episode("奥运决赛")
+                source_ids = []
+                for index in range(2):
+                    snapshot = root / f"site{index}.html"
+                    snapshot.write_text("甲获得金牌，乙获得银牌，比赛于8月4日举行。", encoding="utf-8")
+                    snapshot.with_suffix(".png").write_bytes(b"reviewed screenshot")
+                    source_ids.append(store.add_source(episode, {
+                        "url": f"https://site{index}.example/report",
+                        "paragraphs": [{"id": "P1", "text": "甲获得金牌，乙获得银牌，比赛于8月4日举行。"}]},
+                        snapshot, file_sha256(snapshot)))
+                for fact in ("甲获得金牌", "乙获得银牌", "比赛于8月4日举行"):
+                    store.add_claim(revision, fact, [
+                        {"source_id": source, "passage_id": "P1", "quote": fact,
+                         "stance": "supports", "origin": f"site{index}"}
+                        for index, source in enumerate(source_ids)], "two sources")
+            finally:
+                store.close()
+            record = inventory(root)[0]
+            self.assertEqual({gap["source_id"] for gap in record["source_review_gaps"]},
+                             set(source_ids))
+            self.assertFalse(record["ready_for_freeze"])
+            for source_id in source_ids:
+                self.assertEqual(cli_main(["--runs-dir", str(runs), "source-review", source_id,
+                                           "--decision", "approve", "--note", "screenshot inspected"]), 0)
+            self.assertTrue(inventory(root)[0]["ready_for_freeze"])
 
     def test_stale_verified_rows_do_not_bypass_current_independence_policy(self):
         with tempfile.TemporaryDirectory() as folder:

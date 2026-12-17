@@ -103,6 +103,10 @@ def parser() -> argparse.ArgumentParser:
     validate = commands.add_parser("validate-corpus", help="Check benchmark split and frozen evidence")
     validate.add_argument("--manifest", type=Path, required=True)
     validate.add_argument("--pilot", action="store_true", help="Allow fewer than 30 cases during development")
+    source_review = commands.add_parser("source-review", help="Record a human review of one saved source capture")
+    source_review.add_argument("source_id")
+    source_review.add_argument("--decision", choices=["approve", "reject"], required=True)
+    source_review.add_argument("--note", required=True)
 
     submit_research = commands.add_parser("job-research", help="Queue a durable research task")
     submit_research.add_argument("topic")
@@ -136,6 +140,7 @@ def main(argv: list[str] | None = None) -> int:
         result = write_inventory(arguments.root, arguments.output)
         print(json.dumps({"databases": result["databases"], "revisions": result["revisions"],
                           "candidate_revisions": result["candidate_revisions"],
+                          "freeze_ready_revisions": result["freeze_ready_revisions"],
                           "duplicate_hint_pairs": len(result["duplicate_hints"]),
                           "output": str(arguments.output)}, ensure_ascii=False))
         return 0
@@ -292,6 +297,8 @@ def main(argv: list[str] | None = None) -> int:
                                   arguments.license, arguments.attribution))
         elif arguments.command == "asset-review":
             store.review_asset(arguments.asset_id, arguments.decision == "approve")
+        elif arguments.command == "source-review":
+            store.review_capture(arguments.source_id, arguments.decision == "approve", arguments.note)
         elif arguments.command == "fork":
             print(store.fork_revision(arguments.revision_id))
         elif arguments.command == "refresh-evidence":
