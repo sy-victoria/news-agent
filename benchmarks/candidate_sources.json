@@ -7,9 +7,10 @@
     "topic": "2024年日本能登半岛地震及官方观测",
     "source_urls": [
       "https://www.usgs.gov/news/featured-story/new-years-day-m75-earthquake-shakes-japans-west-coast",
-      "https://www.jma.go.jp/jma/press/2401/02c/202401021015.html"
+      "https://www.jma.go.jp/jma/press/2401/02c/202401021015.html",
+      "https://www.marketscreener.com/quote/stock/THE-KANSAI-ELECTRIC-POWER-6491273/news/At-least-six-dead-after-huge-earthquake-rocks-Japan-on-New-Year-s-Day-45655014/"
     ],
-    "review_note": "USGS 与日本气象厅使用不同震级表示和报告时点；须核对震级、当地时间、伤亡统计口径，不能把 7.5 与 7.6 自动视为同一数值。",
+    "review_note": "USGS 与日本气象厅分别以自身观测报告 7.5 和暂定 7.6；两者都给出 2024 年 1 月 1 日当地 16:10。第三条是 MarketScreener 刊载的路透社 1 月 2 日报道，原始出品方是 Reuters，不应把刊载平台算成独立来源。路透社的震级 7.6 等地震机构数字可能转引日本气象厅，逐事实仍要追溯原始出处；其至少 6 人死亡是当地 1 月 2 日早间口径，USGS 1 月 2 日稿中的至少 64 人是较后时点，不得当成同一截点的冲突或合并成当前数字。三份正文经网页工具可读，但尚未由 Agent 保存截图并审阅。",
     "status": "candidate_not_captured"
   },
   {
