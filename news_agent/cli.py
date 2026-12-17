@@ -54,7 +54,7 @@ def parser() -> argparse.ArgumentParser:
     render.add_argument("--voice", default="zh-CN-XiaoxiaoNeural")
     render.add_argument("--asset-map", type=Path, help="JSON object mapping 1-based sentence positions to approved asset IDs")
 
-    auto_img = commands.add_parser("render-auto-image", help="Render a real-photo preview by auto-extracting source images")
+    auto_img = commands.add_parser("render-auto-image", help="Collect photo leads and render using approved images only")
     auto_img.add_argument("revision_id")
     auto_img.add_argument("--duration", type=int, default=90)
     auto_img.add_argument("--voice", default="zh-CN-XiaoxiaoNeural")

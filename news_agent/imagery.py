@@ -252,22 +252,15 @@ def match_images_to_sentences(manifest: dict, images: list[dict]) -> dict[int, d
 
 def register_assets(store: EpisodeStore, episode_id: str,
                     matches: dict[int, dict]) -> dict[int, str]:
-    """把匹配到的图片注册为 pending asset，返回 {句子位置: asset_id}。
-
-    license/attribution 自动填默认值（版权归属待人工审批时核实替换）：
-    - license_text 默认「信源网页正文配图，版权归原发布方所有」
-    - attribution 默认来源 publisher
-    这些值会在人工 review_asset 时被要求确认。
-    """
+    """Register source photos as pending leads without asserting usage rights."""
     asset_map: dict[int, str] = {}
     for position, img in matches.items():
-        asset_id = store.add_asset(
-            episode_id,
-            Path(img["path"]),
-            origin_url=img["url"],
-            license_text="信源网页正文配图，版权归原发布方所有，采用前须人工核实授权",
-            attribution=img["publisher"] or "来源网站",
-        )
+        existing = store.connection.execute(
+            "SELECT id FROM asset WHERE episode_id=? AND origin_url=? ORDER BY rowid LIMIT 1",
+            (episode_id, img["url"])).fetchone()
+        asset_id = existing["id"] if existing else store.add_asset(
+            episode_id, Path(img["path"]), origin_url=img["url"],
+            license_text=None, attribution=img["publisher"] or None)
         asset_map[position] = asset_id
     return asset_map
 
@@ -276,7 +269,7 @@ def auto_assign_imagery(store: EpisodeStore, episode_id: str, revision_id: str,
                         out_dir: Path) -> tuple[dict[int, str], list[dict]]:
     """一站式：提取→下载→匹配→注册，返回 (asset_map, images)。
 
-    asset_map 可直接传给 production.render_revision 的 asset_map 参数。
+    asset_map 内的候选素材仍需另行核实许可，不能直接用于正式渲染。
     images 是下载的候选图清单，便于日志/排查。
     """
     manifest = store.manifest(revision_id)

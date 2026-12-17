@@ -4,11 +4,55 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
-from news_agent.episode import EpisodeStore
-from news_agent.production import render_revision
+from news_agent.episode import EpisodeStore, file_sha256
+from news_agent.production import render_auto_imagery, render_revision
 
 
 class AssetTests(unittest.TestCase):
+    def test_auto_imagery_renders_only_approved_licensed_assets(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            photo = root / "champion.jpg"
+            photo.write_bytes(b"review candidate")
+            store = EpisodeStore(root / "runs")
+            try:
+                episode, revision = store.new_episode("champion")
+                manifest = {"revision": {"id": revision, "episode_id": episode,
+                                         "status": "draft", "checked_at": "2026-12-17"},
+                            "sentences": [{"text": "冠军夺冠。", "claims": []}]}
+                candidate = {"path": photo, "url": "https://news.example/champion.jpg",
+                             "source_id": "S1", "publisher": "News"}
+                with patch.object(store, "manifest", return_value=manifest):
+                    with patch("news_agent.imagery.gather_images", return_value=[candidate]):
+                        with patch("news_agent.production.render_revision") as render:
+                            _, count = render_auto_imagery(store, revision, "champion")
+                            self.assertEqual(count, 0)
+                            self.assertEqual(render.call_args.args[-1], {})
+                            pending = store.connection.execute(
+                                "SELECT id, license_text FROM asset WHERE episode_id=?", (episode,)).fetchone()
+                            self.assertIsNone(pending["license_text"])
+                            with self.assertRaisesRegex(ValueError, "license"):
+                                store.review_asset(pending["id"], True)
+                            legacy = store.add_asset(
+                                episode, photo, "https://news.example/other.jpg",
+                                "信源网页正文配图，版权归原发布方所有，采用前须人工核实授权", "News")
+                            with self.assertRaisesRegex(ValueError, "license"):
+                                store.review_asset(legacy, True)
+                            with store.connection:
+                                store.connection.execute(
+                                    "UPDATE asset SET review_status='approved', sha256=? WHERE id=?",
+                                    (file_sha256(photo), legacy))
+                            _, count = render_auto_imagery(store, revision, "champion")
+                            self.assertEqual(count, 0)
+                            licensed = store.add_asset(episode, photo, candidate["url"],
+                                                       "CC BY 4.0", "Photographer")
+                            store.review_asset(licensed, True)
+                            _, count = render_auto_imagery(store, revision, "champion")
+                            self.assertEqual(count, 1)
+                            self.assertEqual(render.call_args.args[-1], {1: licensed})
+            finally:
+                store.close()
+
     def test_photo_requires_license_and_hash_remains_stable(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

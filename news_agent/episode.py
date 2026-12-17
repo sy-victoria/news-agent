@@ -124,6 +124,14 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def actionable_asset_license(text: str | None) -> bool:
+    """Reject the old auto-image placeholder and unreviewed rights labels."""
+    value = (text or "").strip().casefold()
+    return bool(value) and not any(marker in value for marker in (
+        "采用前须人工核实授权", "待核实授权", "授权待确认",
+        "license pending", "rights pending", "unknown license"))
+
+
 def validate_source_artifacts(html_path: Path, digest: str) -> None:
     """Recheck saved source files at review and final approval."""
     if not html_path.is_file() or file_sha256(html_path) != digest:
@@ -495,7 +503,8 @@ class EpisodeStore:
         if approved:
             path = Path(asset["path"])
             if (not path.is_file() or path.suffix.lower() not in {".png", ".jpg", ".jpeg"}
-                    or not asset["origin_url"] or not asset["license_text"] or not asset["attribution"]):
+                    or not asset["origin_url"] or not actionable_asset_license(asset["license_text"])
+                    or not asset["attribution"]):
                 raise ValueError("Approved visual requires an image, license and attribution")
             digest = file_sha256(path)
         with self.connection:
@@ -532,10 +541,11 @@ class EpisodeStore:
                 raise ValueError("Existing shot has different source or asset")
             return existing["id"]
         if asset_id:
-            asset = self.connection.execute("SELECT episode_id, review_status, path, sha256 FROM asset WHERE id=?",
+            asset = self.connection.execute("SELECT episode_id, review_status, path, sha256, license_text FROM asset WHERE id=?",
                                             (asset_id,)).fetchone()
             if (asset is None or asset["episode_id"] != revision["episode_id"]
                     or asset["review_status"] != "approved" or not asset["sha256"]
+                    or not actionable_asset_license(asset["license_text"])
                     or not Path(asset["path"]).is_file()
                     or file_sha256(Path(asset["path"])) != asset["sha256"]):
                 raise ValueError("External visual asset must be approved for this episode")
@@ -572,7 +582,7 @@ class EpisodeStore:
                 raise ValueError("Every script sentence must pass editorial review")
             shots = self.connection.execute("""SELECT shot.id, shot.review_status AS shot_review,
                 shot.asset_id, asset.review_status AS asset_review, asset.path AS asset_path,
-                asset.sha256 AS asset_sha256,
+                asset.sha256 AS asset_sha256, asset.license_text AS asset_license,
                 generated_visual.path, generated_visual.sha256
                 FROM shot LEFT JOIN asset ON asset.id=shot.asset_id
                 LEFT JOIN generated_visual ON generated_visual.shot_id=shot.id
@@ -584,6 +594,8 @@ class EpisodeStore:
                     raise ValueError("Every shot must pass editorial review")
                 if shot["asset_id"] and shot["asset_review"] != "approved":
                     raise ValueError("External visual asset must remain approved")
+                if shot["asset_id"] and not actionable_asset_license(shot["asset_license"]):
+                    raise ValueError("External visual asset has no verified license")
                 if shot["asset_id"] and (not shot["asset_sha256"]
                         or not Path(shot["asset_path"]).is_file()
                         or file_sha256(Path(shot["asset_path"])) != shot["asset_sha256"]):

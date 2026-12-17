@@ -7,7 +7,7 @@ import re
 import unicodedata
 from pathlib import Path
 
-from .episode import EpisodeStore, file_sha256, independently_supported
+from .episode import EpisodeStore, actionable_asset_license, file_sha256, independently_supported
 from .video import render
 
 
@@ -101,7 +101,7 @@ def render_revision(store: EpisodeStore, revision_id: str, topic: str,
             asset = store.connection.execute("SELECT * FROM asset WHERE id=? AND episode_id=?",
                                              (asset_map[index], revision["episode_id"])).fetchone()
             if (asset is None or asset["review_status"] != "approved" or not asset["sha256"]
-                    or not asset["license_text"] or not asset["attribution"]
+                    or not actionable_asset_license(asset["license_text"]) or not asset["attribution"]
                     or not Path(asset["path"]).is_file()
                     or file_sha256(Path(asset["path"])) != asset["sha256"]):
                 raise ValueError(f"Visual asset for sentence {index} is not approved or has changed")
@@ -134,48 +134,30 @@ def render_revision(store: EpisodeStore, revision_id: str, topic: str,
 def render_auto_imagery(store: EpisodeStore, revision_id: str, topic: str,
                         target_seconds: int = 90, voice: str = "zh-CN-XiaoxiaoNeural",
                         out_dir: Path | None = None) -> tuple[Path, int]:
-    """Render a real-photo preview: auto-extract source images and match sentences.
-
-    与 render_revision 的区别：不要求 asset 已批准，直接把自动提取的图按句子
-    语义匹配后渲染成预览版，让每条新闻自动产出真实画面。未匹配到图的句子
-    回退到数据卡。正式采用仍须走 render_revision + asset 审批。
-
-    返回 (视频路径, 配到图的句子数)。
-    """
-    from .imagery import gather_images, match_images_to_sentences
+    """Collect photo leads, then render using approved and unchanged assets only."""
+    from .imagery import gather_images, match_images_to_sentences, register_assets
 
     manifest = store.manifest(revision_id)
     revision = manifest["revision"]
+    if revision["status"] != "draft" or not revision["checked_at"] or not manifest["sentences"]:
+        raise ValueError("Only a checked draft with sentences can be rendered")
     episode_id = revision["episode_id"]
-    destination = store.root / episode_id / "revisions" / revision_id
     if out_dir is None:
         out_dir = store.root / episode_id / "auto-images"
-
-    images = gather_images(store, episode_id, out_dir)
-    matches = match_images_to_sentences(manifest, images)
-
-    sources: dict[str, dict] = {}
-    sentences: list[dict] = []
-    for index, sentence in enumerate(manifest["sentences"], 1):
-        source_ids: list[str] = []
-        for claim in sentence["claims"]:
-            for evidence in claim["evidence"]:
-                if evidence["stance"] != "supports":
-                    continue
-                sid = evidence["source_id"]
-                sources[sid] = {"id": sid, "publisher": evidence["publisher"] or "来源"}
-                if sid not in source_ids:
-                    source_ids.append(sid)
-        entry = {"text": sentence["text"], "source_ids": source_ids,
-                 "chart": supported_share(sentence) or supported_score(sentence)
-                 or supported_game_score(sentence)}
-        img = matches.get(index)
-        if img is not None:
-            entry["photo"] = str(img["path"])
-            entry["asset_attribution"] = img["publisher"] or "来源网站"
-        sentences.append(entry)
-
-    render(destination, topic, revision["checked_at"], sentences,
-           list(sources.values()), target_seconds, voice)
-    return destination / "news.mp4", len(matches)
+    leads = gather_images(store, episode_id, out_dir)
+    register_assets(store, episode_id, match_images_to_sentences(manifest, leads))
+    approved = []
+    for row in store.connection.execute(
+            "SELECT id, path, origin_url, attribution, license_text, sha256 FROM asset "
+            "WHERE episode_id=? AND review_status='approved'", (episode_id,)):
+        path = Path(row["path"])
+        if (row["origin_url"] and actionable_asset_license(row["license_text"]) and row["attribution"]
+                and row["sha256"] and path.is_file() and file_sha256(path) == row["sha256"]):
+            approved.append({"asset_id": row["id"], "path": path,
+                             "url": row["origin_url"], "publisher": row["attribution"]})
+    matched = match_images_to_sentences(manifest, approved)
+    asset_map = {position: image["asset_id"] for position, image in matched.items()}
+    render_revision(store, revision_id, topic, target_seconds, voice, asset_map)
+    destination = store.root / episode_id / "revisions" / revision_id
+    return destination / "news.mp4", len(asset_map)
 
