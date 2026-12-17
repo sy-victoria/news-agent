@@ -19,7 +19,7 @@ from .episode import EpisodeStore
 from .prepare import prepare_episode
 from .research_tools import capture_directory, capture_user_file, extract_article
 from .telemetry import current_run_id, phase, record, trace_run
-from .tool_policy import source_lead_policy
+from .tool_policy import register_source_leads, source_lead_policy
 
 
 def captured_urls(folder: Path) -> set[str]:
@@ -64,6 +64,7 @@ async def _run(topic: str, output: Path, *, store_root: Path | None = None,
         finally:
             memory.close()
         if leads:
+            register_source_leads(item["url"] for item in leads)
             prompt += "\nHistorical source leads (not current evidence; recapture and recheck):\n"
             prompt += "\n".join(f"- {item['url']} (last captured {item['captured_at']})" for item in leads)
     with capture_directory(output / "evidence"):

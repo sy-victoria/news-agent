@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, patch
 
 from news_agent.episode import EpisodeStore
 from news_agent.research import run
+from news_agent.tool_policy import require_source_lead
 
 
 class ResearchTests(unittest.TestCase):
@@ -19,7 +20,10 @@ class ResearchTests(unittest.TestCase):
             }, root / "old.html", "hash")
             store.close()
             output = root / "attempts" / "new"
-            research_call = AsyncMock(return_value={})
+            async def research_with_historical_lead(_state, _config):
+                require_source_lead("https://example.org/old")
+                return {}
+            research_call = AsyncMock(side_effect=research_with_historical_lead)
             def prepare_fixture(_topic, _capture_dir, episode_store, **_kwargs):
                 return episode_id, episode_store.new_revision(episode_id)
             with patch("news_agent.research.deep_researcher.ainvoke", research_call):
