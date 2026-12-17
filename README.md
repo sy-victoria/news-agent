@@ -178,6 +178,18 @@ python -m news_agent --runs-dir runs render REVISION_ID --duration 90 --asset-ma
 
 worker 现在只复用与任务选题、目标时长、运行轨迹、证据库版本和稿句哈希一致的完整 `research.json`；若记录声称可审稿，还会重新检查草稿门禁。当前尝试结束时也执行相同检查，损坏或混入其他版本的产物会作为任务失败重试，不会被登记为已完成。这是任务产物级恢复；LangGraph 图内节点级断点仍待实现。
 
+### 数据备份与恢复
+
+停止 worker 和审核服务后，可对整个 `runs` 目录制作离线备份。工具用 SQLite backup API 快照数据库，并将原始证据、任务轨迹和制作产物一起打包；每个文件都有 SHA-256，归档写入前后均校验。正在运行的任务会阻止备份。恢复要求目标目录不存在，先校验归档，再写入临时目录并整体替换；拒绝路径穿越、重复文件和哈希不符的归档。备份文件必须放在 `runs` 目录之外。
+
+```bash
+python -m news_agent.maintenance backup --runs-dir runs --archive backups/runs-2026-12-17.tar.gz
+python -m news_agent.maintenance verify --archive backups/runs-2026-12-17.tar.gz
+python -m news_agent.maintenance restore --archive backups/runs-2026-12-17.tar.gz --destination runs-restored
+```
+
+这是停机备份；制作归档期间不要启动新任务、修改稿件或添加素材。恢复后应先用 `validate-corpus` 和任务状态检查已恢复的数据，再让 worker 重新处理排队任务。
+
 ```bash
 python -m news_agent --runs-dir runs job-research "某地暴雨最新情况" --duration 90 --idempotency-key storm-20261213
 python -m news_agent --runs-dir runs job-worker
