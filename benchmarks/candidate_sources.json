@@ -61,9 +61,11 @@
     "topic": "2024年欧洲杯决赛西班牙对英格兰",
     "source_urls": [
       "https://www.uefa.com/uefaeuro/history/news/028f-1b5e5c2b7b67-d5faab9be20b-1000--euro-2024-final-spain-2-1-england-late-oyarzabal-winner-earns-la-roja-reco/",
-      "https://www.englandfootball.com/england/mens-senior-team/fixtures-results/2023-24/EURO-2024/spain-england-uefa-euro-2024-final-sunday-14-july"
+      "https://www.englandfootball.com/england/mens-senior-team/fixtures-results/2023-24/EURO-2024/spain-england-uefa-euro-2024-final-sunday-14-july",
+      "https://rfef.es/en/noticias/match-report-spain-reach-immortality",
+      "https://toronto.citynews.ca/2024/07/14/spain-and-england-to-meet-in-european-championship-final-in-front-of-prince-william-and-king-felipe/"
     ],
-    "review_note": "赛会报道与英格兰足总赛报是不同发布方；核对比分、进球者、比赛阶段和时间。",
+    "review_note": "赛会报道、英格兰足总、西班牙足协和 CityNews 刊载的美联社现场报道是不同原始出处。四份网页经网页工具可读，但尚未在 Agent 采集环境保存截图；本机采集 UEFA 时公网 DNS 门禁报告目标为非公网地址，须在获准的服务器采集环境复验，不得绕过门禁。可交叉核查比分、日期、球场与三名进球者；西班牙足协数据表把 Oyarzabal 进球列为 87 分钟，另外三源为 86 分钟，应单列冲突，不可统一成一个分钟数。足协正文的 hat-trick 修辞不能译为连续三届夺冠。",
     "status": "candidate_not_captured"
   },
   {
