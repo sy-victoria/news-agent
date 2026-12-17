@@ -5,12 +5,14 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from news_agent.episode import EpisodeStore
 from news_agent.delivery import verification_markdown
 from news_agent.prepare import prepare_episode
 from news_agent.replay import stage_captures
-from news_agent.research_tools import validate_pdf_capture
+from news_agent.research_tools import capture_pdf_response, validate_pdf_capture
 
 
 PNG = b"\x89PNG\r\n\x1a\nfixture"
@@ -41,6 +43,37 @@ def saved_pdf_capture(root: Path) -> tuple[dict, Path]:
 
 
 class PdfCaptureTests(unittest.TestCase):
+    def test_pdf_response_creates_a_reviewable_page_capture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            response = Mock()
+            response.content = b"%PDF-1.4\nmock source bytes"
+            response.url = "https://agency.example/report.pdf"
+
+            def poppler(command, **_options):
+                if command[0] == "pdfinfo":
+                    return SimpleNamespace(stdout="Pages: 2\n")
+                if command[0] == "pdftotext":
+                    page = int(command[command.index("-f") + 1])
+                    return SimpleNamespace(stdout=(
+                        "On March 26, 2024, a vessel struck the bridge.\n"
+                        "The bridge collapsed into the river.\n"
+                        if page == 1 else "Recovery operations continued on March 27.\n"))
+                if command[0] == "pdftoppm":
+                    Path(command[-1] + ".png").write_bytes(PNG)
+                    return SimpleNamespace(stdout="")
+                raise AssertionError(command)
+
+            with patch("news_agent.research_tools.require_public_url"):
+                with patch("news_agent.research_tools.evidence_dir", return_value=root):
+                    with patch("news_agent.research_tools.subprocess.run", side_effect=poppler):
+                        snapshot = capture_pdf_response(response, response.url)
+            html_path = root / f'{snapshot["id"]}.html'
+            self.assertEqual(snapshot["method"], "pdf")
+            self.assertEqual(snapshot["pdf_pages"], 2)
+            self.assertEqual([item["page"] for item in snapshot["paragraphs"]], [1, 2])
+            self.assertEqual(len(validate_pdf_capture(snapshot, html_path)), 2)
+
     def test_manifest_links_quote_to_pdf_page_and_render(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
