@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 from pathlib import Path
 
 from .comparison import compare_drafts
@@ -72,6 +73,13 @@ def evaluate_set(manifest_path: Path, output: Path) -> dict:
         if scorecard_path.exists():
             score = json.loads(scorecard_path.read_text(encoding="utf-8"))
             preferred = score.get("preferred")
+            if preferred in {"A", "B", "tie"} and score.get("comparison_sha256") != hashlib.sha256(
+                    comparison_path.read_bytes()).hexdigest():
+                raise ValueError(f"Scorecard comparison changed for case {case['id']}")
+            review_path = case_dir / "review.md"
+            if preferred in {"A", "B", "tie"} and (not review_path.is_file()
+                    or score.get("review_sha256") != hashlib.sha256(review_path.read_bytes()).hexdigest()):
+                raise ValueError(f"Scorecard review sheet changed for case {case['id']}")
             if (summary["duration_comparable"] and isinstance(preferred, str)
                     and preferred in {"A", "B", "tie"}):
                 summary["rated"] = True

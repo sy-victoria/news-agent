@@ -1,4 +1,5 @@
 import json
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +9,17 @@ from news_agent.evaluation import evaluate_set
 
 
 class EvaluationTests(unittest.TestCase):
+    @staticmethod
+    def write_scorecard(case_dir: Path, preferred: str, minutes: dict) -> None:
+        digest = hashlib.sha256((case_dir / "comparison.json").read_bytes()).hexdigest()
+        review_path = case_dir / "review.md"
+        if not review_path.exists():
+            review_path.write_text("Blind review sheet", encoding="utf-8")
+        (case_dir / "scorecard.json").write_text(json.dumps({
+            "comparison_sha256": digest, "preferred": preferred,
+            "review_sha256": hashlib.sha256(review_path.read_bytes()).hexdigest(),
+            "edit_minutes": minutes}), encoding="utf-8")
+
     def test_holdout_gate_ignores_development_preference_and_requires_complete_timing(self):
         """Synthetic comparisons isolate score aggregation; corpus integrity has separate tests."""
         with tempfile.TemporaryDirectory() as folder:
@@ -27,9 +39,7 @@ class EvaluationTests(unittest.TestCase):
                     "duration_seconds": 90, "target_chars": 342,
                     "baseline": {"chars": 340}, "editorial": {"chars": 330},
                     "blind_assignment": {"A": "editorial", "B": "baseline"}}), encoding="utf-8")
-                (case_dir / "scorecard.json").write_text(json.dumps({
-                    "preferred": "A" if index < 18 else "B",
-                    "edit_minutes": {"A": 7, "B": 10}}), encoding="utf-8")
+                self.write_scorecard(case_dir, "A" if index < 18 else "B", {"A": 7, "B": 10})
             with patch("news_agent.evaluation.validate_corpus"):
                 result = evaluate_set(manifest, output)
                 self.assertEqual(result["editorial_preferred"], 18)
@@ -37,14 +47,17 @@ class EvaluationTests(unittest.TestCase):
                 self.assertFalse(result["holdout"]["writing_target_met"])
                 for index in range(18, 27):
                     case_dir = output / cases[index]["id"]
-                    (case_dir / "scorecard.json").write_text(json.dumps({
-                        "preferred": "A", "edit_minutes": {"A": 7, "B": 10}}), encoding="utf-8")
+                    self.write_scorecard(case_dir, "A", {"A": 7, "B": 10})
                 result = evaluate_set(manifest, output)
                 self.assertEqual(result["holdout"]["editorial_preferred"], 9)
                 self.assertTrue(result["holdout"]["writing_target_met"])
+                review_path = output / cases[-1]["id"] / "review.md"
+                review_path.write_text("Changed after scoring", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "Scorecard review sheet changed"):
+                    evaluate_set(manifest, output)
+                review_path.write_text("Blind review sheet", encoding="utf-8")
                 last = output / cases[-1]["id"] / "scorecard.json"
-                last.write_text(json.dumps({"preferred": "B", "edit_minutes": {"A": None, "B": 10}}),
-                                encoding="utf-8")
+                self.write_scorecard(last.parent, "B", {"A": None, "B": 10})
                 result = evaluate_set(manifest, output)
                 self.assertEqual(result["holdout"]["paired_timing"], 11)
                 self.assertFalse(result["holdout"]["writing_target_met"])
@@ -52,12 +65,14 @@ class EvaluationTests(unittest.TestCase):
                 result = evaluate_set(manifest, output)
                 self.assertEqual(result["holdout"]["rated"], 11)
                 self.assertFalse(result["holdout"]["writing_target_met"])
-                last.write_text(json.dumps({"preferred": "B", "edit_minutes": {"A": 7, "B": 10}}),
-                                encoding="utf-8")
+                self.write_scorecard(last.parent, "B", {"A": 7, "B": 10})
                 comparison_path = output / cases[-1]["id"] / "comparison.json"
                 comparison = json.loads(comparison_path.read_text(encoding="utf-8"))
                 comparison["editorial"]["chars"] = 100
                 comparison_path.write_text(json.dumps(comparison), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "Scorecard comparison changed"):
+                    evaluate_set(manifest, output)
+                self.write_scorecard(last.parent, "B", {"A": 7, "B": 10})
                 result = evaluate_set(manifest, output)
                 self.assertEqual(result["holdout"]["rated"], 11)
                 self.assertFalse(result["holdout"]["writing_target_met"])
@@ -80,8 +95,7 @@ class EvaluationTests(unittest.TestCase):
                 "duration_seconds": 90, "target_chars": 342,
                 "baseline": {"chars": 340}, "editorial": {"chars": 330},
                 "blind_assignment": {"A": "editorial", "B": "baseline"}}))
-            (case_dir / "scorecard.json").write_text(json.dumps({
-                "preferred": "A", "edit_minutes": {"A": 7, "B": 10}}))
+            self.write_scorecard(case_dir, "A", {"A": 7, "B": 10})
             result = evaluate_set(manifest, root / "results")
             self.assertEqual(result["editorial_preferred"], 1)
             self.assertEqual(result["baseline_preferred"], 0)
@@ -102,8 +116,7 @@ class EvaluationTests(unittest.TestCase):
                 "duration_seconds": 90, "target_chars": 342,
                 "baseline": {"chars": 343}, "editorial": {"chars": 230},
                 "blind_assignment": {"A": "editorial", "B": "baseline"}}))
-            (case_dir / "scorecard.json").write_text(json.dumps({
-                "preferred": "A", "edit_minutes": {"A": 7, "B": 10}}))
+            self.write_scorecard(case_dir, "A", {"A": 7, "B": 10})
             result = evaluate_set(manifest, root / "results")
             self.assertFalse(result["cases"][0]["duration_comparable"])
             self.assertEqual(result["rated"], 0)

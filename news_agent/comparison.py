@@ -39,9 +39,13 @@ def compare_drafts(store: EpisodeStore, revision_id: str, output: Path,
                                    if int(hashlib.sha256(revision_id.encode()).hexdigest(), 16) & 1
                                    else {"A": "baseline", "B": "editorial"})}
     output.mkdir(parents=True, exist_ok=True)
-    (output / "comparison.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-    (output / "review.md").write_text(_review_sheet(result), encoding="utf-8")
-    scorecard = {"preferred": None, "edit_minutes": {"A": None, "B": None},
+    comparison_bytes = json.dumps(result, ensure_ascii=False, indent=2).encode("utf-8")
+    (output / "comparison.json").write_bytes(comparison_bytes)
+    review_bytes = _review_sheet(result).encode("utf-8")
+    (output / "review.md").write_bytes(review_bytes)
+    scorecard = {"comparison_sha256": hashlib.sha256(comparison_bytes).hexdigest(),
+                 "review_sha256": hashlib.sha256(review_bytes).hexdigest(),
+                 "preferred": None, "edit_minutes": {"A": None, "B": None},
                  "naturalness": {"A": None, "B": None}, "clarity": {"A": None, "B": None},
                  "factual_errors": {"A": [], "B": []}, "notes": ""}
     if not (output / "scorecard.json").exists():
