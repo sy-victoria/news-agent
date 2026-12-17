@@ -105,6 +105,12 @@ python -m news_agent evaluate-set --manifest cases.json --output runs/evaluation
 
 每个 `scorecard.json` 保存对应 `comparison.json` 和编辑实际阅读的 `review.md` 的 SHA-256。任一文件变化，已填写偏好的评分表会被汇总器拒绝；需要重新盲评该稿件，不能沿用旧评分。
 
+无人值守草稿另用 `evaluate-unattended` 审计。正式的 30 例清单每例增加 `research_result`，指向该次真实 `research` 或 `job-research` 生成的 `research.json`，路径相对于清单目录。审计器先验证完整的冻结语料，再核对运行模式、案例版本、选题、目标时长、稿句哈希，并根据当前证据库重新计算草稿门禁。缺记录、回放结果、短稿及任务失败均算失败；至少 27/30 例得到 `awaiting_review` 才达到该项指标。审计结果写入指定 JSON 文件；它不替代编辑对证据和素材的人工审阅。
+
+```bash
+python -m news_agent evaluate-unattended --manifest benchmarks/cases.json --output runs/evaluation/unattended.json
+```
+
 对固定来源进行模型改动复验时，可用 `replay-captures` 从已保存的多个采集目录复制 JSON、HTML 和截图，再生成新的证据版本。它不会重新访问网页，也不会替代正式新闻调查；`replay_inputs.json` 记录输入文件及哈希，重复 URL 和缺少截图的输入会被拒绝。
 逐来源引文核查默认每次处理 4 条候选事实，可用 `NEWS_AGENT_EVIDENCE_BATCH_SIZE=1..8` 调整；每条返回引文仍须逐字存在于该来源，随后还要通过独立的引文蕴含检查。设为 1 可复现早期逐条调用方式。
 

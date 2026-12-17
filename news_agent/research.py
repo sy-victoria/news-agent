@@ -12,6 +12,7 @@ from langchain_core.messages import HumanMessage
 
 from open_deep_research.deep_researcher import deep_researcher
 from .agent_policy import SKILLS, assess_gaps, choose_skill, draft_gate, evidence_score
+from .operations_eval import script_fingerprint
 from .app import NARRATION_CHARS_PER_SECOND
 from .delivery import script_markdown, verification_markdown
 from .episode import EpisodeStore
@@ -140,7 +141,9 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
         finally:
             store.close()
     (output / "research.json").write_text(
-        json.dumps({"topic": topic, "brief": result.get("research_brief"),
+        json.dumps({"topic": topic, "run_mode": "autonomous_research",
+                    "script_sha256": script_fingerprint(manifest),
+                    "brief": result.get("research_brief"),
                     "notes": result.get("notes", []), "report": result.get("final_report"),
                     "report_status": "unverified_research_notes",
                     "followup": recovery,

@@ -11,6 +11,7 @@ from uuid import uuid4
 from .delivery import export_revision
 from .comparison import compare_drafts
 from .evaluation import evaluate_set
+from .operations_eval import evaluate_unattended
 from .corpus import validate_corpus, write_inventory
 from .jobs import JobStore, run_once
 from .episode import EpisodeStore
@@ -97,6 +98,9 @@ def parser() -> argparse.ArgumentParser:
     evaluate = commands.add_parser("evaluate-set", help="Run blinded A/B writing evaluation cases")
     evaluate.add_argument("--manifest", type=Path, required=True)
     evaluate.add_argument("--output", type=Path, required=True)
+    unattended = commands.add_parser("evaluate-unattended", help="Audit 30 unattended research outcomes")
+    unattended.add_argument("--manifest", type=Path, required=True)
+    unattended.add_argument("--output", type=Path, required=True)
     audit = commands.add_parser("audit-corpus", help="Inventory saved evidence revisions")
     audit.add_argument("--root", type=Path, required=True)
     audit.add_argument("--output", type=Path, required=True)
@@ -152,6 +156,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if arguments.command == "evaluate-set":
         summary = evaluate_set(arguments.manifest, arguments.output)
+        print(json.dumps({key: value for key, value in summary.items() if key != "cases"}, ensure_ascii=False))
+        return 0
+    if arguments.command == "evaluate-unattended":
+        summary = evaluate_unattended(arguments.manifest, arguments.output)
         print(json.dumps({key: value for key, value in summary.items() if key != "cases"}, ensure_ascii=False))
         return 0
     if arguments.command == "replay-captures":

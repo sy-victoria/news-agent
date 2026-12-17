@@ -31,14 +31,13 @@ class CliTests(unittest.TestCase):
 
             drafts = [
                 {"sentences": [{"text": "已核实。" * 35,
-                                "claims": [{"statement": "背景事实", "status": "verified"}]}],
-                 "claims": [{"statement": "背景事实", "status": "verified"}]},
+                                "claims": [{"id": "C1", "statement": "背景事实", "status": "verified"}]}],
+                 "claims": [{"id": "C1", "statement": "背景事实", "status": "verified"}]},
                 {"sentences": [{"text": "已核实。" * 60,
-                                "claims": [{"statement": item, "status": "verified"}
-                                           for item in ("背景事实", "新增事实", "后续进展")]}],
-                 "claims": [{"statement": "背景事实", "status": "verified"},
-                            {"statement": "新增事实", "status": "verified"},
-                            {"statement": "后续进展", "status": "verified"}]},
+                                "claims": [{"id": f"C{i}", "statement": item, "status": "verified"}
+                                           for i, item in enumerate(("背景事实", "新增事实", "后续进展"), 1)]}],
+                 "claims": [{"id": f"C{i}", "statement": item, "status": "verified"}
+                            for i, item in enumerate(("背景事实", "新增事实", "后续进展"), 1)]},
             ]
             with patch("news_agent.research.deep_researcher.ainvoke", side_effect=graph):
                 with patch("news_agent.research.prepare_episode", side_effect=prepare):
