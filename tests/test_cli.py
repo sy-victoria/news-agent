@@ -30,9 +30,12 @@ class CliTests(unittest.TestCase):
                     "episode_id") else store.new_episode(topic)
 
             drafts = [
-                {"sentences": [{"text": "已核实。" * 35}],
+                {"sentences": [{"text": "已核实。" * 35,
+                                "claims": [{"statement": "背景事实", "status": "verified"}]}],
                  "claims": [{"statement": "背景事实", "status": "verified"}]},
-                {"sentences": [{"text": "已核实。" * 60}],
+                {"sentences": [{"text": "已核实。" * 60,
+                                "claims": [{"statement": item, "status": "verified"}
+                                           for item in ("背景事实", "新增事实", "后续进展")]}],
                  "claims": [{"statement": "背景事实", "status": "verified"},
                             {"statement": "新增事实", "status": "verified"},
                             {"statement": "后续进展", "status": "verified"}]},

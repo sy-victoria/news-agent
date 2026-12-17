@@ -38,7 +38,9 @@ class AgentPolicyTests(unittest.TestCase):
         self.assertGreater(evidence_score(longer), evidence_score(weak))
         ready = {"claims": [{"status": "verified", "statement": f"2024年事实{i}"}
                             for i in range(3)] + [{"status": "unverified", "statement": "未核实线索"}],
-                 "sentences": [{"text": "已核实事实。" * 23}]}
+                 "sentences": [{"text": "已核实事实。" * 23,
+                                "claims": [{"status": "verified", "statement": f"2024年事实{i}"}
+                                           for i in range(3)]}]}
         gaps = assess_gaps("体育决赛", ready, 100)
         self.assertFalse(gaps["needs_followup"])
         self.assertEqual(gaps["unverified_count"], 1)
@@ -95,10 +97,31 @@ class AgentPolicyTests(unittest.TestCase):
         wrong_winner = assess_gaps("巴黎奥运会男子200米决赛特博戈夺冠", manifest, 100)
         self.assertFalse(wrong_winner["core_result_verified"])
         manifest["claims"].append({"statement": "特博戈以19.46秒夺冠", "status": "verified"})
+        manifest["sentences"][0]["claims"] = manifest["claims"]
+        unspoken_winner = assess_gaps("巴黎奥运会男子200米决赛特博戈夺冠", manifest, 100)
+        self.assertTrue(unspoken_winner["core_result_verified"])
+        self.assertFalse(unspoken_winner["core_result_narrated"])
+        self.assertFalse(draft_gate(unspoken_winner))
+        manifest["sentences"][0]["text"] = "特博戈以19.46秒夺冠。" * 20
         complete = assess_gaps("巴黎奥运会男子200米决赛特博戈夺冠", manifest, 100)
         self.assertTrue(complete["core_result_verified"])
         self.assertTrue(draft_gate(complete))
         self.assertGreater(evidence_score(complete), evidence_score(gaps))
+
+    def test_long_repeated_script_cannot_pass_with_unspoken_verified_facts(self):
+        claims = [{"id": f"C{i}", "statement": f"2024年已核实事实{i}", "status": "verified"}
+                  for i in range(3)]
+        manifest = {"claims": claims,
+                    "sentences": [{"text": "2024年已核实事实0。" * 20, "claims": [claims[0]]}]}
+        gaps = assess_gaps("2024年统计报告", manifest, 100)
+        self.assertEqual(gaps["distinct_verified_count"], 3)
+        self.assertEqual(gaps["distinct_cited_count"], 1)
+        self.assertFalse(draft_gate(gaps))
+        manifest["sentences"] = [
+            {"text": f"2024年已核实事实{i}。" * 8, "claims": [claims[i]]}
+            for i in range(3)
+        ]
+        self.assertTrue(draft_gate(assess_gaps("2024年统计报告", manifest, 100)))
 
 
 if __name__ == "__main__":
