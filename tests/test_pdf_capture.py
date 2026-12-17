@@ -23,7 +23,7 @@ def saved_pdf_capture(root: Path) -> tuple[dict, Path]:
     page_digest = hashlib.sha256(PNG + PNG).hexdigest()
     html = (f'<html><head><meta name="source-pdf-sha256" content="{digest}">'
             f'<meta name="source-pdf-pages-sha256" content="{page_digest}"></head>'
-            '<body><article data-derived-from="pdf"><p data-page="1">'
+            '<body><article data-derived-from="pdf"><p data-id="P1-1" data-page="1">'
             'The bridge collapsed on March 26, 2024.</p></article></body></html>')
     source_id = hashlib.sha256((url + html).encode()).hexdigest()[:16]
     path = root / f"{source_id}.html"
@@ -110,6 +110,10 @@ class PdfCaptureTests(unittest.TestCase):
                 validate_pdf_capture(snapshot, html_path)
             second.write_bytes(PNG)
             snapshot["paragraphs"][0]["text"] = "An invented claim."
+            with self.assertRaisesRegex(ValueError, "paragraphs differ"):
+                validate_pdf_capture(snapshot, html_path)
+            snapshot["paragraphs"][0]["text"] = "The bridge collapsed on March 26, 2024."
+            snapshot["paragraphs"][0]["id"] = "P1-forged"
             with self.assertRaisesRegex(ValueError, "paragraphs differ"):
                 validate_pdf_capture(snapshot, html_path)
 

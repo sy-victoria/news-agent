@@ -370,7 +370,8 @@ def capture_pdf_response(response: requests.Response, requested_url: str) -> dic
     html = ("<html><head><meta name=\"source-pdf-sha256\" content=\"" + pdf_hash +
             "\"><meta name=\"source-pdf-pages-sha256\" content=\"" + page_hash +
             "\"></head><body><article data-derived-from=\"pdf\">" +
-            "".join(f'<p data-page="{item["page"]}">{html_module.escape(item["text"])}</p>'
+            "".join(f'<p data-id="{item["id"]}" data-page="{item["page"]}">'
+                    f'{html_module.escape(item["text"])}</p>'
                     for item in paragraphs) + "</article></body></html>")
     source_id = hashlib.sha256((final_url + html).encode("utf-8")).hexdigest()[:16]
     root = evidence_dir()
@@ -425,8 +426,10 @@ def validate_pdf_capture(snapshot: dict, html_path: Path) -> list[Path]:
         raise ValueError("PDF page screenshot changed after capture")
     article = BeautifulSoup(html_text, "html.parser").select_one('article[data-derived-from="pdf"]')
     html_paragraphs = (article.select("p[data-page]") if article else [])
-    expected = [(item.get("text"), str(item.get("page"))) for item in snapshot.get("paragraphs", [])]
-    actual = [(item.get_text(), item.get("data-page")) for item in html_paragraphs]
+    expected = [(item.get("id"), item.get("text"), str(item.get("page")))
+                for item in snapshot.get("paragraphs", [])]
+    actual = [(item.get("data-id"), item.get_text(), item.get("data-page"))
+              for item in html_paragraphs]
     if expected != actual:
         raise ValueError("PDF extracted paragraphs differ from saved derivative")
     return [pdf_path, *images[1:]]
