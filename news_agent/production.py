@@ -146,16 +146,19 @@ def render_auto_imagery(store: EpisodeStore, revision_id: str, topic: str,
         out_dir = store.root / episode_id / "auto-images"
     leads = gather_images(store, episode_id, out_dir)
     register_assets(store, episode_id, match_images_to_sentences(manifest, leads))
-    approved = []
+    approved_by_url: dict[str, dict] = {}
     for row in store.connection.execute(
             "SELECT id, path, origin_url, attribution, license_text, sha256 FROM asset "
             "WHERE episode_id=? AND review_status='approved'", (episode_id,)):
         path = Path(row["path"])
         if (row["origin_url"] and actionable_asset_license(row["license_text"]) and row["attribution"]
                 and row["sha256"] and path.is_file() and file_sha256(path) == row["sha256"]):
-            approved.append({"asset_id": row["id"], "path": path,
-                             "url": row["origin_url"], "publisher": row["attribution"]})
-    matched = match_images_to_sentences(manifest, approved)
+            approved_by_url[row["origin_url"]] = {
+                "asset_id": row["id"], "path": path, "url": row["origin_url"],
+                "publisher": row["attribution"]}
+    approved = [{**approved_by_url[lead["url"]], "source_id": lead["source_id"]}
+                for lead in leads if lead["url"] in approved_by_url]
+    matched = match_images_to_sentences(manifest, approved, require_source_link=True)
     asset_map = {position: image["asset_id"] for position, image in matched.items()}
     render_revision(store, revision_id, topic, target_seconds, voice, asset_map)
     destination = store.root / episode_id / "revisions" / revision_id

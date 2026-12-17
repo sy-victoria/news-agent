@@ -193,7 +193,8 @@ def _sentence_keywords(text: str) -> list[str]:
     return out
 
 
-def match_images_to_sentences(manifest: dict, images: list[dict]) -> dict[int, dict]:
+def match_images_to_sentences(manifest: dict, images: list[dict],
+                              require_source_link: bool = False) -> dict[int, dict]:
     """按句子语义匹配候选图，返回 {句子位置: 图片dict}。
 
     匹配策略（从强到弱）：
@@ -201,7 +202,8 @@ def match_images_to_sentences(manifest: dict, images: list[dict]) -> dict[int, d
     2. 里程碑词（夺冠/金牌/颁奖等）优先分配给「结果/里程碑」类句子
     3. 兜底：轮询分配剩余图给无图句子（保证每条都有真实画面）
 
-    图片 dict 形如 {"path", "url", "source_id", "publisher"}。
+    图片 dict 形如 {"path", "url", "source_id", "publisher"}。正式自动成片要求
+    图片来自该句支持性证据的来源；没有证据关联时不分配图片。
     """
     matches: dict[int, dict] = {}
     sentences = manifest["sentences"]
@@ -210,6 +212,12 @@ def match_images_to_sentences(manifest: dict, images: list[dict]) -> dict[int, d
 
     pool = list(images)
     used: set[int] = set()
+
+    def eligible(sentence: dict, img: dict) -> bool:
+        if not require_source_link:
+            return True
+        return any(evidence["stance"] == "supports" and evidence["source_id"] == img.get("source_id")
+                   for claim in sentence["claims"] for evidence in claim["evidence"])
 
     def take(idx: int, img: dict) -> None:
         matches[idx] = img
@@ -221,7 +229,7 @@ def match_images_to_sentences(manifest: dict, images: list[dict]) -> dict[int, d
         if not kws:
             continue
         for img in pool:
-            if id(img) in used:
+            if id(img) in used or not eligible(sentence, img):
                 continue
             blob = (img["url"] + " " + img["publisher"]).lower()
             if any(kw.lower() in blob for kw in kws):
@@ -234,7 +242,7 @@ def match_images_to_sentences(manifest: dict, images: list[dict]) -> dict[int, d
             continue
         if any(kw in sentence["text"] for kw in ("夺冠", "金牌", "冠军", "颁奖", "领奖", "大满贯")):
             for img in pool:
-                if id(img) not in used:
+                if id(img) not in used and eligible(sentence, img):
                     take(idx, img)
                     break
 
@@ -243,7 +251,7 @@ def match_images_to_sentences(manifest: dict, images: list[dict]) -> dict[int, d
         if idx in matches:
             continue
         for img in pool:
-            if id(img) not in used:
+            if id(img) not in used and eligible(sentence, img):
                 take(idx, img)
                 break
 

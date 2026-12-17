@@ -19,11 +19,14 @@ class AssetTests(unittest.TestCase):
                 episode, revision = store.new_episode("champion")
                 manifest = {"revision": {"id": revision, "episode_id": episode,
                                          "status": "draft", "checked_at": "2026-12-17"},
-                            "sentences": [{"text": "冠军夺冠。", "claims": []}]}
+                            "sentences": [{"text": "冠军夺冠。", "claims": [{"evidence": [
+                                {"stance": "supports", "source_id": "S1"}]}]}]}
                 candidate = {"path": photo, "url": "https://news.example/champion.jpg",
                              "source_id": "S1", "publisher": "News"}
+                unrelated = {"path": photo, "url": "https://other.example/champion.jpg",
+                             "source_id": "S2", "publisher": "Other"}
                 with patch.object(store, "manifest", return_value=manifest):
-                    with patch("news_agent.imagery.gather_images", return_value=[candidate]):
+                    with patch("news_agent.imagery.gather_images", return_value=[candidate, unrelated]):
                         with patch("news_agent.production.render_revision") as render:
                             _, count = render_auto_imagery(store, revision, "champion")
                             self.assertEqual(count, 0)
@@ -42,6 +45,11 @@ class AssetTests(unittest.TestCase):
                                 store.connection.execute(
                                     "UPDATE asset SET review_status='approved', sha256=? WHERE id=?",
                                     (file_sha256(photo), legacy))
+                            _, count = render_auto_imagery(store, revision, "champion")
+                            self.assertEqual(count, 0)
+                            wrong_source = store.add_asset(
+                                episode, photo, unrelated["url"], "CC BY 4.0", "Other")
+                            store.review_asset(wrong_source, True)
                             _, count = render_auto_imagery(store, revision, "champion")
                             self.assertEqual(count, 0)
                             licensed = store.add_asset(episode, photo, candidate["url"],
