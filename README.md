@@ -176,6 +176,8 @@ python -m news_agent --runs-dir runs render REVISION_ID --duration 90 --asset-ma
 
 长时间的研究与渲染可以交给后台 worker。任务保存在 `runs/jobs.sqlite3`，提交时可提供幂等键；worker 定期写心跳，异常退出后会重新领取超时任务。研究任务默认最多运行 1200 秒，可用 `NEWS_AGENT_RESEARCH_TIMEOUT_SECONDS` 调整；超时会记入任务错误并按 30/60/120 秒退避，最多尝试三次。每次研究尝试使用独立产物目录，已完成的 `research.json` 可在重试时复用。稿件模型每个来源最多读取前 12000 字符的完整段落，原始网页和截图仍完整保存供审阅。任务状态和错误可通过命令或已认证的 `/jobs` API 查询。
 
+worker 现在只复用与任务选题、目标时长、运行轨迹、证据库版本和稿句哈希一致的完整 `research.json`；若记录声称可审稿，还会重新检查草稿门禁。当前尝试结束时也执行相同检查，损坏或混入其他版本的产物会作为任务失败重试，不会被登记为已完成。这是任务产物级恢复；LangGraph 图内节点级断点仍待实现。
+
 ```bash
 python -m news_agent --runs-dir runs job-research "某地暴雨最新情况" --duration 90 --idempotency-key storm-20261213
 python -m news_agent --runs-dir runs job-worker

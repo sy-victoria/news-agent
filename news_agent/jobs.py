@@ -14,6 +14,50 @@ from uuid import uuid4
 from .episode import EpisodeStore
 from .production import render_revision, render_auto_imagery
 from .research import run as run_research
+from .operations_eval import script_fingerprint
+from .app import NARRATION_CHARS_PER_SECOND
+from .agent_policy import assess_gaps, draft_gate
+
+
+def reusable_research_result(root: Path, job: dict, path: Path) -> dict | None:
+    """Reuse only a complete result bound to this job and its saved revision."""
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+        payload = job["payload"]
+        if (not isinstance(record, dict) or record.get("run_mode") != "autonomous_research"
+                or record.get("topic") != payload["topic"]
+                or record.get("target_chars") != round(payload.get("duration", 90) * NARRATION_CHARS_PER_SECOND)
+                or record.get("status") not in {"awaiting_review", "short_script_needs_research",
+                                                "insufficient_evidence", "no_supported_sentences"}
+                or not isinstance(record.get("run_id"), str)
+                or not record["run_id"]):
+            return None
+        trace = path.with_name("trace.jsonl")
+        with trace.open(encoding="utf-8") as stream:
+            first = json.loads(stream.readline())
+        if first.get("run_id") != record["run_id"] or first.get("event") != "start":
+            return None
+        if any(not path.with_name(name).is_file() for name in
+               ("candidate_script.md", "candidate_verification.md", "research_policy.json")):
+            return None
+        store = EpisodeStore(root)
+        try:
+            manifest = store.manifest(record["revision_id"])
+            episode_id = manifest["revision"]["episode_id"]
+            topic = store.connection.execute("SELECT topic FROM episode WHERE id=?", (episode_id,)).fetchone()[0]
+        finally:
+            store.close()
+        if (record.get("episode_id") != episode_id or topic != payload["topic"]
+                or record.get("script_sha256") != script_fingerprint(manifest)
+                or record.get("script_sentences") != len(manifest["sentences"])
+                or record.get("script_chars") != sum(len(row["text"]) for row in manifest["sentences"])):
+            return None
+        if (record["status"] == "awaiting_review"
+                and not draft_gate(assess_gaps(topic, manifest, record["target_chars"]))):
+            return None
+        return record
+    except (OSError, ValueError, TypeError, KeyError, sqlite3.Error):
+        return None
 
 
 def utc_now() -> str:
@@ -174,7 +218,9 @@ def execute_job(root: Path, job: dict) -> dict:
         for number in range(1, job["attempts"]):
             previous = root / "attempts" / "jobs" / job["id"] / str(number) / "research.json"
             if previous.is_file():
-                return json.loads(previous.read_text(encoding="utf-8"))
+                reusable = reusable_research_result(root, job, previous)
+                if reusable is not None:
+                    return reusable
         attempt = root / "attempts" / "jobs" / job["id"] / str(job["attempts"])
         timeout = float(os.environ.get("NEWS_AGENT_RESEARCH_TIMEOUT_SECONDS", "1200"))
         if not 0 < timeout <= 7200:
@@ -187,7 +233,10 @@ def execute_job(root: Path, job: dict) -> dict:
                          source_file=Path(payload["file"]) if payload.get("file") else None,
                          episode_id=payload.get("episode_id"),
                          search_api=payload.get("search_api")), timeout=timeout))
-        return json.loads((attempt / "research.json").read_text(encoding="utf-8"))
+        completed = reusable_research_result(root, job, attempt / "research.json")
+        if completed is None:
+            raise ValueError("Research artifact is incomplete or differs from saved evidence")
+        return completed
     if job["kind"] == "render":
         store = EpisodeStore(root)
         try:

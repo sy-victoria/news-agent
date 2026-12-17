@@ -1,13 +1,82 @@
 import asyncio
+import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from news_agent.jobs import JobStore, run_once
+from news_agent.app import NARRATION_CHARS_PER_SECOND
+from news_agent.episode import EpisodeStore
+from news_agent.jobs import JobStore, execute_job, reusable_research_result, run_once
+from news_agent.operations_eval import script_fingerprint
 
 
 class JobTests(unittest.TestCase):
+    def test_research_retry_reuses_only_complete_matching_artifact(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            queue = JobStore(root)
+            try:
+                job_id = queue.submit("research", {"topic": "Earthquake update", "duration": 60})
+                job = queue.claim()
+                job["attempts"] = 2
+                first = root / "attempts" / "jobs" / job_id / "1"
+
+                def save_artifact(folder_path):
+                    folder_path.mkdir(parents=True, exist_ok=True)
+                    store = EpisodeStore(root)
+                    try:
+                        episode_id, revision_id = store.new_episode("Earthquake update")
+                        manifest = store.manifest(revision_id)
+                    finally:
+                        store.close()
+                    record = {"topic": "Earthquake update", "run_mode": "autonomous_research",
+                              "run_id": "test-run", "episode_id": episode_id, "revision_id": revision_id,
+                              "target_chars": round(60 * NARRATION_CHARS_PER_SECOND),
+                              "status": "insufficient_evidence", "script_sha256": script_fingerprint(manifest),
+                              "script_sentences": 0, "script_chars": 0}
+                    (folder_path / "trace.jsonl").write_text(
+                        json.dumps({"run_id": "test-run", "event": "start"}) + "\n", encoding="utf-8")
+                    for name in ("candidate_script.md", "candidate_verification.md", "research_policy.json"):
+                        (folder_path / name).write_text("saved", encoding="utf-8")
+                    (folder_path / "research.json").write_text(json.dumps(record), encoding="utf-8")
+                    return record
+
+                valid = save_artifact(first)
+                with patch("news_agent.jobs.run_research", side_effect=AssertionError("should reuse")):
+                    self.assertEqual(execute_job(root, job), valid)
+                unsupported_success = {**valid, "status": "awaiting_review"}
+                (first / "research.json").write_text(json.dumps(unsupported_success), encoding="utf-8")
+                self.assertIsNone(reusable_research_result(root, job, first / "research.json"))
+                tampered = {**valid, "topic": "Other story"}
+                (first / "research.json").write_text(json.dumps(tampered), encoding="utf-8")
+
+                async def rerun(_topic, output, **_kwargs):
+                    save_artifact(output)
+
+                with patch("news_agent.jobs.run_research", side_effect=rerun) as called:
+                    self.assertEqual(execute_job(root, job)["topic"], "Earthquake update")
+                    self.assertEqual(called.call_count, 1)
+            finally:
+                queue.close()
+
+    def test_worker_rejects_incomplete_research_result(self):
+        async def incomplete(_topic, output, **_kwargs):
+            output.mkdir(parents=True)
+            (output / "research.json").write_text('{"status":"awaiting_review"}', encoding="utf-8")
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            queue = JobStore(root)
+            try:
+                queue.submit("research", {"topic": "Earthquake update"})
+                with patch("news_agent.jobs.run_research", side_effect=incomplete):
+                    job = run_once(root)
+                self.assertEqual(job["status"], "queued")
+                self.assertIn("Research artifact is incomplete", job["last_error"])
+            finally:
+                queue.close()
+
     def test_idempotent_claim_retry_and_completion(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
