@@ -101,7 +101,7 @@ python -m news_agent --runs-dir runs compare-drafts REVISION_ID --output runs/co
 python -m news_agent evaluate-set --manifest cases.json --output runs/evaluation
 ```
 
-`summary.json` 汇总偏好和编辑修改时间。`comparison.json` 保存方法对应关系、模型名和证据指纹；应在评分结束后再查看。现有样本只用于流程验证，达到计划中的 30 题覆盖和盲评目标仍需要实际采集与编辑评分。
+`summary.json` 汇总偏好和编辑修改时间，另有 `holdout` 字段单独统计留出集。只有 30 例完整语料、12 例留出稿件时长可比且全部完成盲评和成对计时，并达到至少 9/12 编辑偏好及修改耗时降低 30% 时，`holdout.writing_target_met` 才为真；它仅代表写稿盲评门禁，不能证明事实和素材审核已通过。`comparison.json` 保存方法对应关系、模型名和证据指纹；应在评分结束后再查看。现有样本只用于流程验证，达到计划中的 30 题覆盖和盲评目标仍需要实际采集与编辑评分。
 
 对固定来源进行模型改动复验时，可用 `replay-captures` 从已保存的多个采集目录复制 JSON、HTML 和截图，再生成新的证据版本。它不会重新访问网页，也不会替代正式新闻调查；`replay_inputs.json` 记录输入文件及哈希，重复 URL 和缺少截图的输入会被拒绝。
 逐来源引文核查默认每次处理 4 条候选事实，可用 `NEWS_AGENT_EVIDENCE_BATCH_SIZE=1..8` 调整；每条返回引文仍须逐字存在于该来源，随后还要通过独立的引文蕴含检查。设为 1 可复现早期逐条调用方式。
