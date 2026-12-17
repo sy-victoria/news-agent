@@ -1,0 +1,154 @@
+[
+  {
+    "id": "holdout_sports_ao_men_2025",
+    "event_key": "2025-01-26_australian_open_mens_singles_final",
+    "category": "sports",
+    "proposed_split": "holdout",
+    "topic": "2025年澳网男单决赛辛纳对兹维列夫",
+    "source_urls": [
+      "https://ausopen.com/articles/news/big-serve-big-moments-how-sinner-barely-offered-zverev-look",
+      "https://www.atptour.com/en/news/sinner-zverev-australian-open-2025-final"
+    ],
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "holdout_sports_roland_garros_men_2025",
+    "event_key": "2025-06-08_roland_garros_mens_singles_final",
+    "category": "sports",
+    "proposed_split": "holdout",
+    "topic": "2025年法网男单决赛阿尔卡拉斯对辛纳",
+    "source_urls": [
+      "https://www.rolandgarros.com/en-us/article/rg2025-mens-final-sinner-alcaraz",
+      "https://www.atptour.com/en/news/alcaraz-sinner-roland-garros-2025-final-sunday"
+    ],
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "holdout_sports_wimbledon_men_2024",
+    "event_key": "2024-07-14_wimbledon_mens_singles_final",
+    "category": "sports",
+    "proposed_split": "holdout",
+    "topic": "2024年温网男单决赛阿尔卡拉斯对德约科维奇",
+    "source_urls": [
+      "https://assets.wimbledon.com/archive/draws/pdfs/draws/2024_MS_A4.pdf",
+      "https://www.atptour.com/en/news/alcaraz-djokovic-wimbledon-2024-final"
+    ],
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "holdout_sports_womens_euro_2025",
+    "event_key": "2025-07-27_uefa_womens_euro_england_spain_final",
+    "category": "sports",
+    "proposed_split": "holdout",
+    "topic": "2025年女足欧洲杯决赛英格兰对西班牙",
+    "source_urls": [
+      "https://www.uefa.com/womenseuro/news/029b-1e56a4b43051-3ec6381b01f6-1000--england-1-1-spain-aet-3-1-pens-lionesses-win-womens-euro/",
+      "https://www.englandfootball.com/england/womens-senior-team/fixtures-results/2024-25/euro-2025/england-v-spain-uefa-womens-euro-final-sunday-27-july-2025"
+    ],
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "holdout_safety_helene_2024",
+    "event_key": "2024-09-26_hurricane_helene_florida_landfall",
+    "category": "public_safety",
+    "proposed_split": "holdout",
+    "topic": "2024年飓风Helene登陆佛罗里达州",
+    "source_urls": [
+      "https://www.nhc.noaa.gov/archive/2024/al09/al092024.update.09270318.shtml",
+      "https://apnews.com/article/00de12bc76ee8e2c5188b666e78a028b"
+    ],
+    "review_note": "以 NHC 登陆时通报为固定时点；AP 实时报道只核对同一时点已确认的事实。",
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "holdout_safety_valencia_floods_2024",
+    "event_key": "2024-10-29_valencia_floods",
+    "category": "public_safety",
+    "proposed_split": "holdout",
+    "topic": "2024年西班牙瓦伦西亚洪灾及降雨",
+    "source_urls": [
+      "https://www.aemet.es/documentos/es/serviciosclimaticos/vigilancia_clima/resumenes_climat/mensuales/2024/res_mens_clim_2024_10.pdf",
+      "https://apnews.com/article/21fccd4a9eba4fada0745db0a5a0dd12"
+    ],
+    "review_note": "气象报告与灾情报道的统计对象不同，不能用降雨资料证明伤亡数字。",
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "holdout_safety_palisades_fire_2025",
+    "event_key": "2025-01-07_palisades_fire",
+    "category": "public_safety",
+    "proposed_split": "holdout",
+    "topic": "2025年洛杉矶Palisades山火",
+    "source_urls": [
+      "https://www.fire.ca.gov/incidents/2025/1/7/palisades-fire",
+      "https://apnews.com/article/c48661615061eb631784b666cddfa4ac"
+    ],
+    "review_note": "CAL FIRE 事件归档与 AP 当日快讯的面积、伤亡和日期时点应分开核对。",
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "holdout_safety_kamchatka_earthquake_2025",
+    "event_key": "2025-07-29_kamchatka_earthquake",
+    "category": "public_safety",
+    "proposed_split": "holdout",
+    "topic": "2025年堪察加半岛强震及海啸预警",
+    "source_urls": [
+      "https://www.usgs.gov/news/featured-story/usgs-releases-aftershock-forecast-m88-russian-kamchatka-peninsula-earthquake",
+      "https://www.jma.go.jp/jma/press/2508/08e/2507eq-world.pdf"
+    ],
+    "review_note": "核对 UTC 与当地时间、地震参数和日本海啸信息；后续余震预测不得写成已发生事实。",
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "holdout_statistics_temperature_2022",
+    "event_key": "2022_global_surface_temperature_annual_reports",
+    "category": "statistics",
+    "proposed_split": "holdout",
+    "topic": "2022年全球平均气温年度排名",
+    "source_urls": [
+      "https://www.nasa.gov/news-release/nasa-says-2022-fifth-warmest-year-on-record-warming-trend-continues/",
+      "https://climate.copernicus.eu/esotc/2022/globe-in-2022"
+    ],
+    "review_note": "两份报告的温度异常基线不同；仅在定义一致时交叉核查具体数值。",
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "holdout_statistics_co2_2024",
+    "event_key": "2024_global_atmospheric_co2_annual_reports",
+    "category": "statistics",
+    "proposed_split": "holdout",
+    "topic": "2024年全球大气二氧化碳浓度年度报告",
+    "source_urls": [
+      "https://public.wmo.int/resources/publication-series/greenhouse-gas-bulletin/wmo-greenhouse-gas-bulletin-no-21",
+      "https://prod-01-asg-www-climate.woc.noaa.gov/news-features/understanding-climate/climate-change-atmospheric-carbon-dioxide"
+    ],
+    "review_note": "WMO 与 NOAA 的年度平均浓度不同，不能当成精确数值互证；核对站点覆盖和计算口径。",
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "holdout_statistics_renewables_2024",
+    "event_key": "2024_global_renewable_capacity_annual_reports",
+    "category": "statistics",
+    "proposed_split": "holdout",
+    "topic": "2024年全球可再生能源装机增量报告",
+    "source_urls": [
+      "https://www.irena.org/-/media/Files/IRENA/Agency/Publication/2025/Mar/IRENA_DAT_RE_Capacity_Statistics_2025.pdf",
+      "https://www.iea.org/reports/global-energy-review-2025/key-findings"
+    ],
+    "review_note": "IRENA 约 585 GW 与 IEA 约 700 GW 不一致，须先查明净装机、估计范围和数据版本，不得当作双源证实同一值。",
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "holdout_statistics_electricity_2025",
+    "event_key": "2025_global_electricity_demand_annual_reports",
+    "category": "statistics",
+    "proposed_split": "holdout",
+    "topic": "2025年全球用电需求年度变化",
+    "source_urls": [
+      "https://www.iea.org/reports/global-energy-review-2026/electricity-demand",
+      "https://ember-energy.org/latest-insights/global-electricity-review-2026/electricity-demand-and-supply-trends/"
+    ],
+    "review_note": "两份年度估计发布时间和历史修订可能不同，固定采集日期并核对增长率与总量口径。",
+    "status": "candidate_not_captured"
+  }
+]

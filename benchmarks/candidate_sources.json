@@ -117,5 +117,31 @@
     ],
     "review_note": "IEA 初版给出 4.3%，Ember 报告给出 4.0%；它是口径冲突候选，不能把两值当作互相印证。若无法找到三条各有双源支持的事实，该案例不得入正式语料。",
     "status": "candidate_not_captured"
+  },
+  {
+    "id": "sports_paris_womens_marathon_2024",
+    "event_key": "2024-08-11_paris_olympics_womens_marathon",
+    "category": "sports",
+    "proposed_split": "development",
+    "topic": "2024年巴黎奥运会女子马拉松决赛",
+    "source_urls": [
+      "https://worldathletics.org/news/report/paris-2024-olympics-report-women-marathon",
+      "https://www.olympedia.org/results/2013904"
+    ],
+    "review_note": "世界田联报道与 Olympedia 数据页可能共同依据赛会计时；逐事实核对两站的原始出处，不能只凭域名数为独立证据。",
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "statistics_global_temperature_2020",
+    "event_key": "2020_global_surface_temperature_annual_reports",
+    "category": "statistics",
+    "proposed_split": "development",
+    "topic": "2020年全球平均气温年度报告",
+    "source_urls": [
+      "https://www.nasa.gov/news-release/2020-tied-for-warmest-year-on-record-nasa-analysis-shows/",
+      "https://climate.copernicus.eu/copernicus-2020-warmest-year-record-europe-globally-2020-ties-2016-warmest-year-recorded"
+    ],
+    "review_note": "NASA 与 Copernicus 均称 2020 年与 2016 年基本并列，但异常值使用不同基线，不能直接互证具体温差。",
+    "status": "candidate_not_captured"
   }
 ]

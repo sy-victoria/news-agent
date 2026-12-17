@@ -123,6 +123,7 @@ python -m news_agent --runs-dir runs/replay-01 replay-captures "新闻主题" \
 正式评测集先用 `audit-corpus` 盘点已有证据版本，再人工选定事件。盘点文件中 `source_review_gaps` 给出待复审的来源 ID 和原因；`freeze_ready_revisions` 只统计来源文件仍完整的候选版本。编辑查看原文与截图后，才能对每个来源执行 `source-review`，然后重新运行盘点、更新证据指纹。每例须填写唯一 `event_key`、`split`（`development` 或 `holdout`）、`category`、`revision_id`、`runs_dir`、`source_urls` 和审计得到的 `evidence_sha256`。`validate-corpus` 检查证据是否变化、事件是否重复、任意两个案例是否复用同一来源 URL；正式集要求 18 个开发案例和 12 个留出案例，并覆盖体育、公共安全、统计三类。可用 `--pilot` 先验证少量案例。
 
 `benchmarks/candidate_sources.json` 是待采集事件清单，列出的网页尚未截图审阅、双源逐事实核查或冻结，不能计入上述 30 例。来源不可访问或转载同一原始报道时，应更换来源并记录原因。
+`benchmarks/holdout_candidates.json` 单独列出 12 个拟用留出事件；在冻结前不得根据它们的成稿结果修改写稿策略。两份候选清单连同现有 7 个开发案例共覆盖 30 个不同事件，但候选数不等于合格语料数。
 来源截图审核现在会拒绝无法解码或纯色空白的图片；网页正文即使抽取成功，空白截图也不能作为已审阅来源进入冻结语料或最终批准。
 
 ```bash
