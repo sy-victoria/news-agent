@@ -9,6 +9,7 @@ import re
 import subprocess
 from pathlib import Path
 
+from .corpus import inventory
 from .jobs import JobStore
 
 
@@ -70,6 +71,7 @@ def submit_development(manifest: Path, runs_dir: Path, tag: str,
 
 
 def job_report(runs_dir: Path, tag: str) -> list[dict]:
+    revisions = {row["revision_id"]: row for row in inventory(runs_dir)}
     queue = JobStore(runs_dir)
     rows = []
     try:
@@ -78,14 +80,26 @@ def job_report(runs_dir: Path, tag: str) -> list[dict]:
             job = queue.get(record["job_id"])
             result = job.get("result") or {}
             attempt_root = runs_dir / "attempts" / "jobs" / job["id"]
-            completed_record = next((attempt_root / str(number) / "research.json"
-                                     for number in range(1, job["attempts"] + 1)
-                                     if (attempt_root / str(number) / "research.json").is_file()), None)
+            completed_record = None
+            if job["status"] == "completed" and result:
+                for number in range(1, job["attempts"] + 1):
+                    path = attempt_root / str(number) / "research.json"
+                    if not path.is_file():
+                        continue
+                    try:
+                        if json.loads(path.read_text(encoding="utf-8")) == result:
+                            completed_record = path
+                            break
+                    except (OSError, ValueError):
+                        continue
+            revision = revisions.get(result.get("revision_id"))
             rows.append({"case_id": record["case_id"], "job_id": job["id"],
                          "job_status": job["status"], "attempts": job["attempts"],
                          "draft_status": result.get("status"), "revision_id": result.get("revision_id"),
                          "last_error": job.get("last_error"),
-                         "research_result": str(completed_record) if completed_record else None})
+                         "research_result": str(completed_record) if completed_record else None,
+                         "freeze_ready": bool(revision and revision["ready_for_freeze"]),
+                         "source_review_gaps": revision["source_review_gaps"] if revision else []})
     finally:
         queue.close()
     return rows

@@ -132,6 +132,8 @@ python -m news_agent.benchmark_freeze --candidates benchmarks/candidate_sources.
 `benchmarks/holdout_candidates.json` 单独列出 12 个拟用留出事件；在冻结前不得根据它们的成稿结果修改写稿策略。两份候选清单连同现有 7 个开发案例共覆盖 30 个不同事件，但候选数不等于合格语料数。
 开发候选可用持久任务队列批量试跑。提交器只接受 `proposed_split=development` 的清单，默认用当前 Git 提交作为实验标签；重复提交同一标签和参数会返回原任务 ID。提交后的运行结果与错误可按标签盘点，盘点中的 `draft_status` 仅是候选结果，不能代替来源审阅或正式语料验收。
 
+批量盘点同时显示 `freeze_ready` 和 `source_review_gaps`。仅当任务已完成且某次尝试保存的 `research.json` 与任务最终结果完全一致，才给出 `research_result` 路径；报告中的候选状态不能替代 `benchmark_freeze` 对整个正式清单的校验。
+
 ```bash
 python -m news_agent.benchmark_jobs submit --runs-dir runs/benchmark-development --case safety_noto_earthquake_2024
 python -m news_agent --runs-dir runs/benchmark-development job-worker

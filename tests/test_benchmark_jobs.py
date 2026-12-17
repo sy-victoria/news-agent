@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from news_agent.benchmark_jobs import job_report, source_candidates, submit_development
+from news_agent.jobs import JobStore
 
 
 class BenchmarkJobTests(unittest.TestCase):
@@ -21,6 +22,22 @@ class BenchmarkJobTests(unittest.TestCase):
             report = job_report(runs, "revision1")
             self.assertEqual(report[0]["job_status"], "queued")
             self.assertIsNone(report[0]["research_result"])
+            self.assertFalse(report[0]["freeze_ready"])
+            queue = JobStore(runs)
+            try:
+                claimed = queue.claim()
+                self.assertEqual(claimed["id"], first[0]["job_id"])
+                attempt = runs / "attempts" / "jobs" / claimed["id"] / "1"
+                attempt.mkdir(parents=True)
+                artifact = attempt / "research.json"
+                artifact.write_text(json.dumps({"revision_id": "wrong"}), encoding="utf-8")
+                result = {"revision_id": "saved", "status": "awaiting_review"}
+                queue.finish(claimed["id"], result)
+                self.assertIsNone(job_report(runs, "revision1")[0]["research_result"])
+                artifact.write_text(json.dumps(result), encoding="utf-8")
+                self.assertEqual(job_report(runs, "revision1")[0]["research_result"], str(artifact))
+            finally:
+                queue.close()
             case["proposed_split"] = "holdout"
             manifest.write_text(json.dumps([case]), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Only development"):
