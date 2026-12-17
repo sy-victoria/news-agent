@@ -106,7 +106,7 @@ python -m news_agent evaluate-set --manifest cases.json --output runs/evaluation
 
 每个 `scorecard.json` 保存对应 `comparison.json` 和编辑实际阅读的 `review.md` 的 SHA-256。任一文件变化，已填写偏好的评分表会被汇总器拒绝；需要重新盲评该稿件，不能沿用旧评分。
 
-无人值守草稿另用 `evaluate-unattended` 审计。正式的 30 例清单每例增加 `research_result`，指向该次真实 `research` 或 `job-research` 生成的 `research.json`，路径相对于清单目录。审计器先验证完整的冻结语料，再核对运行模式、案例版本、选题、目标时长、稿句哈希，并根据当前证据库重新计算草稿门禁。缺记录、回放结果、短稿及任务失败均算失败；至少 27/30 例得到 `awaiting_review` 才达到该项指标。审计结果写入指定 JSON 文件；它不替代编辑对证据和素材的人工审阅。
+无人值守草稿另用 `evaluate-unattended` 审计。正式的 30 例清单每例增加 `job_id` 和 `research_result`；后者指向该次后台研究任务生成的 `research.json`，路径相对于清单目录。审计器先验证完整的冻结语料，再核对已完成任务的输入、结果、案例版本、选题、目标时长和稿句哈希，并根据当前证据库重新计算草稿门禁。缺记录、回放结果、短稿及任务失败均算失败；至少 27/30 例得到 `awaiting_review` 才达到该项指标。审计结果写入指定 JSON 文件；它不替代编辑对证据和素材的人工审阅。
 
 ```bash
 python -m news_agent evaluate-unattended --manifest benchmarks/cases.json --output runs/evaluation/unattended.json
