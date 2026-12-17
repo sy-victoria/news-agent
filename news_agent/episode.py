@@ -143,6 +143,15 @@ def validate_source_artifacts(html_path: Path, digest: str,
         raise ValueError("Source screenshot is missing")
     if screenshot_digest is not None and file_sha256(screenshot) != screenshot_digest:
         raise ValueError("Source screenshot changed after review")
+    from PIL import Image
+    try:
+        with Image.open(screenshot) as image:
+            preview = image.convert("RGB")
+            preview.thumbnail((128, 128))
+            if all(high - low < 3 for low, high in preview.getextrema()):
+                raise ValueError("Source screenshot is blank")
+    except OSError as exc:
+        raise ValueError("Source screenshot is not a valid image") from exc
     snapshot_path = html_path.with_suffix(".json")
     html_text = html_path.read_text(encoding="utf-8")
     if 'name="source-pdf-sha256"' in html_text and not snapshot_path.is_file():

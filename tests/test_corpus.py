@@ -1,13 +1,38 @@
 import tempfile
 import unittest
 from pathlib import Path
+from PIL import Image
 
 from news_agent.cli import main as cli_main
 from news_agent.corpus import inventory, validate_corpus
 from news_agent.episode import EpisodeStore, file_sha256
+from tests.image_fixture import screenshot_png
 
 
 class CorpusTests(unittest.TestCase):
+    def test_capture_review_rejects_blank_or_undecodable_screenshot(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            html = root / "source.html"
+            html.write_text("Visible source text", encoding="utf-8")
+            store = EpisodeStore(root / "runs")
+            try:
+                episode, _revision = store.new_episode("Source review")
+                source = store.add_source(episode, {
+                    "url": "https://source.example/report",
+                    "paragraphs": [{"id": "P1", "text": "Visible source text"}]},
+                    html, file_sha256(html))
+                Image.new("RGB", (16, 16), "white").save(html.with_suffix(".png"))
+                with self.assertRaisesRegex(ValueError, "screenshot is blank"):
+                    store.review_capture(source, True, "blank page")
+                html.with_suffix(".png").write_bytes(b"not a PNG")
+                with self.assertRaisesRegex(ValueError, "valid image"):
+                    store.review_capture(source, True, "invalid page")
+                html.with_suffix(".png").write_bytes(screenshot_png())
+                store.review_capture(source, True, "visible source inspected")
+            finally:
+                store.close()
+
     def test_repeated_podium_wordings_do_not_meet_three_fact_gate(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -51,7 +76,7 @@ class CorpusTests(unittest.TestCase):
                 for index in range(2):
                     snapshot = root / f"site{index}.html"
                     snapshot.write_text("甲获得金牌，乙获得银牌，比赛于8月4日举行。", encoding="utf-8")
-                    snapshot.with_suffix(".png").write_bytes(b"reviewed screenshot")
+                    snapshot.with_suffix(".png").write_bytes(screenshot_png())
                     source = store.add_source(episode, {"url": f"https://site{index}.example/report",
                         "paragraphs": [{"id": "P1", "text": "甲获得金牌，乙获得银牌，比赛于8月4日举行。"}]},
                         snapshot, file_sha256(snapshot))
@@ -81,7 +106,7 @@ class CorpusTests(unittest.TestCase):
             (root / "site0.png").write_bytes(b"altered screenshot")
             with self.assertRaisesRegex(ValueError, "Source screenshot changed"):
                 validate_corpus([case], strict=False, base_dir=root)
-            (root / "site0.png").write_bytes(b"reviewed screenshot")
+            (root / "site0.png").write_bytes(screenshot_png())
             with self.assertRaisesRegex(ValueError, "Source URLs differ"):
                 validate_corpus([{**case, "source_urls": ["https://unrelated.example/report",
                                                      case["source_urls"][0]]}],
@@ -120,7 +145,7 @@ class CorpusTests(unittest.TestCase):
                 for index in range(2):
                     snapshot = root / f"site{index}.html"
                     snapshot.write_text("甲获得金牌，乙获得银牌，比赛于8月4日举行。", encoding="utf-8")
-                    snapshot.with_suffix(".png").write_bytes(b"reviewed screenshot")
+                    snapshot.with_suffix(".png").write_bytes(screenshot_png())
                     source_ids.append(store.add_source(episode, {
                         "url": f"https://site{index}.example/report",
                         "paragraphs": [{"id": "P1", "text": "甲获得金牌，乙获得银牌，比赛于8月4日举行。"}]},

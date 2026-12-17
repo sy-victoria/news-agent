@@ -13,9 +13,10 @@ from news_agent.delivery import verification_markdown
 from news_agent.prepare import prepare_episode
 from news_agent.replay import stage_captures
 from news_agent.research_tools import capture_pdf_response, validate_pdf_capture
+from tests.image_fixture import screenshot_png
 
 
-PNG = b"\x89PNG\r\n\x1a\nfixture"
+PNG = screenshot_png()
 
 
 def saved_pdf_capture(root: Path) -> tuple[dict, Path]:

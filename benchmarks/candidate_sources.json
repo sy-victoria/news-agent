@@ -26,6 +26,21 @@
     "status": "candidate_not_captured"
   },
   {
+    "id": "safety_hualien_earthquake_2024",
+    "event_key": "2024-04-03_hualien_taiwan_earthquake",
+    "category": "public_safety",
+    "proposed_split": "development",
+    "topic": "2024年台湾花莲地震及震情通报",
+    "source_urls": [
+      "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us7000m9g4&format=geojson",
+      "https://www.cwa.gov.tw/Data/service/Newsbb/CH/Newsbb_20240403225329.pdf",
+      "https://www.guycarp.com/insights/2024/04/Hualien_Taiwan_EQ_2024-04-03.html"
+    ],
+    "local_capture_dir": "runs/hualien-evidence",
+    "review_note": "本地 USGS 结构化摘要和 Guy Carpenter 正文的截图可读；GDACS 截图是空白，mnd.gov.tw 缓存是访问被拦截页面，均须排除。中央气象署 PDF 尚未采集；USGS 7.4 与气象署 7.2 属不同震级口径，不能交叉核实同一数值。Guy Carpenter 转引 USGS/CWA，不可仅按域名视为独立来源。",
+    "status": "partial_captures_need_review"
+  },
+  {
     "id": "safety_hurricane_milton_2024",
     "event_key": "2024-10-09_hurricane_milton_florida_landfall",
     "category": "public_safety",

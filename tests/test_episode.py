@@ -10,6 +10,7 @@ from unittest.mock import patch
 from news_agent.episode import EpisodeStore
 from news_agent.delivery import export_revision
 from news_agent.production import render_revision
+from tests.image_fixture import screenshot_png
 
 
 class EpisodeTests(unittest.TestCase):
@@ -117,7 +118,7 @@ class EpisodeTests(unittest.TestCase):
                 episode_id, revision_id = store.new_episode("暴雨进展")
                 for index in range(2):
                     (Path(folder) / f"{index}.html").write_bytes(f"source-{index}".encode())
-                    (Path(folder) / f"{index}.png").write_bytes(b"png")
+                    (Path(folder) / f"{index}.png").write_bytes(screenshot_png())
                 source_ids = [store.add_source(episode_id, {
                     "url": f"https://example.org/{index}",
                     "paragraphs": [{"id": "P1", "text": "截至十点，安置点已经开放。"}]},
