@@ -79,6 +79,7 @@ python -m news_agent --runs-dir runs refresh-evidence REVISION_ID --captures fre
 `research` 输出 `episode_id` 和 `revision_id`。`--episode-id` 为既有事件创建新调查版本，旧来源只作为搜索线索，必须重新采集核查。`fork` 为已经保存的稿件和证据创建一个新制作版本；`refresh-evidence` 要求每条被引段落在新 HTML 快照中完全一致，任何变化都会拒绝沿用旧证据。新版本的句子、截图和证据出处仍需重新审核，且来源时效规则照常生效。每次调查写入独立的 `runs/attempts/<id>`，其中 `candidate_script.md` 标注为不可发布草稿，`candidate_verification.md` 保留冲突和未核实事项。证据库位于 `runs/episodes.sqlite3`，版本产物位于 `runs/<episode_id>/revisions/<revision_id>`。配音当前使用 Edge TTS 神经语音服务；如果实际音频不在 60–180 秒之间，渲染会失败，需要调整稿件后重新渲染。
 
 每次研究尝试另存 `trace.jsonl`，以同一个 `run_id` 记录来源采集、研究图、成稿、补查和模型 API 请求的开始、结束、耗时与错误类型；模型服务提供 token 用量时一并记录。轨迹不保存密钥、提示词或网页正文，可按阶段定位失败。当前轨迹用于诊断，尚未实现 LangGraph 节点级断点恢复。
+同一目录的 `run_config.json` 用版本化结构记录选题和输入文件哈希、模型别名、检索方式、研究预算及关键策略文件的 SHA-256；`research.json` 引用其配置指纹。配置记录不保存 API 密钥、服务 URL、原稿正文或来源 URL，可用于比较实验条件，但不能代替对模型服务实际版本的固定。
 
 Web 工作台需要设置 `NEWS_AGENT_REVIEW_USER` 与 `NEWS_AGENT_REVIEW_PASSWORD`。打开 `/` 可输入新闻主题、来源链接、时长和风格，查看任务状态；调查完成后进入逐句证据审阅页，并从该页提交视频渲染任务。后台 worker 要单独运行：
 

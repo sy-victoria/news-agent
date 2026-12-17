@@ -1,4 +1,5 @@
 import asyncio
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -38,6 +39,9 @@ class ResearchTests(unittest.TestCase):
             self.assertIn("https://example.org/old", prompt)
             self.assertIn("not current evidence; recapture", prompt)
             self.assertTrue((output / "research.json").is_file())
+            saved_result = json.loads((output / "research.json").read_text(encoding="utf-8"))
+            saved_config = json.loads((output / "run_config.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved_result["config_sha256"], saved_config["config_sha256"])
             self.assertIn("不可发布", (output / "candidate_script.md").read_text(encoding="utf-8"))
             self.assertIn("未核实的信息", (output / "candidate_verification.md").read_text(encoding="utf-8"))
 

@@ -18,6 +18,7 @@ from .delivery import script_markdown, verification_markdown
 from .episode import EpisodeStore
 from .prepare import prepare_episode
 from .research_tools import capture_directory, capture_user_file, extract_article
+from .run_spec import research_run_spec
 from .telemetry import current_run_id, phase, record, trace_run
 from .tool_policy import register_source_leads, source_lead_policy
 
@@ -48,6 +49,11 @@ async def _run(topic: str, output: Path, *, store_root: Path | None = None,
         raise ValueError("Only RSS or Tavily search is supported for auditable news research")
     if search_api == "tavily" and not os.environ.get("TAVILY_API_KEY"):
         raise RuntimeError("TAVILY_API_KEY is required for Tavily search")
+    run_spec = research_run_spec(topic, style=style, duration=duration,
+                                 search_api=search_api, source_urls=source_urls or [],
+                                 source_file=source_file)
+    (output / "run_config.json").write_text(json.dumps(run_spec, ensure_ascii=False, indent=2),
+                                             encoding="utf-8")
     model = os.environ.get("NEWS_AGENT_RESEARCH_MODEL")
     configurable = {"allow_clarification": False, "search_api": search_api,
                     "max_researcher_iterations": 3, "max_react_tool_calls": 8}
@@ -163,6 +169,7 @@ async def _run(topic: str, output: Path, *, store_root: Path | None = None,
     (output / "research.json").write_text(
         json.dumps({"topic": topic, "run_mode": "autonomous_research",
                     "run_id": current_run_id(),
+                    "config_sha256": run_spec["config_sha256"],
                     "script_sha256": script_fingerprint(manifest),
                     "brief": result.get("research_brief"),
                     "notes": result.get("notes", []), "report": result.get("final_report"),

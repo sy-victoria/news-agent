@@ -17,6 +17,7 @@ from .research import run as run_research
 from .operations_eval import script_fingerprint
 from .app import NARRATION_CHARS_PER_SECOND
 from .agent_policy import assess_gaps, draft_gate
+from .run_spec import verify_run_spec
 
 
 def reusable_research_result(root: Path, job: dict, path: Path) -> dict | None:
@@ -40,6 +41,10 @@ def reusable_research_result(root: Path, job: dict, path: Path) -> dict | None:
                 or events[-1].get("run_id") != record["run_id"]
                 or events[-1].get("phase") != "run" or events[-1].get("event") != "finish"):
             return None
+        if "config_sha256" in record:
+            saved_config = json.loads(path.with_name("run_config.json").read_text(encoding="utf-8"))
+            if not verify_run_spec(saved_config) or saved_config["config_sha256"] != record["config_sha256"]:
+                return None
         if any(not path.with_name(name).is_file() for name in
                ("candidate_script.md", "candidate_verification.md", "research_policy.json")):
             return None
