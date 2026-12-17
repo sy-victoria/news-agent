@@ -76,5 +76,31 @@
     ],
     "review_note": "第二来源为实时报道，采集前检查正文可访问性；核对决赛日期、加时比分和进球者。",
     "status": "candidate_not_captured"
+  },
+  {
+    "id": "statistics_global_temperature_2025",
+    "event_key": "2025_global_surface_temperature_annual_reports",
+    "category": "statistics",
+    "proposed_split": "development",
+    "topic": "2025年全球平均气温年度报告",
+    "source_urls": [
+      "https://climate.copernicus.eu/copernicus-2025-was-third-hottest-year-record",
+      "https://berkeleyearth.org/global-temperature-report-for-2025/"
+    ],
+    "review_note": "两家机构均发布独立年度分析；逐项核对排名、基线、温度异常值和发布时点，不合并不同基线下的数值。",
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "statistics_global_electricity_2024",
+    "event_key": "2024_global_electricity_demand_annual_estimates",
+    "category": "statistics",
+    "proposed_split": "development",
+    "topic": "2024年全球用电需求年度变化及统计口径",
+    "source_urls": [
+      "https://www.iea.org/reports/global-energy-review-2025/electricity",
+      "https://ember-energy.org/app/uploads/2025/04/Report-Global-Electricity-Review-2025.pdf"
+    ],
+    "review_note": "IEA 初版给出 4.3%，Ember 报告给出 4.0%；它是口径冲突候选，不能把两值当作互相印证。若无法找到三条各有双源支持的事实，该案例不得入正式语料。",
+    "status": "candidate_not_captured"
   }
 ]
