@@ -34,7 +34,8 @@ class CliTests(unittest.TestCase):
                  "claims": [{"statement": "背景事实", "status": "verified"}]},
                 {"sentences": [{"text": "已核实。" * 60}],
                  "claims": [{"statement": "背景事实", "status": "verified"},
-                            {"statement": "新增事实", "status": "verified"}]},
+                            {"statement": "新增事实", "status": "verified"},
+                            {"statement": "后续进展", "status": "verified"}]},
             ]
             with patch("news_agent.research.deep_researcher.ainvoke", side_effect=graph):
                 with patch("news_agent.research.prepare_episode", side_effect=prepare):

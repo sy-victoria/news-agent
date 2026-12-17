@@ -47,10 +47,12 @@ def verification_markdown(manifest: dict) -> str:
             lines += [f"### {claim['statement']}", "",
                       f"状态：{claim['status']}；可信度：{claim['confidence']}；理由：{claim['reasoning']}", ""]
             for item in claim["evidence"]:
+                page = (f"；PDF第{item['pdf_page']}页；页截图：{item['pdf_page_image']}"
+                        if item.get("pdf_page") else "")
                 lines.append(f"- {item['stance']} {item['source_id'][:8]}/{item['passage_id']}；"
                              f"原始渠道：{item['origin']}；摘录：“{item['quote']}”；"
                              f"发布：{item['published_at'] or '未标明'}；采集：{item['captured_at']}；"
-                             f"来源：{item['url']}")
+                             f"来源：{item['url']}{page}")
             lines.append("")
     return "\n".join(lines) + "\n"
 

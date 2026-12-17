@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from news_agent.episode import EpisodeStore
+from news_agent.delivery import verification_markdown
 from news_agent.prepare import prepare_episode
 from news_agent.replay import stage_captures
 from news_agent.research_tools import validate_pdf_capture
@@ -19,7 +20,9 @@ def saved_pdf_capture(root: Path) -> tuple[dict, Path]:
     url = "https://agency.example/report.pdf"
     pdf = b"%PDF-1.4\noriginal report fixture"
     digest = hashlib.sha256(pdf).hexdigest()
-    html = (f'<html><head><meta name="source-pdf-sha256" content="{digest}"></head>'
+    page_digest = hashlib.sha256(PNG + PNG).hexdigest()
+    html = (f'<html><head><meta name="source-pdf-sha256" content="{digest}">'
+            f'<meta name="source-pdf-pages-sha256" content="{page_digest}"></head>'
             '<body><article data-derived-from="pdf"><p data-page="1">'
             'The bridge collapsed on March 26, 2024.</p></article></body></html>')
     source_id = hashlib.sha256((url + html).encode()).hexdigest()[:16]
@@ -30,7 +33,7 @@ def saved_pdf_capture(root: Path) -> tuple[dict, Path]:
     second = root / f"{source_id}-page-002.png"
     second.write_bytes(PNG)
     snapshot = {"id": source_id, "url": url, "method": "pdf",
-                "pdf_sha256": digest, "pdf_pages": 2,
+                "pdf_sha256": digest, "pdf_pages_sha256": page_digest, "pdf_pages": 2,
                 "page_images": [f"{source_id}.png", second.name],
                 "paragraphs": [{"id": "P1-1", "text": "The bridge collapsed on March 26, 2024.", "page": 1}]}
     path.with_suffix(".json").write_text(json.dumps(snapshot), encoding="utf-8")
@@ -38,6 +41,28 @@ def saved_pdf_capture(root: Path) -> tuple[dict, Path]:
 
 
 class PdfCaptureTests(unittest.TestCase):
+    def test_manifest_links_quote_to_pdf_page_and_render(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            snapshot, html_path = saved_pdf_capture(root)
+            store = EpisodeStore(root / "runs")
+            try:
+                episode_id, revision_id = store.new_episode("bridge")
+                source_id = store.add_source(episode_id, snapshot, html_path,
+                                             hashlib.sha256(html_path.read_bytes()).hexdigest())
+                store.add_claim(revision_id, "The bridge collapsed", [{
+                    "source_id": source_id, "passage_id": "P1-1",
+                    "quote": "The bridge collapsed on March 26, 2024.",
+                    "stance": "supports", "origin": "agency.example"}], "fixture")
+                manifest = store.manifest(revision_id)
+                evidence = manifest["claims"][0]["evidence"][0]
+                self.assertEqual(evidence["pdf_page"], 1)
+                self.assertEqual(evidence["pdf_sha256"], snapshot["pdf_sha256"])
+                self.assertEqual(evidence["pdf_page_image"], str(html_path.with_suffix(".png")))
+                self.assertIn("PDF第1页", verification_markdown(manifest))
+            finally:
+                store.close()
+
     def test_replay_preserves_original_pdf_and_page_images(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -74,6 +99,19 @@ class PdfCaptureTests(unittest.TestCase):
                     store.review_capture(source_id, True, "reviewed")
             finally:
                 store.close()
+
+    def test_changed_page_image_or_text_blocks_replay(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            snapshot, html_path = saved_pdf_capture(root)
+            second = root / snapshot["page_images"][1]
+            second.write_bytes(PNG + b"changed")
+            with self.assertRaisesRegex(ValueError, "screenshot changed"):
+                validate_pdf_capture(snapshot, html_path)
+            second.write_bytes(PNG)
+            snapshot["paragraphs"][0]["text"] = "An invented claim."
+            with self.assertRaisesRegex(ValueError, "paragraphs differ"):
+                validate_pdf_capture(snapshot, html_path)
 
 
 if __name__ == "__main__":

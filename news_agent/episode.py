@@ -124,6 +124,22 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def validate_source_artifacts(html_path: Path, digest: str) -> None:
+    """Recheck saved source files at review and final approval."""
+    if not html_path.is_file() or file_sha256(html_path) != digest:
+        raise ValueError("Source HTML is missing or changed")
+    screenshot = html_path.with_suffix(".png")
+    if not screenshot.is_file() or screenshot.stat().st_size == 0:
+        raise ValueError("Source screenshot is missing")
+    snapshot_path = html_path.with_suffix(".json")
+    html_text = html_path.read_text(encoding="utf-8")
+    if 'name="source-pdf-sha256"' in html_text and not snapshot_path.is_file():
+        raise ValueError("PDF capture metadata is missing")
+    if snapshot_path.is_file():
+        from .research_tools import validate_pdf_capture
+        validate_pdf_capture(json.loads(snapshot_path.read_text(encoding="utf-8")), html_path)
+
+
 def validate_narration(path: Path, texts: list[str]) -> dict:
     """Verify that saved model audio and timed tracks match the approved script."""
     if not path.is_file():
@@ -324,18 +340,7 @@ class EpisodeStore:
         if source is None:
             raise ValueError("Unknown source")
         if approved:
-            html_path = Path(source["snapshot_path"])
-            screenshot_path = html_path.with_suffix(".png")
-            if not html_path.is_file() or hashlib.sha256(html_path.read_bytes()).hexdigest() != source["snapshot_hash"]:
-                raise ValueError("Source HTML is missing or changed")
-            if not screenshot_path.is_file() or screenshot_path.stat().st_size == 0:
-                raise ValueError("Source screenshot is missing")
-            snapshot_path = html_path.with_suffix(".json")
-            if 'name="source-pdf-sha256"' in html_path.read_text(encoding="utf-8") and not snapshot_path.is_file():
-                raise ValueError("PDF capture metadata is missing")
-            if snapshot_path.is_file():
-                from .research_tools import validate_pdf_capture
-                validate_pdf_capture(json.loads(snapshot_path.read_text(encoding="utf-8")), html_path)
+            validate_source_artifacts(Path(source["snapshot_path"]), source["snapshot_hash"])
         with self.connection:
             self.connection.execute("UPDATE source SET capture_review=?, review_note=? WHERE id=?",
                                     ("approved" if approved else "rejected", note, source_id))
@@ -595,6 +600,13 @@ class EpisodeStore:
             WHERE sentence.revision_id=? AND source.capture_review!='approved' LIMIT 1""", (revision_id,)).fetchone()
         if unreviewed:
             raise ValueError("Every cited source must pass capture review")
+        cited_sources = self.connection.execute("""SELECT DISTINCT source.snapshot_path, source.snapshot_hash
+            FROM source JOIN evidence ON evidence.source_id=source.id
+            JOIN sentence_claim ON sentence_claim.claim_id=evidence.claim_id
+            JOIN sentence ON sentence.id=sentence_claim.sentence_id
+            WHERE sentence.revision_id=?""", (revision_id,)).fetchall()
+        for source in cited_sources:
+            validate_source_artifacts(Path(source["snapshot_path"]), source["snapshot_hash"])
         pending_origin = self.connection.execute("""SELECT 1 FROM evidence
             JOIN sentence_claim ON evidence.claim_id=sentence_claim.claim_id
             JOIN sentence ON sentence.id=sentence_claim.sentence_id
@@ -639,11 +651,33 @@ class EpisodeStore:
         sentences = self.connection.execute("SELECT * FROM sentence WHERE revision_id=? ORDER BY position", (revision_id,)).fetchall()
         result = {"revision": dict(revision), "sentences": [], "claims": []}
         all_claims = self.connection.execute("SELECT * FROM claim WHERE revision_id=? ORDER BY rowid", (revision_id,)).fetchall()
+        pdf_sources = {}
         for claim in all_claims:
             evidence = self.connection.execute("""SELECT evidence.*, source.url, source.publisher,
-                source.published_at, source.captured_at, source.snapshot_hash, source.capture_review FROM evidence JOIN source
+                source.published_at, source.captured_at, source.snapshot_path,
+                source.snapshot_hash, source.capture_review FROM evidence JOIN source
                 ON source.id=evidence.source_id WHERE evidence.claim_id=?""", (claim["id"],)).fetchall()
-            result["claims"].append({**dict(claim), "evidence": [dict(item) for item in evidence]})
+            records = []
+            for item in evidence:
+                record = dict(item)
+                source_id = record["source_id"]
+                if source_id not in pdf_sources:
+                    saved = Path(record["snapshot_path"]).with_suffix(".json")
+                    snapshot = json.loads(saved.read_text(encoding="utf-8")) if saved.is_file() else {}
+                    pdf_sources[source_id] = snapshot if snapshot.get("method") == "pdf" else None
+                snapshot = pdf_sources[source_id]
+                if snapshot:
+                    paragraph = next((part for part in snapshot["paragraphs"]
+                                      if part["id"] == record["passage_id"]), None)
+                    if paragraph:
+                        page = paragraph["page"]
+                        record.update(pdf_page=page,
+                                      pdf_path=str(Path(record["snapshot_path"]).with_suffix(".pdf")),
+                                      pdf_sha256=snapshot["pdf_sha256"],
+                                      pdf_page_image=str(Path(record["snapshot_path"]).parent /
+                                                         snapshot["page_images"][page - 1]))
+                records.append(record)
+            result["claims"].append({**dict(claim), "evidence": records})
         claims_by_id = {claim["id"]: claim for claim in result["claims"]}
         for sentence in sentences:
             claim_ids = self.connection.execute("SELECT claim_id FROM sentence_claim WHERE sentence_id=?",

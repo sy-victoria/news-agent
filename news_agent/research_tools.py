@@ -366,7 +366,9 @@ def capture_pdf_response(response: requests.Response, requested_url: str) -> dic
     if sum(len(item["text"]) for item in paragraphs) < 80:
         raise ValueError("PDF has no substantive extractable text; OCR review is required")
     pdf_hash = hashlib.sha256(pdf_bytes).hexdigest()
+    page_hash = hashlib.sha256(b"".join(rendered)).hexdigest()
     html = ("<html><head><meta name=\"source-pdf-sha256\" content=\"" + pdf_hash +
+            "\"><meta name=\"source-pdf-pages-sha256\" content=\"" + page_hash +
             "\"></head><body><article data-derived-from=\"pdf\">" +
             "".join(f'<p data-page="{item["page"]}">{html_module.escape(item["text"])}</p>'
                     for item in paragraphs) + "</article></body></html>")
@@ -383,7 +385,8 @@ def capture_pdf_response(response: requests.Response, requested_url: str) -> dic
                 "title": Path(urlparse(final_url).path).name or "PDF report",
                 "publisher": urlparse(final_url).hostname, "published": None,
                 "retrieved": datetime.now(timezone.utc).isoformat(), "method": "pdf",
-                "pdf_sha256": pdf_hash, "pdf_pages": pages, "page_images": page_images,
+                "pdf_sha256": pdf_hash, "pdf_pages_sha256": page_hash,
+                "pdf_pages": pages, "page_images": page_images,
                 "paragraphs": paragraphs}
     (root / f"{source_id}.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
     return snapshot
@@ -398,14 +401,17 @@ def validate_pdf_capture(snapshot: dict, html_path: Path) -> list[Path]:
         return []
     source_id = snapshot.get("id")
     digest = snapshot.get("pdf_sha256")
+    page_digest = snapshot.get("pdf_pages_sha256")
     pages = snapshot.get("pdf_pages")
     if (not isinstance(source_id, str) or not re.fullmatch(r"[0-9a-f]{16}", source_id)
             or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+            or not isinstance(page_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", page_digest)
             or not isinstance(pages, int) or not 1 <= pages <= 40):
         raise ValueError("PDF capture metadata is invalid")
     pdf_path = html_path.with_suffix(".pdf")
     if (not pdf_path.is_file() or hashlib.sha256(pdf_path.read_bytes()).hexdigest() != digest
-            or f'name="source-pdf-sha256" content="{digest}"' not in html_text):
+            or f'name="source-pdf-sha256" content="{digest}"' not in html_text
+            or f'name="source-pdf-pages-sha256" content="{page_digest}"' not in html_text):
         raise ValueError("Original PDF is missing or changed")
     names = [f"{source_id}.png"] + [f"{source_id}-page-{number:03d}.png"
                                           for number in range(2, pages + 1)]
@@ -415,6 +421,14 @@ def validate_pdf_capture(snapshot: dict, html_path: Path) -> list[Path]:
     if any(not image.is_file() or not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
            for image in images):
         raise ValueError("PDF page screenshot is missing or invalid")
+    if hashlib.sha256(b"".join(image.read_bytes() for image in images)).hexdigest() != page_digest:
+        raise ValueError("PDF page screenshot changed after capture")
+    article = BeautifulSoup(html_text, "html.parser").select_one('article[data-derived-from="pdf"]')
+    html_paragraphs = (article.select("p[data-page]") if article else [])
+    expected = [(item.get("text"), str(item.get("page"))) for item in snapshot.get("paragraphs", [])]
+    actual = [(item.get_text(), item.get("data-page")) for item in html_paragraphs]
+    if expected != actual:
+        raise ValueError("PDF extracted paragraphs differ from saved derivative")
     return [pdf_path, *images[1:]]
 
 
