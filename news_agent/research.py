@@ -19,6 +19,7 @@ from .episode import EpisodeStore
 from .prepare import prepare_episode
 from .research_tools import capture_directory, capture_user_file, extract_article
 from .telemetry import current_run_id, phase, record, trace_run
+from .tool_policy import source_lead_policy
 
 
 def captured_urls(folder: Path) -> set[str]:
@@ -32,7 +33,7 @@ async def run(topic: str, output: Path, *, store_root: Path | None = None,
     if output.exists() and any(output.iterdir()):
         raise FileExistsError(f"Research output must be empty: {output}")
     output.mkdir(parents=True, exist_ok=True)
-    with trace_run(output / "trace.jsonl"):
+    with trace_run(output / "trace.jsonl"), source_lead_policy(source_urls or []):
         return await _run(topic, output, store_root=store_root, style=style, duration=duration,
                           search_api=search_api, research_prompt=research_prompt,
                           source_file=source_file, episode_id=episode_id, source_urls=source_urls)

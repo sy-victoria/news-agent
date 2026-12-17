@@ -74,6 +74,8 @@ async def tavily_search(
             url = result['url']
             if url not in unique_results:
                 unique_results[url] = {**result, "query": response['query']}
+    from news_agent.tool_policy import register_source_leads
+    register_source_leads(unique_results)
     
     # Step 3: Set up the summarization model with configuration
     configurable = Configuration.from_runnable_config(config)

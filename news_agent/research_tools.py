@@ -23,6 +23,7 @@ import requests
 import trafilatura
 from bs4 import BeautifulSoup, UnicodeDammit
 from langchain_core.tools import tool
+from .tool_policy import register_source_leads, require_source_lead
 
 DISMISS_LABELS = ["关闭", "拒绝", "稍后再说", "展开全文", "Close", "Reject"]
 
@@ -112,6 +113,7 @@ def news_search(query: str, max_results: int = 10) -> str:
             break
     if not results and errors:
         raise RuntimeError("RSS search failed: " + "; ".join(errors))
+    register_source_leads(item["url"] for item in results[:limit])
     return json.dumps({"query": query, "candidates_only": True, "results": results[:limit],
                        "errors": errors}, ensure_ascii=False)
 
@@ -595,6 +597,7 @@ def navigate_selenium(driver, url: str) -> None:
 @tool
 def capture_source(url: str) -> str:
     """Fetch a news article and preserve its HTML and numbered evidence passages."""
+    require_source_lead(url)
     snapshot = extract_article(url)
     return json.dumps({"source_id": snapshot["id"], "title": snapshot["title"],
                        "url": snapshot["url"], "published": snapshot["published"],

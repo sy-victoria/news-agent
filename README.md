@@ -29,6 +29,8 @@ python -m unittest discover -s tests -v
 
 网页采集会在正文提取前移除广告、订阅弹窗、Cookie 横幅和隐藏节点，再优先选择明确标记的正文区域；原始 HTML 和截图仍完整保存供编辑核对。访问挑战页直接拒收，抽取文本和截图都须单独审阅，不能把弹窗文字或反爬提示当作新闻事实。
 
+自动研究期间，`capture_source` 只接受用户明确提供、公开 RSS 搜索或 Tavily 搜索实际返回的精确 URL；模型临时拼出的其他地址（包括附加查询参数）会被拒绝。每次任务使用独立的来源许可集合，并继续执行公网地址检查。此限制针对自动网页抓取工具；检索查询、可选 MCP 工具和模型提供商原生检索仍需分别做权限与提示注入测试，不能据此宣称已消除所有提示注入风险。
+
 ```bash
 NEWS_AGENT_BROWSER=selenium NEWS_AGENT_FIREFOX_BINARY=/path/to/firefox NEWS_AGENT_GECKODRIVER=/path/to/geckodriver python -m unittest discover -s tests -v
 ```
