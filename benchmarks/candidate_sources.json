@@ -1,0 +1,80 @@
+[
+  {
+    "id": "safety_noto_earthquake_2024",
+    "event_key": "2024-01-01_noto_peninsula_earthquake",
+    "category": "public_safety",
+    "proposed_split": "development",
+    "topic": "2024年日本能登半岛地震及官方观测",
+    "source_urls": [
+      "https://www.usgs.gov/news/featured-story/new-years-day-m75-earthquake-shakes-japans-west-coast",
+      "https://www.jma.go.jp/jma/press/2401/02c/202401021015.html"
+    ],
+    "review_note": "USGS 与日本气象厅使用不同震级表示和报告时点；须核对震级、当地时间、伤亡统计口径，不能把 7.5 与 7.6 自动视为同一数值。",
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "safety_baltimore_bridge_2024",
+    "event_key": "2024-03-26_francis_scott_key_bridge_collapse",
+    "category": "public_safety",
+    "proposed_split": "development",
+    "topic": "2024年巴尔的摩大桥坍塌及调查进展",
+    "source_urls": [
+      "https://www.ntsb.gov/investigations/Documents/DCA24MM031_PreliminaryReport%203.pdf",
+      "https://www.news.uscg.mil/Press-Releases/Article/3718320/coast-guard-multiple-partner-agencies-responding-to-francis-scott-key-bridge-co/"
+    ],
+    "review_note": "NTSB 初步报告与海岸警卫队当日通报时点不同；只交叉使用两份原文都支持的事实，不把后续调查结论倒填为当日已知。",
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "safety_hurricane_milton_2024",
+    "event_key": "2024-10-09_hurricane_milton_florida_landfall",
+    "category": "public_safety",
+    "proposed_split": "development",
+    "topic": "2024年飓风Milton登陆佛罗里达州",
+    "source_urls": [
+      "https://www.nhc.noaa.gov/archive/2024/al14/al142024.public.020.shtml?text=",
+      "https://apnews.com/article/1890f1707d34cec716e5e140391bbdd6"
+    ],
+    "review_note": "逐项核对登陆地点、时间和级别；AP 实时更新与 NHC 通报的截止时点可能不同。",
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "sports_euro_final_2024",
+    "event_key": "2024-07-14_uefa_euro_spain_england_final",
+    "category": "sports",
+    "proposed_split": "development",
+    "topic": "2024年欧洲杯决赛西班牙对英格兰",
+    "source_urls": [
+      "https://www.uefa.com/uefaeuro/history/news/028f-1b5e5c2b7b67-d5faab9be20b-1000--euro-2024-final-spain-2-1-england-late-oyarzabal-winner-earns-la-roja-reco/",
+      "https://www.englandfootball.com/england/mens-senior-team/fixtures-results/2023-24/EURO-2024/spain-england-uefa-euro-2024-final-sunday-14-july"
+    ],
+    "review_note": "赛会报道与英格兰足总赛报是不同发布方；核对比分、进球者、比赛阶段和时间。",
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "sports_ao_womens_final_2024",
+    "event_key": "2024-01-27_australian_open_womens_singles_final",
+    "category": "sports",
+    "proposed_split": "development",
+    "topic": "2024年澳网女单决赛萨巴伦卡对郑钦文",
+    "source_urls": [
+      "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+      "https://ausopen.com/articles/news/sabalenka-v-zheng-how-ao-2024-womens-final-was-decided"
+    ],
+    "review_note": "WTA 与澳网赛会分别发布；核对盘分、赛程和统计来源，不以同源转载充当第二证据。",
+    "status": "candidate_not_captured"
+  },
+  {
+    "id": "sports_copa_america_final_2024",
+    "event_key": "2024-07-14_copa_america_argentina_colombia_final",
+    "category": "sports",
+    "proposed_split": "development",
+    "topic": "2024年美洲杯决赛阿根廷对哥伦比亚",
+    "source_urls": [
+      "https://copaamerica.com/es/novedades/argentina-campeon-colombia-copa-america-lautaro-martinez",
+      "https://elpais.com/deportes/copa-america-futbol/2024-07-15/argentina-colombia-en-vivo.html"
+    ],
+    "review_note": "第二来源为实时报道，采集前检查正文可访问性；核对决赛日期、加时比分和进球者。",
+    "status": "candidate_not_captured"
+  }
+]
