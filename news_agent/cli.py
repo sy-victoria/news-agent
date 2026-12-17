@@ -215,12 +215,24 @@ def main(argv: list[str] | None = None) -> int:
         if arguments.output.exists() and any(arguments.output.iterdir()):
             parser().error("Collection output must be empty")
         arguments.output.mkdir(parents=True, exist_ok=True)
+        results = []
         with capture_directory(arguments.output):
-            snapshots = [extract_article(url) for url in arguments.url]
-        print(json.dumps([{"id": item["id"], "url": item["url"],
-                           "passages": len(item["paragraphs"]), "method": item["method"]}
-                          for item in snapshots], ensure_ascii=False))
-        return 0
+            for url in dict.fromkeys(arguments.url):
+                try:
+                    item = extract_article(url)
+                except Exception as exc:
+                    results.append({"url": url, "status": "failed", "error": type(exc).__name__,
+                                    "detail": str(exc)})
+                else:
+                    results.append({"id": item["id"], "url": item["url"], "status": "captured",
+                                    "passages": len(item["paragraphs"]), "method": item["method"]})
+                journal = arguments.output / "_collection" / "results.json"
+                journal.parent.mkdir(exist_ok=True)
+                pending = journal.with_suffix(".json.tmp")
+                pending.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+                pending.replace(journal)
+        print(json.dumps(results, ensure_ascii=False))
+        return 1 if any(item["status"] == "failed" for item in results) else 0
     if arguments.command == "research":
         if not (arguments.topic or arguments.url or arguments.file or arguments.episode_id):
             parser().error("Provide a topic, --url, --file or --episode-id")

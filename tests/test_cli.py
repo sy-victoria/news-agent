@@ -111,6 +111,26 @@ class CliTests(unittest.TestCase):
             self.assertIn("saved", output.getvalue())
             self.assertTrue(output_dir.is_dir())
 
+    def test_collect_records_each_source_and_continues_after_failure(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output_dir = Path(folder) / "captures"
+            def capture(url):
+                if url.endswith("blocked"):
+                    raise ValueError("access challenge")
+                return {"id": "saved", "url": url, "paragraphs": [{"id": "P1"}], "method": "http"}
+            with patch("news_agent.cli.extract_article", side_effect=capture) as source:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    result = main(["collect", "--url", "https://example.org/blocked",
+                                   "--url", "https://other.example/report",
+                                   "--url", "https://other.example/report",
+                                   "--output", str(output_dir)])
+            self.assertEqual(result, 1)
+            self.assertEqual(source.call_count, 2)
+            journal = json.loads((output_dir / "_collection" / "results.json").read_text(encoding="utf-8"))
+            self.assertEqual([item["status"] for item in journal], ["failed", "captured"])
+            self.assertEqual(journal[0]["detail"], "access challenge")
+            self.assertEqual(journal[1]["id"], "saved")
+
     def test_research_uses_versioned_workflow_and_keeps_topic_separate(self):
         async def fake_research(topic, output, **options):
             self.assertEqual(topic, "Test event")
