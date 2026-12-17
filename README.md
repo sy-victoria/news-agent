@@ -124,6 +124,13 @@ python -m news_agent --runs-dir runs/replay-01 replay-captures "新闻主题" \
 
 `benchmarks/candidate_sources.json` 是待采集事件清单，列出的网页尚未截图审阅、双源逐事实核查或冻结，不能计入上述 30 例。来源不可访问或转载同一原始报道时，应更换来源并记录原因。
 `benchmarks/holdout_candidates.json` 单独列出 12 个拟用留出事件；在冻结前不得根据它们的成稿结果修改写稿策略。两份候选清单连同现有 7 个开发案例共覆盖 30 个不同事件，但候选数不等于合格语料数。
+开发候选可用持久任务队列批量试跑。提交器只接受 `proposed_split=development` 的清单，默认用当前 Git 提交作为实验标签；重复提交同一标签和参数会返回原任务 ID。提交后的运行结果与错误可按标签盘点，盘点中的 `draft_status` 仅是候选结果，不能代替来源审阅或正式语料验收。
+
+```bash
+python -m news_agent.benchmark_jobs submit --runs-dir runs/benchmark-development --case safety_noto_earthquake_2024
+python -m news_agent --runs-dir runs/benchmark-development job-worker
+python -m news_agent.benchmark_jobs report --runs-dir runs/benchmark-development --tag <提交时的标签>
+```
 来源截图审核现在会拒绝无法解码或纯色空白的图片；网页正文即使抽取成功，空白截图也不能作为已审阅来源进入冻结语料或最终批准。
 
 ```bash
