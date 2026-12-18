@@ -544,13 +544,14 @@ def capture_usgs_geojson(response: requests.Response, url: str) -> dict:
     event_datetime = datetime.fromtimestamp(event_time / 1000, timezone.utc)
     timestamp = event_datetime.isoformat()
     reviewed = props.get("status") == "reviewed"
-    paragraphs = [f"USGS event title: {props.get('title') or place}.",
-                  f"USGS reports magnitude {magnitude:g} at {timestamp} UTC, at {place}.",
-                  f"USGS event status: {props.get('status', 'not provided')}."]
+    event_line = f"USGS reports magnitude {magnitude:g} at {timestamp} UTC, at {place}."
     if "japan" in place.casefold():
         japanese_time = event_datetime.astimezone(timezone(timedelta(hours=9)))
-        paragraphs.append("Converted Japan Standard Time (UTC+09:00): "
-                          + japanese_time.strftime("%Y-%m-%d %H:%M:%S") + " JST.")
+        event_line += (" The same event occurred at "
+                       + japanese_time.strftime("%Y-%m-%d %H:%M:%S")
+                       + " Japan Standard Time (JST, UTC+09:00).")
+    paragraphs = [f"USGS event title: {props.get('title') or place}.", event_line,
+                  f"USGS event status: {props.get('status', 'not provided')}."]
     if len(coordinates) >= 3:
         paragraphs.append(f"USGS event coordinates: longitude {coordinates[0]}, latitude {coordinates[1]}, depth {coordinates[2]} km.")
     paragraphs.append("This is a structured USGS GeoJSON record; values are attributed to USGS and are not eyewitness imagery.")

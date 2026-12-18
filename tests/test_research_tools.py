@@ -28,7 +28,8 @@ class ResearchToolTests(unittest.TestCase):
             "geometry": {"coordinates": [137.2, 37.4, 10]}}
         with tempfile.TemporaryDirectory() as folder, capture_directory(Path(folder)):
             snapshot = capture_usgs_geojson(response, response.url)
-        self.assertTrue(any("2024-01-01 16:10:09 JST" in row["text"]
+        self.assertTrue(any("2024-01-01 16:10:09 Japan Standard Time" in row["text"]
+                            and "Noto Peninsula, Japan" in row["text"]
                             for row in snapshot["paragraphs"]))
 
     def test_publication_date_requires_article_metadata(self):
