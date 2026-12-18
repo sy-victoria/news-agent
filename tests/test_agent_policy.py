@@ -15,6 +15,15 @@ class AgentPolicyTests(unittest.TestCase):
         ]
         self.assertEqual(len(distinct_verified_statements(statements, "sports")), 2)
 
+    def test_tennis_final_requires_verified_score_and_winner(self):
+        from news_agent.agent_policy import core_result_verified
+
+        topic = "2024年澳网女单决赛萨巴伦卡对郑钦文"
+        self.assertFalse(core_result_verified(topic, [
+            "萨巴伦卡是自2013年以来首位成功卫冕澳网女单冠军的选手"], "sports"))
+        self.assertTrue(core_result_verified(topic, [
+            "萨巴伦卡以6比3、6比2战胜郑钦文，夺得澳网女单冠军"], "sports"))
+
     def test_topic_skill_and_conflict_direct_the_next_search(self):
         self.assertEqual(choose_skill("某地暴雨最新预警"), "public_safety")
         self.assertEqual(choose_skill("乒乓球男单决赛比分"), "sports")

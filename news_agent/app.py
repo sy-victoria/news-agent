@@ -714,6 +714,15 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
     if choose_skill(topic) == "sports" and re.search(r"夺冠|摘金|赢得金牌|获得冠军", topic):
         proposed = [atomic_champion_result(fact) for fact in proposed if isinstance(fact, str)
                     and atomic_champion_result(fact) != fact] + proposed
+    if (choose_skill(topic) == "sports" and "决赛" in topic
+            and re.search(r"澳网|法网|温网|美网", topic)):
+        # A published article can state the winner and score without repeating
+        # the year in that sentence. Verify that narrower result separately.
+        yearless_results = [re.sub(r"(?:19|20)\d{2}年", "", fact)
+                            for fact in proposed if isinstance(fact, str)
+                            and re.search(r"(?:19|20)\d{2}年", fact)
+                            and len(re.findall(r"[0-7](?:-|比|:|：)[0-7]", fact)) >= 2]
+        proposed = yearless_results + proposed
     statements = list(dict.fromkeys(text.strip() for text in proposed
                                     if isinstance(text, str) and text.strip()))[:28]
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]

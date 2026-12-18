@@ -70,6 +70,10 @@ def distinct_verified_statements(statements: list[str], skill: str) -> list[str]
 
 def core_result_verified(topic: str, statements: list[str], skill: str) -> bool:
     """A title about a sports champion needs a verified champion claim."""
+    if skill == "sports" and "决赛" in topic and re.search(r"澳网|法网|温网|美网", topic):
+        set_score = r"[0-7](?:-|比|:|：)[0-7]"
+        return any(len(re.findall(set_score, statement)) >= 2 and re.search(
+            r"战胜|击败|赢得|夺冠|卫冕|获胜", statement) for statement in statements)
     if skill != "sports" or not re.search(r"夺冠|摘金|赢得金牌|获得冠军", topic):
         return True
     prefix = re.split(r"夺冠|摘金|赢得金牌|获得冠军", topic, maxsplit=1)[0]
