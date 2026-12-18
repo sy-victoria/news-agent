@@ -516,6 +516,7 @@ def extract_article(url: str) -> dict:
     (root / f"{source_id}.png").write_bytes(screenshot if screenshot is not None else capture_screenshot(response_url))
     snapshot = {"id": source_id, "requested_url": url, "url": response_url,
                 "title": extracted.get("title"), "publisher": urlparse(response_url).hostname,
+                  "author": extracted.get("author"),
                 "published": explicit_publication_date(html), "retrieved": datetime.now(timezone.utc).isoformat(),
                 "method": extraction_method,
                 "http_fallback_status": response.status_code if status_fallback else None,

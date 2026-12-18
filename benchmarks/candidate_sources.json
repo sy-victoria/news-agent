@@ -77,11 +77,10 @@
     "topic": "2024年澳网女单决赛萨巴伦卡对郑钦文",
     "source_urls": [
       "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
-      "https://ausopen.com/articles/news/sabalenka-v-zheng-how-ao-2024-womens-final-was-decided",
-      "https://www.theguardian.com/sport/2024/jan/27/aryna-sabalenka-thrashes-zheng-qinwen-to-retain-australian-open-title"
+      "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen"
     ],
-    "review_note": "WTA、澳网赛会与《卫报》驻墨尔本记者各自发布赛报；三篇正文可核对 2024 年 1 月 27 日、萨巴伦卡 6-3/6-2 获胜和卫冕。WTA 与澳网的比赛统计可能共用赛会数据，涉及统计数值时要追溯原始计分来源，不仅按域名认定独立。ABC 的现场滚动页混有男双等其他比赛，不作为本轮自动采集候选。三篇均尚未由 Agent 保存截图并逐源审核。",
-    "status": "candidate_not_captured"
+    "review_note": "服务器已采集 WTA 正文及截图，NBC Sports 转载的 AP 正文及截图；两张截图均由人工查看，正文可读。澳网官网 HTTP 正文可提取，但 Selenium 截图空白，故排除；《卫报》连接重置，ABC 无法访问，故排除。WTA 与 AP 都报道萨巴伦卡以 6-3、6-2 卫冕，但两篇对其余细节的交集需逐条核查。NBC 页面在截图明确标注 By Associated Press，原始出品方是 AP 而非 NBC。当前尚未逐源审核、逐证据审阅或冻结。服务器重放 v2 只核实一条比分及卫冕事实，稿件 33 字，不满足时长。",
+    "status": "partial_captures_need_review"
   },
   {
     "id": "sports_copa_america_final_2024",

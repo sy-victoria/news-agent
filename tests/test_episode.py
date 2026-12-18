@@ -14,6 +14,14 @@ from tests.image_fixture import screenshot_png
 
 
 class EpisodeTests(unittest.TestCase):
+    def test_ap_and_associated_press_are_one_reporting_origin(self):
+        evidence = [{"source_id": "a", "stance": "supports", "origin": "AP",
+                     "quote": "The final ended 6-3, 6-2."},
+                    {"source_id": "b", "stance": "supports", "origin": "Associated Press",
+                     "quote": "Sabalenka won the final 6-3, 6-2."}]
+        urls = {"a": "https://one.example/ap", "b": "https://two.example/ap"}
+        self.assertFalse(independently_supported(evidence, urls, "萨巴伦卡赢得决赛"))
+
     def test_wire_report_does_not_count_as_independent_seismic_measurement(self):
         evidence = [{"source_id": "jma", "stance": "supports", "origin": "jma",
                      "quote": "Magnitude 7.6 provisional"},

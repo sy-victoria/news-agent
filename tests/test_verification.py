@@ -5,6 +5,50 @@ from news_agent.app import verify, check_script
 
 
 class VerificationTests(unittest.TestCase):
+    def test_syndicated_wire_byline_corrects_publisher_origin(self):
+        from news_agent.app import validated_finding
+
+        passage = "Aryna Sabalenka beat Zheng Qinwen in the final."
+        source = {"id": "S1", "text": passage, "publisher": "www.nbcsports.com",
+                  "author": "Associated Press"}
+        claim = {"fact": "萨巴伦卡在决赛击败郑钦文"}
+        result = validated_finding(claim, source, {"quote": passage,
+                                   "stance": "supports", "origin": "NBC Sports"})
+        self.assertEqual(result["origin"], "Associated Press")
+        observer = validated_finding(claim, source, {"quote": passage,
+                                     "stance": "supports", "origin": "JMA"})
+        self.assertEqual(observer["origin"], "JMA")
+
+    def test_missing_second_source_retry_requires_saved_exact_quote(self):
+        from news_agent.app import retry_missing_second_source
+
+        anchor = "Sabalenka broke Zheng in the second game with a powerful backhand return."
+        corroboration = "The No. 2-seeded Sabalenka broke Zheng's serve in the second game."
+        sources = [
+            {"id": "S1", "url": "https://wta.example/report", "publisher": "WTA",
+             "text": anchor, "passages": [{"text": anchor}]},
+            {"id": "S2", "url": "https://ap.example/report", "publisher": "AP",
+             "text": "Unrelated lead.\n" + corroboration,
+             "passages": [{"text": "Unrelated lead."}, {"text": corroboration}]},
+        ]
+        claim = {"fact": "萨巴伦卡在第二局破发郑钦文", "evidence": [
+            {"source_id": "S1", "quote": anchor, "stance": "supports", "origin": "WTA"}]}
+        with patch("news_agent.app.model_json", return_value={"evidence": [
+                {"quote": corroboration, "stance": "supports", "origin": "AP"}]}) as model:
+            retry_missing_second_source([claim], sources)
+        self.assertEqual([item["source_id"] for item in claim["evidence"]], ["S1", "S2"])
+        self.assertEqual(model.call_count, 1)
+        self.assertEqual(model.call_args.args[1]["source"]["passages"], [corroboration])
+
+        claim["evidence"] = claim["evidence"][:1]
+        with patch("news_agent.app.model_json", return_value={"evidence": [
+                {"quote": "invented quote", "stance": "supports", "origin": "AP"}]}):
+            retry_missing_second_source([claim], sources)
+        self.assertEqual(len(claim["evidence"]), 1)
+        with patch("news_agent.app.model_json", side_effect=ValueError("invalid JSON")):
+            retry_missing_second_source([claim], sources)
+        self.assertEqual(len(claim["evidence"]), 1)
+
     def test_partial_quote_cannot_support_event_year_or_worker_role(self):
         from news_agent.app import explicit_detail_supported
 

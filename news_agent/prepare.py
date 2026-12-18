@@ -104,6 +104,7 @@ def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
         source_ids[research_id] = ledger_id
         research_sources.append({"id": research_id, "title": snapshot.get("title") or snapshot["url"],
                                  "publisher": snapshot.get("publisher") or "未知",
+                                 "author": snapshot.get("author") or "",
                                  "url": snapshot["url"], "published": snapshot.get("published") or "",
                                  "retrieved": snapshot.get("retrieved") or "",
                                  "text": model_source_text(snapshot["paragraphs"], context_terms),

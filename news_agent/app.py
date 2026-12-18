@@ -522,6 +522,16 @@ def validated_finding(claim: dict, source: dict, finding: dict) -> dict | None:
             or not stage_supported(claim["fact"], quote_text, source)
             or not record_scope_supported(claim["fact"], quote_text)):
         return None
+    reporter = str(source.get("author") or "").strip()
+    publisher_host = str(source.get("publisher") or "").casefold().removeprefix("www.")
+    publisher_label = publisher_host.split(".", 1)[0]
+    origin_key = re.sub(r"[^a-z0-9]", "", origin.casefold())
+    publisher_key = re.sub(r"[^a-z0-9]", "", publisher_label)
+    # A syndicating site's masthead is not the original wire byline. Keep an
+    # explicitly named observing agency (for example JMA) when it differs.
+    if reporter.casefold() in {"associated press", "the associated press", "reuters",
+                               "agence france-presse", "afp"} and origin_key == publisher_key:
+        origin = reporter
     return {"source_id": source["id"], "quote": canonical_quote,
             "stance": stance, "origin": origin.strip()}
 
@@ -559,6 +569,65 @@ def batch_source_evidence(source: dict, claims: list[dict], batch_size: int = 4)
             if evidence is not None:
                 batch[index]["evidence"].append(evidence)
                 accepted.add(index)
+
+
+def retry_missing_second_source(claims: list[dict], sources: list[dict], limit: int = 8) -> None:
+    """Recheck likely missed corroboration with a few original passages.
+
+    Broad article batches can overlook a late match detail. The model can only
+    select a quote from the saved source text; normal evidence validation still
+    decides whether the quotation actually supports the whole claim.
+    """
+    stopwords = {"about", "after", "again", "against", "before", "first", "from",
+                 "have", "into", "more", "over", "that", "their", "there", "these",
+                 "this", "those", "through", "with", "would"}
+    calls = 0
+    for claim in claims:
+        supporting = [item for item in claim["evidence"] if item["stance"] == "supports"]
+        if len({item["source_id"] for item in supporting}) != 1:
+            continue
+        anchor = max(supporting, key=lambda item: len(item["quote"]))["quote"]
+        tokens = {token for token in re.findall(r"[a-z0-9]+", anchor.casefold())
+                  if len(token) >= 4 and token not in stopwords}
+        if len(tokens) < 2:
+            continue
+        for source in sources:
+            if source["id"] == supporting[0]["source_id"]:
+                continue
+            if calls >= limit:
+                return
+            passages = [item["text"] for item in source.get("passages", [])
+                        if item["text"] in source["text"]]
+            ranked = sorted(passages, key=lambda passage: (
+                -len(tokens & set(re.findall(r"[a-z0-9]+", passage.casefold()))),
+                len(passage)))
+            candidates = [passage for passage in ranked[:6] if
+                          len(tokens & set(re.findall(r"[a-z0-9]+", passage.casefold()))) >= 2]
+            if not candidates:
+                continue
+            calls += 1
+            try:
+                finding = model_json(
+                    "Check whether any supplied original passage directly supports the WHOLE "
+                    "Chinese claim. Select one exact continuous quote from a passage, in its "
+                    "original language. Do not combine passages, infer missing details or cite "
+                    "a partial match. Name the original reporter or observing organization. "
+                    'Return JSON {"evidence": [{"quote": "exact text", "stance": "supports", '
+                    '"origin": "organization"}]} or {"evidence": []} if unsupported.',
+                    {"claim": claim["fact"], "anchor_quote": anchor,
+                     "source": {"url": source["url"], "publisher": source.get("publisher"),
+                                "passages": candidates}},
+                )
+            except ValueError:
+                # This pass is optional: retain the initial ledger if a local
+                # model produces malformed JSON for an individual retry.
+                record("evidence_retry", "invalid_model_json", count=1)
+                continue
+            for item in finding.get("evidence", []) if isinstance(finding, dict) else []:
+                evidence = validated_finding(claim, source, item)
+                if evidence is not None and evidence["stance"] == "supports":
+                    claim["evidence"].append(evidence)
+                    break
 
 
 def extract_claims(sources: list[dict], topic: str = "", already_covered: list[str] | None = None,
@@ -644,6 +713,8 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
                 if evidence is not None:
                     claim["evidence"].append(evidence)
                     break
+    if topic and batch_size > 1:
+        retry_missing_second_source(claims, sources)
     if choose_skill(topic) == "sports" and re.search(r"夺冠|摘金|赢得金牌|获得冠军", topic):
         core_claim = next((claim for claim in claims
                            if core_result_verified(topic, [claim["fact"]], "sports")

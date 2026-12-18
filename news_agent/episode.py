@@ -106,6 +106,8 @@ def independently_supported(evidence: list[dict], urls: dict[str, str],
     pairs = set()
     for item in evidence:
         origin = (item.get("origin") or "").strip().casefold()
+        origin = {"ap": "associated press", "the associated press": "associated press",
+                  "afp": "agence france-presse"}.get(origin, origin)
         url = urls.get(item["source_id"])
         host = urlparse(url).hostname or url if url else ""
         if seismic_measurement and not any(host == domain or host.endswith("." + domain)
