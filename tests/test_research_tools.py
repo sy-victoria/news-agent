@@ -19,6 +19,25 @@ from open_deep_research.utils import get_all_tools
 
 
 class ResearchToolTests(unittest.TestCase):
+    def test_capture_preserves_wire_byline_separately_from_host(self):
+        html = ("<html><head><title>Final report</title>"
+                '<meta name="author" content="Associated Press"></head><body><article>'
+                "<h1>Final report</h1><p>Aryna Sabalenka defeated Zheng Qinwen "
+                "6-3, 6-2 in the Australian Open women's final. "
+                "She won her second consecutive title at Melbourne Park.</p>"
+                "</article></body></html>")
+        response = Mock(status_code=200, content=html.encode("utf-8"),
+                        headers={"Content-Type": "text/html; charset=utf-8"},
+                        url="https://nbcsports.com/report", is_redirect=False)
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict(os.environ, {"NEWS_AGENT_EVIDENCE_DIR": folder}):
+                with patch("news_agent.research_tools.require_public_url"):
+                    with patch("news_agent.research_tools.requests.get", return_value=response):
+                        with patch("news_agent.research_tools.capture_screenshot", return_value=b"png"):
+                            snapshot = extract_article(response.url)
+        self.assertEqual(snapshot["publisher"], "nbcsports.com")
+        self.assertEqual(snapshot["author"], "Associated Press")
+
     def test_usgs_japan_event_includes_explicit_local_time_conversion(self):
         event_time = int(datetime(2024, 1, 1, 7, 10, 9, tzinfo=timezone.utc).timestamp() * 1000)
         response = Mock(content=b'{"type":"Feature"}')

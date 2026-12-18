@@ -28,7 +28,7 @@ class VerificationTests(unittest.TestCase):
             {"id": "S1", "url": "https://wta.example/report", "publisher": "WTA",
              "text": anchor, "passages": [{"text": anchor}]},
             {"id": "S2", "url": "https://ap.example/report", "publisher": "AP",
-             "text": "Unrelated lead.\n" + corroboration,
+             "text": "Unrelated lead.",
              "passages": [{"text": "Unrelated lead."}, {"text": corroboration}]},
         ]
         claim = {"fact": "萨巴伦卡在第二局破发郑钦文", "evidence": [
@@ -39,6 +39,8 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual([item["source_id"] for item in claim["evidence"]], ["S1", "S2"])
         self.assertEqual(model.call_count, 1)
         self.assertEqual(model.call_args.args[1]["source"]["passages"], [corroboration])
+        checked = verify([{"fact": claim["fact"], "evidence": claim["evidence"]}], sources)
+        self.assertEqual(checked[0]["status"], "verified")
 
         claim["evidence"] = claim["evidence"][:1]
         with patch("news_agent.app.model_json", return_value={"evidence": [
@@ -76,7 +78,7 @@ class VerificationTests(unittest.TestCase):
         with patch.dict("os.environ", settings), patch("news_agent.app.requests.post") as post:
             post.return_value.status_code = 200
             post.return_value.json.return_value = {"choices": [{"message": {"content": ""}}]}
-            with self.assertRaisesRegex(ValueError, "twice"):
+            with self.assertRaisesRegex(ValueError, "twice \\(empty_content:unknown\\)"):
                 model_json("check", {})
             self.assertEqual(post.call_count, 2)
 

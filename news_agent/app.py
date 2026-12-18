@@ -95,6 +95,7 @@ def model_json(system: str, payload: dict) -> dict:
         if not 1 <= output_limit <= 8192:
             raise ValueError("Model output token limit must be between 1 and 8192")
         request_body["max_tokens"] = output_limit
+    last_failure = "unknown"
     for _attempt in range(2):
         with phase("model_api_request"):
             response = requests.post(url, headers={"Authorization": f"Bearer {key}"},
@@ -108,16 +109,24 @@ def model_json(system: str, payload: dict) -> dict:
                 f"Model API HTTP {response.status_code}: {str(detail)[:300]}", response=response)
         try:
             response_body = response.json()
-            content = response_body["choices"][0]["message"]["content"]
-            parsed = json.loads(content) if isinstance(content, str) and content.strip() else None
+            choice = response_body["choices"][0]
+            content = choice["message"]["content"]
+            finish_reason = str(choice.get("finish_reason") or "unknown")[:32]
+            if not isinstance(content, str) or not content.strip():
+                last_failure = f"empty_content:{finish_reason}"
+                record("model_api_request", "invalid_response", error_type=last_failure)
+                continue
+            parsed = json.loads(content)
             if isinstance(parsed, dict):
                 usage = response_body.get("usage") or {}
                 if type(usage.get("total_tokens")) is int:
                     record("model_api_request", "usage", count=usage["total_tokens"])
                 return parsed
+            last_failure = f"non_object_json:{finish_reason}"
         except (KeyError, IndexError, TypeError, ValueError):
-            pass
-    raise ValueError("Model API returned empty or invalid JSON twice")
+            last_failure = "invalid_json_or_response"
+        record("model_api_request", "invalid_response", error_type=last_failure)
+    raise ValueError(f"Model API returned empty or invalid JSON twice ({last_failure})")
 
 
 def paired_passages(sources: list[dict], limit: int = 16) -> list[tuple[str, str]]:
@@ -506,11 +515,23 @@ def canonical_source_quote(source_text: str, quote: str) -> str | None:
     return canonical if canonical.casefold() == folded_quote else None
 
 
+def saved_source_quote(source: dict, quote: str) -> str | None:
+    """Find an exact excerpt in the bounded view or original saved passages."""
+    canonical = canonical_source_quote(source["text"], quote)
+    if canonical is not None:
+        return canonical
+    for passage in source.get("passages", []):
+        canonical = canonical_source_quote(passage["text"], quote)
+        if canonical is not None:
+            return canonical
+    return None
+
+
 def validated_finding(claim: dict, source: dict, finding: dict) -> dict | None:
     if not isinstance(finding, dict):
         return None
     quote_text, origin, stance = (finding.get(key) for key in ("quote", "origin", "stance"))
-    canonical_quote = (canonical_source_quote(source["text"], quote_text)
+    canonical_quote = (saved_source_quote(source, quote_text)
                        if isinstance(quote_text, str) else None)
     if (stance not in ("supports", "contradicts")
             or not isinstance(origin, str) or not origin.strip()
@@ -596,8 +617,7 @@ def retry_missing_second_source(claims: list[dict], sources: list[dict], limit: 
                 continue
             if calls >= limit:
                 return
-            passages = [item["text"] for item in source.get("passages", [])
-                        if item["text"] in source["text"]]
+            passages = [item["text"] for item in source.get("passages", [])]
             ranked = sorted(passages, key=lambda passage: (
                 -len(tokens & set(re.findall(r"[a-z0-9]+", passage.casefold()))),
                 len(passage)))
@@ -780,7 +800,7 @@ def verify(claims: list[dict], sources: list[dict]) -> list[dict]:
         for item in claim.get("evidence", []):
             source = by_id.get(item.get("source_id"))
             quote_text = item.get("quote", "").strip()
-            if (not source or len(quote_text) < 4 or quote_text not in source["text"]
+            if (not source or len(quote_text) < 4 or saved_source_quote(source, quote_text) is None
                     or not causal_attribution_supported(claim["fact"], quote_text)
                     or not explicit_detail_supported(claim["fact"], quote_text)
                      or not stage_supported(claim["fact"], quote_text, source)
