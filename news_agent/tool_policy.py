@@ -68,7 +68,11 @@ def source_lead_policy(initial_urls=(), *, journal: Path | None = None, resume: 
         journal.parent.mkdir(parents=True, exist_ok=True)
     leads = SourceLeads(journal)
     leads.add(saved)
-    leads.add(initial_urls)
+    if resume:
+        if any(not leads.contains(url) for url in initial_urls):
+            raise ValueError("Supplied source leads changed; cannot resume checkpoint")
+    else:
+        leads.add(initial_urls)
     token = _source_leads.set(leads)
     try:
         yield leads

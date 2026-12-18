@@ -1,6 +1,8 @@
 import json
 import asyncio
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from news_agent.research_tools import capture_source, news_search
@@ -9,6 +11,20 @@ from open_deep_research.utils import tavily_search
 
 
 class ToolPolicyTests(unittest.TestCase):
+    def test_saved_search_leads_resume_without_accepting_new_supplied_url(self):
+        with tempfile.TemporaryDirectory() as folder:
+            journal = Path(folder) / "leads.json"
+            with source_lead_policy(["https://agency.example/first"], journal=journal):
+                from news_agent.tool_policy import register_source_leads
+                register_source_leads(["https://agency.example/discovered"])
+            before = journal.read_bytes()
+            with source_lead_policy(["https://agency.example/first"], journal=journal, resume=True):
+                require_source_lead("https://agency.example/discovered")
+            with self.assertRaisesRegex(ValueError, "changed"):
+                with source_lead_policy(["https://agency.example/new"], journal=journal, resume=True):
+                    pass
+            self.assertEqual(journal.read_bytes(), before)
+
     def test_capture_requires_exact_discovered_or_supplied_url(self):
         saved = {"id": "abc123", "title": "Official report", "url": "https://source.example/report",
                  "published": None, "paragraphs": [{"id": "P1", "text": "Evidence"}]}

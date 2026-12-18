@@ -17,7 +17,26 @@ from .research import run as run_research
 from .operations_eval import script_fingerprint
 from .app import NARRATION_CHARS_PER_SECOND
 from .agent_policy import assess_gaps, draft_gate
-from .run_spec import verify_run_spec
+from .run_spec import research_run_spec, verify_run_spec
+
+
+def resumable_research_attempt(path: Path, payload: dict) -> bool:
+    """Resume only a checkpoint bound to the current request and policy version."""
+    try:
+        if any(not (path / name).is_file() for name in
+               ("graph_input.json", "graph_checkpoints.sqlite3", "run_config.json", "source_leads.json")):
+            return False
+        saved = json.loads((path / "run_config.json").read_text(encoding="utf-8"))
+        search_api = payload.get("search_api") or ("tavily" if os.environ.get("TAVILY_API_KEY") else "none")
+        expected = research_run_spec(
+            payload["topic"], style=payload.get("style", "flash"),
+            duration=payload.get("duration", 90), search_api=search_api,
+            source_urls=payload.get("urls", []),
+            source_file=Path(payload["file"]) if payload.get("file") else None,
+            episode_id=payload.get("episode_id"))
+        return verify_run_spec(saved) and saved == expected
+    except (OSError, ValueError, TypeError, KeyError):
+        return False
 
 
 def reusable_research_result(root: Path, job: dict, path: Path) -> dict | None:
@@ -231,7 +250,7 @@ def execute_job(root: Path, job: dict) -> dict:
                 reusable = reusable_research_result(root, job, previous)
                 if reusable is not None:
                     return reusable
-            if (previous_dir / "graph_input.json").is_file() and (previous_dir / "graph_checkpoints.sqlite3").is_file():
+            if resumable_research_attempt(previous_dir, payload):
                 resumable = previous_dir
         attempt = resumable or root / "attempts" / "jobs" / job["id"] / str(job["attempts"])
         timeout = float(os.environ.get("NEWS_AGENT_RESEARCH_TIMEOUT_SECONDS", "1200"))

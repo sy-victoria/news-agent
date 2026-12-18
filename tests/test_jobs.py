@@ -7,11 +7,42 @@ from unittest.mock import patch
 
 from news_agent.app import NARRATION_CHARS_PER_SECOND
 from news_agent.episode import EpisodeStore
-from news_agent.jobs import JobStore, execute_job, reusable_research_result, run_once
+from news_agent.jobs import JobStore, execute_job, resumable_research_attempt, reusable_research_result, run_once
 from news_agent.operations_eval import script_fingerprint
+from news_agent.run_spec import research_run_spec
 
 
 class JobTests(unittest.TestCase):
+    def test_research_retry_resumes_previous_checkpoint_directory(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            queue = JobStore(root)
+            try:
+                job_id = queue.submit("research", {"topic": "Flood update"})
+                job = queue.claim()
+                job["attempts"] = 2
+                previous = root / "attempts" / "jobs" / job_id / "1"
+                previous.mkdir(parents=True)
+                (previous / "graph_input.json").write_text("{}", encoding="utf-8")
+                (previous / "graph_checkpoints.sqlite3").write_bytes(b"checkpoint")
+                (previous / "source_leads.json").write_text("[]", encoding="utf-8")
+                spec = research_run_spec("Flood update", style="flash", duration=90,
+                                         search_api="none", source_urls=[], source_file=None)
+                (previous / "run_config.json").write_text(json.dumps(spec), encoding="utf-8")
+                self.assertTrue(resumable_research_attempt(previous, job["payload"]))
+                self.assertFalse(resumable_research_attempt(previous, {**job["payload"], "style": "analysis"}))
+
+                async def interrupted(_topic, output, **options):
+                    self.assertEqual(output, previous)
+                    self.assertTrue(options["resume"])
+                    raise RuntimeError("resume reached")
+
+                with patch("news_agent.jobs.run_research", side_effect=interrupted):
+                    with self.assertRaisesRegex(RuntimeError, "resume reached"):
+                        execute_job(root, job)
+            finally:
+                queue.close()
+
     def test_research_retry_reuses_only_complete_matching_artifact(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

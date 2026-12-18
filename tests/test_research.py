@@ -11,6 +11,32 @@ from news_agent.tool_policy import require_source_lead
 
 
 class ResearchTests(unittest.TestCase):
+    def test_resume_uses_saved_graph_input_without_recapturing_supplied_source(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "attempt"
+            url = "https://agency.example/update"
+            captured = {"id": "saved", "url": url, "paragraphs": [{"id": "P1"}]}
+            graph_calls = []
+
+            async def graph(_builder, _database, thread, _state, _config, *, resume=False):
+                graph_calls.append((thread, resume))
+                if len(graph_calls) == 1:
+                    raise RuntimeError("interrupted")
+                return {}
+
+            with patch("news_agent.research.extract_article", return_value=captured) as fetch:
+                with patch("news_agent.research.invoke_checkpointed_graph", side_effect=graph):
+                    with patch("news_agent.research.prepare_episode",
+                               side_effect=lambda topic, _folder, store, **options:
+                               (options["episode_id"], store.new_revision(options["episode_id"]))
+                               if options.get("episode_id") else store.new_episode(topic)):
+                        with self.assertRaisesRegex(RuntimeError, "interrupted"):
+                            asyncio.run(run("Update", output, source_urls=[url]))
+                        asyncio.run(run("Update", output, source_urls=[url], resume=True))
+            self.assertEqual(fetch.call_count, 1)
+            self.assertEqual(graph_calls[:2], [("research", False), ("research", True)])
+            self.assertTrue((output / "research.json").is_file())
+
     def test_native_web_search_cannot_bypass_captured_source_policy(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaisesRegex(ValueError, "Only RSS or Tavily"):
