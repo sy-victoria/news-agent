@@ -24,6 +24,13 @@ class AgentPolicyTests(unittest.TestCase):
         self.assertTrue(core_result_verified(topic, [
             "萨巴伦卡以6比3、6比2战胜郑钦文，夺得澳网女单冠军"], "sports"))
 
+    def test_same_tennis_final_score_is_one_result(self):
+        statements = [
+            "萨巴伦卡在澳网女单决赛中以6-3, 6-2战胜郑钦文",
+            "萨巴伦卡以6比3、6比2战胜郑钦文，夺得澳网女单冠军",
+        ]
+        self.assertEqual(len(distinct_verified_statements(statements, "sports")), 1)
+
     def test_topic_skill_and_conflict_direct_the_next_search(self):
         self.assertEqual(choose_skill("某地暴雨最新预警"), "public_safety")
         self.assertEqual(choose_skill("乒乓球男单决赛比分"), "sports")

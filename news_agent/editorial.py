@@ -216,7 +216,7 @@ def editorial_draft(topic: str, style: str, duration: int, approved: list[dict])
             keys = {distinct_fact_key(by_id[identifier]["fact"], "sports")
                     for identifier in sentence.get("fact_ids", [sentence["fact_id"]])}
             milestone = next(iter(keys)) if len(keys) == 1 else ""
-            if milestone.startswith("tennis-title-defense-since:"):
+            if milestone.startswith(("tennis-title-defense-since:", "tennis-final-result:")):
                 if milestone in seen_milestones:
                     continue
                 seen_milestones.add(milestone)

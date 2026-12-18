@@ -39,8 +39,14 @@ def distinct_fact_key(statement: str, skill: str) -> str:
                 and not re.search(r"陆地|海洋|海面|国家|地区|\d+(?:\.\d+)?\s*(?:摄氏度|华氏度)", statement)):
             return f"annual-global-temperature-record:{year[1]}"
     if skill == "sports":
-        since = re.search(r"自(20\d{2})年(?:以来)?首位", statement)
         tennis = re.search(r"澳网|法网|温网|美网", statement)
+        set_scores = re.findall(r"([0-7])(?:-|比|:|：)([0-7])", statement)
+        winner = re.match(r"^([\u3400-\u9fff]{2,6}?)(?=在|以|击败|战胜)", statement)
+        if (tennis and len(set_scores) >= 2 and winner
+                and re.search(r"战胜|击败|赢得|夺冠|获胜", statement)):
+            return (f"tennis-final-result:{tennis[0]}:{winner[1]}:"
+                    + ":".join(left + "-" + right for left, right in set_scores))
+        since = re.search(r"自(20\d{2})年(?:以来)?首位", statement)
         defended = ("卫冕" in statement or bool(re.search(
             r"连续(?:两|2)年.{0,20}(?:赢得|获得|夺得).{0,20}冠军", statement)))
         if since and tennis and defended:
