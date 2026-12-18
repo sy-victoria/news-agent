@@ -162,7 +162,10 @@ def validate_corpus(cases: list[dict], *, strict: bool = True,
         if base_dir is not None:
             runs_dir = Path(case["runs_dir"])
             if not runs_dir.is_absolute():
-                runs_dir = base_dir / runs_dir
+                # Normalize the relative path before checking it. On POSIX,
+                # a missing manifest parent makes `parent/../runs` fail even
+                # when the runs directory itself already exists.
+                runs_dir = (base_dir / runs_dir).resolve()
             database = runs_dir / "episodes.sqlite3"
             if not database.is_file():
                 raise ValueError(f"Missing saved evidence database for {identifier}")
