@@ -77,9 +77,10 @@
     "topic": "2024年澳网女单决赛萨巴伦卡对郑钦文",
     "source_urls": [
       "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
-      "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen"
+      "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+      "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html"
     ],
-    "review_note": "服务器已采集 WTA 正文及截图，NBC Sports 转载的 AP 正文及截图；两张截图均由人工查看，正文可读。澳网官网 HTTP 正文可提取，但 Selenium 截图空白，故排除；《卫报》连接重置，ABC 无法访问，故排除。WTA 与 AP 都报道萨巴伦卡以 6-3、6-2 卫冕，但两篇对其余细节的交集需逐条核查。NBC 页面在截图明确标注 By Associated Press，原始出品方是 AP 而非 NBC。当前尚未逐源审核、逐证据审阅或冻结。服务器重放 v2 只核实一条比分及卫冕事实，稿件 33 字，不满足时长。",
+    "review_note": "服务器已采集并人工查看 WTA、NBC Sports 转载的 AP、以及 Jamie Braidwood 在《独立报》的原创报道截图，正文可读；原始出品方分别为 WTA、AP 和《独立报》记者。澳网官网与 Tennis.com 的 HTTP 正文可提取，但 Selenium 截图空白，故排除；《卫报》连接重置，ABC 与两个路透转载站无法访问，故排除。三篇仍需逐条双源核查，不得把转载平台误算为独立来源。v4 两源重放核实两条事实、61 字，不满足时长。当前尚未在账本正式逐源审核、逐证据审阅或冻结。",
     "status": "partial_captures_need_review"
   },
   {

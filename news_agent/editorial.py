@@ -17,7 +17,8 @@ from .agent_policy import choose_skill, distinct_fact_key
 
 GUARDED_WORDING = ("领先", "优势", "逆转", "扳平", "追平", "锁定胜局", "夺冠", "晋级",
                    "淘汰", "赛点", "纪录", "首次", "首位", "突破", "原因", "导致",
-                   "因此", "使得", "促使", "证明", "显示", "意味着", "关键", "压力", "反击")
+                   "因此", "使得", "促使", "证明", "显示", "意味着", "关键", "压力", "反击",
+                   "实力", "碾压", "完胜", "压倒性")
 
 
 def make_brief(topic: str, style: str, duration: int, approved: list[dict]) -> dict:
@@ -206,6 +207,19 @@ def editorial_draft(topic: str, style: str, duration: int, approved: list[dict])
                 if key in seen_records:
                     continue
                 seen_records.add(key)
+            unique_script.append(sentence)
+        script = unique_script
+    if choose_skill(topic) == "sports":
+        seen_milestones = set()
+        unique_script = []
+        for sentence in script:
+            keys = {distinct_fact_key(by_id[identifier]["fact"], "sports")
+                    for identifier in sentence.get("fact_ids", [sentence["fact_id"]])}
+            milestone = next(iter(keys)) if len(keys) == 1 else ""
+            if milestone.startswith("tennis-title-defense-since:"):
+                if milestone in seen_milestones:
+                    continue
+                seen_milestones.add(milestone)
             unique_script.append(sentence)
         script = unique_script
     script = anchor_deictic_lead(promote_core_statistic_lead(script, topic, by_id))

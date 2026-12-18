@@ -5,6 +5,21 @@ from news_agent.app import verify, check_script
 
 
 class VerificationTests(unittest.TestCase):
+    def test_tennis_service_games_do_not_support_undropped_set(self):
+        from news_agent.app import tennis_set_scope_supported
+
+        self.assertFalse(tennis_set_scope_supported(
+            "萨巴伦卡在澳网决赛中未失一盘",
+            "Sabalenka secured the title without dropping serve. She won 28 of 29 sets."))
+        self.assertTrue(tennis_set_scope_supported(
+            "萨巴伦卡在澳网决赛中未失一盘",
+            "Sabalenka didn’t drop a set in her 6-3, 6-2 final win."))
+        self.assertFalse(tennis_set_scope_supported(
+            "萨巴伦卡在本次澳网中未失一盘",
+            "Sabalenka won the final in straight sets."))
+        self.assertFalse(tennis_set_scope_supported(
+            "萨巴伦卡在决赛中未失一盘", "Final score: 6-3, 6-2."))
+
     def test_syndicated_wire_byline_corrects_publisher_origin(self):
         from news_agent.app import validated_finding
 

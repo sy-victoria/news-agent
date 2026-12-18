@@ -10,6 +10,28 @@ from news_agent.episode import EpisodeStore
 
 
 class EditorialTests(unittest.TestCase):
+    def test_tennis_title_defense_is_narrated_once(self):
+        from news_agent.editorial import editorial_draft
+
+        texts = ["萨巴伦卡是自2013年以来首位连续两年赢得澳网女单冠军的选手。",
+                 "萨巴伦卡是自2013年以来首位成功卫冕澳网女单冠军的选手。"]
+        facts = [{"id": f"F{i}", "fact": text, "evidence": []}
+                 for i, text in enumerate(texts, 1)]
+        lines = [{"text": text, "fact_id": f"F{i}", "fact_ids": [f"F{i}"]}
+                 for i, text in enumerate(texts, 1)]
+        with patch("news_agent.editorial.make_brief", return_value={"beats": []}), \
+             patch("news_agent.editorial.write_from_brief", return_value=(lines, {})), \
+             patch("news_agent.editorial.check_script", return_value=lines), \
+             patch("news_agent.editorial.merge_repeated_lead", side_effect=lambda script, _: script), \
+             patch("news_agent.editorial.polish_checked_script", return_value=(lines, {})):
+            script, audit = editorial_draft("2024年澳网女单决赛", "flash", 60, facts)
+        self.assertEqual([item["text"] for item in script], [texts[0]])
+        self.assertEqual(audit["polish"]["removed_restatements"], 1)
+
+    def test_subjective_praise_requires_explicit_fact(self):
+        self.assertFalse(semantic_surface_guard(
+            "萨巴伦卡未失一盘，展现了强大的实力。", "萨巴伦卡未失一盘。"))
+
     def test_dated_verified_sentence_anchors_deictic_lead(self):
         lines = [
             {"text": "这一年全球气温比工业化前水平高出超过1°C。",

@@ -5,6 +5,16 @@ from news_agent.agent_policy import (assess_gaps, choose_skill, distinct_verifie
 
 
 class AgentPolicyTests(unittest.TestCase):
+    def test_equivalent_tennis_title_defenses_count_once(self):
+        from news_agent.agent_policy import distinct_verified_statements
+
+        statements = [
+            "萨巴伦卡是自2013年以来首位连续两年赢得澳网女单冠军的选手",
+            "萨巴伦卡是自2013年以来首位成功卫冕澳网女单冠军的选手",
+            "郑钦文在第二盘首局出现三次双误",
+        ]
+        self.assertEqual(len(distinct_verified_statements(statements, "sports")), 2)
+
     def test_topic_skill_and_conflict_direct_the_next_search(self):
         self.assertEqual(choose_skill("某地暴雨最新预警"), "public_safety")
         self.assertEqual(choose_skill("乒乓球男单决赛比分"), "sports")

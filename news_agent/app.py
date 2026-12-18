@@ -223,6 +223,19 @@ def record_scope_supported(statement: str, quote: str) -> bool:
     return True
 
 
+def tennis_set_scope_supported(statement: str, quote: str) -> bool:
+    """Do not turn an unbroken service game into an undefeated set claim."""
+    if not re.search(r"未失一盘|未丢一盘|未输一盘|不失一盘|直落两盘", statement):
+        return True
+    direct = re.search(r"(?:without|never|didn.t|did not|not)\s+(?:drop|dropping|lose|losing)\s+"
+                       r"(?:a\s+|any\s+)?sets?\b|\bstraight\s+sets?\b|"
+                       r"\b\d+\s+sets?\s+played\s*,?\s*\d+\s+sets?\s+won\b|"
+                       r"未失一盘|未丢一盘|未输一盘|直落两盘|连赢两盘", quote, re.I)
+    if re.search(r"整届|本次澳网|整个澳网|夺冠过程|赛程中", statement):
+        return bool(direct and not re.search(r"\bstraight\s+sets?\b", direct[0], re.I))
+    return bool(direct)
+
+
 def focused_source_excerpt(text: str, terms: set[str] | None, limit: int = 6000) -> str:
     """Keep matching passages even when an event appears late in a long report."""
     if len(text) <= limit:
@@ -541,7 +554,8 @@ def validated_finding(claim: dict, source: dict, finding: dict) -> dict | None:
             or not explicit_detail_supported(claim["fact"], quote_text)
             or (stance == "contradicts" and not contradiction_scope_compatible(claim["fact"], quote_text))
             or not stage_supported(claim["fact"], quote_text, source)
-            or not record_scope_supported(claim["fact"], quote_text)):
+              or not record_scope_supported(claim["fact"], quote_text)
+              or not tennis_set_scope_supported(claim["fact"], quote_text)):
         return None
     reporter = str(source.get("author") or "").strip()
     publisher_host = str(source.get("publisher") or "").casefold().removeprefix("www.")
@@ -804,7 +818,8 @@ def verify(claims: list[dict], sources: list[dict]) -> list[dict]:
                     or not causal_attribution_supported(claim["fact"], quote_text)
                     or not explicit_detail_supported(claim["fact"], quote_text)
                      or not stage_supported(claim["fact"], quote_text, source)
-                     or not record_scope_supported(claim["fact"], quote_text)
+                      or not record_scope_supported(claim["fact"], quote_text)
+                      or not tennis_set_scope_supported(claim["fact"], quote_text)
                     or (item.get("stance") == "contradicts" and not
                         contradiction_scope_compatible(claim["fact"], quote_text))):
                 continue
