@@ -18,7 +18,7 @@ class CliTests(unittest.TestCase):
             output = Path(folder) / "attempt"
             calls = []
 
-            async def graph(_state, _config):
+            async def graph(_builder, _database, _thread, _state, _config, **_kwargs):
                 captures = output / "evidence"
                 captures.mkdir(exist_ok=True)
                 (captures / "source.json").write_text(json.dumps({"url": "https://source.example"}))
@@ -39,7 +39,7 @@ class CliTests(unittest.TestCase):
                  "claims": [{"id": f"C{i}", "statement": item, "status": "verified"}
                             for i, item in enumerate(("背景事实", "新增事实", "后续进展"), 1)]},
             ]
-            with patch("news_agent.research.deep_researcher.ainvoke", side_effect=graph):
+            with patch("news_agent.research.invoke_checkpointed_graph", side_effect=graph):
                 with patch("news_agent.research.prepare_episode", side_effect=prepare):
                     with patch("news_agent.research.EpisodeStore.manifest", side_effect=drafts):
                         with patch("news_agent.research.script_markdown", return_value="script"):
@@ -66,7 +66,7 @@ class CliTests(unittest.TestCase):
             with self.subTest(found_new=found_new), tempfile.TemporaryDirectory() as folder:
                 output = Path(folder) / "attempt"
                 seen = []
-                async def graph(state, _config):
+                async def graph(_builder, _database, _thread, state, _config, **_kwargs):
                     seen.append(state["messages"][0].content)
                     captures = output / "evidence"
                     captures.mkdir(exist_ok=True)
@@ -75,7 +75,7 @@ class CliTests(unittest.TestCase):
                     return {}
                 def prepare(topic, _captures, store, *, episode_id=None, **_opts):
                     return (episode_id, store.new_revision(episode_id)) if episode_id else store.new_episode(topic)
-                with patch("news_agent.research.deep_researcher.ainvoke", side_effect=graph):
+                with patch("news_agent.research.invoke_checkpointed_graph", side_effect=graph):
                     with patch("news_agent.research.prepare_episode", side_effect=prepare) as checked:
                         asyncio.run(run("event", output))
                 summary = json.loads((output / "research.json").read_text())
@@ -91,11 +91,11 @@ class CliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder) / "attempt"
             with patch("news_agent.research.extract_article", side_effect=[TimeoutError("timeout"), capture]):
-                with patch("news_agent.research.deep_researcher.ainvoke", side_effect=RuntimeError("stop at graph")) as graph:
+                with patch("news_agent.research.invoke_checkpointed_graph", side_effect=RuntimeError("stop at graph")) as graph:
                     with self.assertRaisesRegex(RuntimeError, "stop at graph"):
                         asyncio.run(run("event", output, source_urls=urls))
             self.assertEqual(json.loads((output / "capture_failures.json").read_text())[0]["url"], urls[0])
-            prompt = graph.call_args.args[0]["messages"][0].content
+            prompt = graph.call_args.args[3]["messages"][0].content
             self.assertIn("saved", prompt)
             self.assertIn(urls[0], prompt)
             trace_text = (output / "trace.jsonl").read_text(encoding="utf-8")

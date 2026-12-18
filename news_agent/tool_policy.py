@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import threading
 import re
+import json
+import os
 from contextlib import contextmanager
 from contextvars import ContextVar
+from pathlib import Path
 from urllib.parse import urldefrag, urlsplit, urlunsplit
 
 
 class SourceLeads:
-    def __init__(self):
+    def __init__(self, journal: Path | None = None):
         self.allowed: set[str] = set()
         self.lock = threading.Lock()
+        self.journal = journal
 
     def add(self, urls) -> None:
         with self.lock:
@@ -22,6 +26,10 @@ class SourceLeads:
                     self.allowed.add(normalized)
             if len(self.allowed) > 500:
                 raise ValueError("Research has too many source leads")
+            if self.journal:
+                temporary = self.journal.with_suffix(self.journal.suffix + ".tmp")
+                temporary.write_text(json.dumps(sorted(self.allowed), ensure_ascii=False), encoding="utf-8")
+                os.replace(temporary, self.journal)
 
     def contains(self, url: str) -> bool:
         normalized = normalized_url(url)
@@ -49,8 +57,17 @@ def normalized_url(url: str) -> str | None:
 
 
 @contextmanager
-def source_lead_policy(initial_urls=()):
-    leads = SourceLeads()
+def source_lead_policy(initial_urls=(), *, journal: Path | None = None, resume: bool = False):
+    journal = Path(journal) if journal else None
+    if resume and (journal is None or not journal.is_file()):
+        raise ValueError("Cannot resume without saved source leads")
+    saved = json.loads(journal.read_text(encoding="utf-8")) if resume else []
+    if not isinstance(saved, list) or any(not isinstance(url, str) for url in saved):
+        raise ValueError("Invalid saved source leads")
+    if journal:
+        journal.parent.mkdir(parents=True, exist_ok=True)
+    leads = SourceLeads(journal)
+    leads.add(saved)
     leads.add(initial_urls)
     token = _source_leads.set(leads)
     try:

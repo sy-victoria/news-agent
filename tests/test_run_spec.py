@@ -29,7 +29,7 @@ class ResearchRunSpecTests(unittest.TestCase):
                               "https://publisher.example/report", "Flood report"):
                 self.assertNotIn(forbidden, raw)
             self.assertEqual(spec, same)
-            self.assertEqual(spec["schema_version"], 1)
+            self.assertEqual(spec["schema_version"], 2)
             self.assertEqual(spec["editorial_model"], "news-model")
             self.assertEqual(len(spec["policy_sha256"]), 4)
             self.assertTrue(verify_run_spec(spec))

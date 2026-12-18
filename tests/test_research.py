@@ -26,16 +26,16 @@ class ResearchTests(unittest.TestCase):
             }, root / "old.html", "hash")
             store.close()
             output = root / "attempts" / "new"
-            async def research_with_historical_lead(_state, _config):
+            async def research_with_historical_lead(_builder, _database, _thread, _state, _config, **_kwargs):
                 require_source_lead("https://example.org/old")
                 return {}
             research_call = AsyncMock(side_effect=research_with_historical_lead)
             def prepare_fixture(_topic, _capture_dir, episode_store, **_kwargs):
                 return episode_id, episode_store.new_revision(episode_id)
-            with patch("news_agent.research.deep_researcher.ainvoke", research_call):
+            with patch("news_agent.research.invoke_checkpointed_graph", research_call):
                 with patch("news_agent.research.prepare_episode", side_effect=prepare_fixture):
                     asyncio.run(run("Flood update", output, store_root=root, episode_id=episode_id))
-            prompt = research_call.call_args.args[0]["messages"][0].content
+            prompt = research_call.call_args.args[3]["messages"][0].content
             self.assertIn("https://example.org/old", prompt)
             self.assertIn("not current evidence; recapture", prompt)
             self.assertTrue((output / "research.json").is_file())

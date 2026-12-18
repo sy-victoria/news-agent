@@ -4,18 +4,20 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 from pathlib import Path
 
 from langchain_core.messages import HumanMessage
 
-from open_deep_research.deep_researcher import deep_researcher
+from open_deep_research.deep_researcher import deep_researcher_builder
 from .agent_policy import SKILLS, assess_gaps, choose_skill, draft_gate, evidence_score
 from .operations_eval import script_fingerprint
 from .app import NARRATION_CHARS_PER_SECOND
 from .delivery import script_markdown, verification_markdown
 from .episode import EpisodeStore
+from .graph_checkpoint import invoke_checkpointed_graph
 from .prepare import prepare_episode
 from .research_tools import capture_directory, capture_user_file, extract_article
 from .run_spec import research_run_spec
@@ -30,20 +32,26 @@ def captured_urls(folder: Path) -> set[str]:
 async def run(topic: str, output: Path, *, store_root: Path | None = None,
               style: str = "flash", duration: int = 90, search_api: str | None = None,
               research_prompt: str | None = None, source_file: Path | None = None,
-              episode_id: str | None = None, source_urls: list[str] | None = None) -> dict:
-    if output.exists() and any(output.iterdir()):
+              episode_id: str | None = None, source_urls: list[str] | None = None,
+              resume: bool = False) -> dict:
+    if not resume and output.exists() and any(output.iterdir()):
         raise FileExistsError(f"Research output must be empty: {output}")
+    if resume and not (output / "graph_input.json").is_file():
+        raise ValueError("Cannot resume without saved graph input")
     output.mkdir(parents=True, exist_ok=True)
-    with trace_run(output / "trace.jsonl"), source_lead_policy(source_urls or []):
+    with trace_run(output / "trace.jsonl"), source_lead_policy(
+            source_urls or [], journal=output / "source_leads.json", resume=resume):
         return await _run(topic, output, store_root=store_root, style=style, duration=duration,
                           search_api=search_api, research_prompt=research_prompt,
-                          source_file=source_file, episode_id=episode_id, source_urls=source_urls)
+                          source_file=source_file, episode_id=episode_id, source_urls=source_urls,
+                          resume=resume)
 
 
 async def _run(topic: str, output: Path, *, store_root: Path | None = None,
                style: str = "flash", duration: int = 90, search_api: str | None = None,
                research_prompt: str | None = None, source_file: Path | None = None,
-               episode_id: str | None = None, source_urls: list[str] | None = None) -> dict:
+               episode_id: str | None = None, source_urls: list[str] | None = None,
+               resume: bool = False) -> dict:
     search_api = search_api or ("tavily" if os.environ.get("TAVILY_API_KEY") else "none")
     if search_api not in {"none", "tavily"}:
         raise ValueError("Only RSS or Tavily search is supported for auditable news research")
@@ -51,9 +59,15 @@ async def _run(topic: str, output: Path, *, store_root: Path | None = None,
         raise RuntimeError("TAVILY_API_KEY is required for Tavily search")
     run_spec = research_run_spec(topic, style=style, duration=duration,
                                  search_api=search_api, source_urls=source_urls or [],
-                                 source_file=source_file)
-    (output / "run_config.json").write_text(json.dumps(run_spec, ensure_ascii=False, indent=2),
-                                             encoding="utf-8")
+                                 source_file=source_file, research_prompt=research_prompt,
+                                 episode_id=episode_id)
+    if resume:
+        saved_spec = json.loads((output / "run_config.json").read_text(encoding="utf-8"))
+        if saved_spec != run_spec:
+            raise ValueError("Research configuration changed; cannot resume checkpoint")
+    else:
+        (output / "run_config.json").write_text(json.dumps(run_spec, ensure_ascii=False, indent=2),
+                                                 encoding="utf-8")
     model = os.environ.get("NEWS_AGENT_RESEARCH_MODEL")
     configurable = {"allow_clarification": False, "search_api": search_api,
                     "max_researcher_iterations": 3, "max_react_tool_calls": 8}
@@ -76,10 +90,11 @@ async def _run(topic: str, output: Path, *, store_root: Path | None = None,
             prompt += "\nHistorical source leads (not current evidence; recapture and recheck):\n"
             prompt += "\n".join(f"- {item['url']} (last captured {item['captured_at']})" for item in leads)
     with capture_directory(output / "evidence"):
-        if source_file:
+        (output / "evidence").mkdir(parents=True, exist_ok=True)
+        if source_file and not resume:
             capture_user_file(source_file)
         failed_sources = []
-        for url in dict.fromkeys(source_urls or []):
+        for url in dict.fromkeys([] if resume else (source_urls or [])):
             try:
                 with phase("supplied_source_capture"):
                     snapshot = await asyncio.to_thread(extract_article, url)
@@ -94,11 +109,25 @@ async def _run(topic: str, output: Path, *, store_root: Path | None = None,
                 json.dumps(failed_sources, ensure_ascii=False, indent=2), encoding="utf-8")
             prompt += ("\nThese sources could not be captured. Seek alternative independent reporting: "
                        + ", ".join(item["url"] for item in failed_sources))
+        graph_input_path = output / "graph_input.json"
+        if resume:
+            saved_input = json.loads(graph_input_path.read_text(encoding="utf-8"))
+            for name, digest in saved_input["initial_evidence_sha256"].items():
+                if Path(name).name != name or hashlib.sha256(
+                        (output / "evidence" / name).read_bytes()).hexdigest() != digest:
+                    raise ValueError("Initial evidence changed; cannot resume checkpoint")
+            prompt = saved_input["prompt"]
+        else:
+            initial_evidence = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                                for path in (output / "evidence").iterdir() if path.is_file()}
+            graph_input_path.write_text(json.dumps({"prompt": prompt,
+                                                     "initial_evidence_sha256": initial_evidence},
+                                                    ensure_ascii=False, indent=2), encoding="utf-8")
         with phase("research_graph"):
-            result = await deep_researcher.ainvoke(
-                {"messages": [HumanMessage(content=prompt)]},
-                {"configurable": configurable},
-            )
+            result = await invoke_checkpointed_graph(
+                deep_researcher_builder, output / "graph_checkpoints.sqlite3",
+                "research", {"messages": [HumanMessage(content=prompt)]}, configurable,
+                resume=resume)
         store = EpisodeStore(store_root or output.parent)
         try:
             with phase("prepare_episode"):
@@ -128,8 +157,10 @@ async def _run(topic: str, output: Path, *, store_root: Path | None = None,
                                           "covered": covered[:16]}, ensure_ascii=False))
                 try:
                     with phase("followup_graph"):
-                        await deep_researcher.ainvoke({"messages": [HumanMessage(content=followup)]},
-                                                      {"configurable": configurable})
+                        await invoke_checkpointed_graph(
+                            deep_researcher_builder, output / "graph_checkpoints.sqlite3",
+                            "followup", {"messages": [HumanMessage(content=followup)]},
+                            configurable, resume=resume)
                 except Exception as exc:
                     recovery["error"] = f"{type(exc).__name__}: {exc}"
                 recovery["new_urls"] = sorted(captured_urls(folder) - before)

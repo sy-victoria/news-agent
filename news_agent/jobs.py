@@ -36,8 +36,8 @@ def reusable_research_result(root: Path, job: dict, path: Path) -> dict | None:
         trace = path.with_name("trace.jsonl")
         with trace.open(encoding="utf-8") as stream:
             events = [json.loads(line) for line in stream if line.strip()]
-        if (not events or events[0].get("run_id") != record["run_id"]
-                or events[0].get("phase") != "run" or events[0].get("event") != "start"
+        segment = [event for event in events if event.get("run_id") == record["run_id"]]
+        if (not segment or segment[0].get("phase") != "run" or segment[0].get("event") != "start"
                 or events[-1].get("run_id") != record["run_id"]
                 or events[-1].get("phase") != "run" or events[-1].get("event") != "finish"):
             return None
@@ -223,13 +223,17 @@ class JobStore:
 def execute_job(root: Path, job: dict) -> dict:
     payload = job["payload"]
     if job["kind"] == "research":
+        resumable = None
         for number in range(1, job["attempts"]):
-            previous = root / "attempts" / "jobs" / job["id"] / str(number) / "research.json"
+            previous_dir = root / "attempts" / "jobs" / job["id"] / str(number)
+            previous = previous_dir / "research.json"
             if previous.is_file():
                 reusable = reusable_research_result(root, job, previous)
                 if reusable is not None:
                     return reusable
-        attempt = root / "attempts" / "jobs" / job["id"] / str(job["attempts"])
+            if (previous_dir / "graph_input.json").is_file() and (previous_dir / "graph_checkpoints.sqlite3").is_file():
+                resumable = previous_dir
+        attempt = resumable or root / "attempts" / "jobs" / job["id"] / str(job["attempts"])
         timeout = float(os.environ.get("NEWS_AGENT_RESEARCH_TIMEOUT_SECONDS", "1200"))
         if not 0 < timeout <= 7200:
             raise ValueError("Research timeout must be between 0 and 7200 seconds")
@@ -240,7 +244,8 @@ def execute_job(root: Path, job: dict) -> dict:
                          source_urls=payload.get("urls", []),
                          source_file=Path(payload["file"]) if payload.get("file") else None,
                          episode_id=payload.get("episode_id"),
-                         search_api=payload.get("search_api")), timeout=timeout))
+                         search_api=payload.get("search_api"),
+                         resume=resumable is not None), timeout=timeout))
         completed = reusable_research_result(root, job, attempt / "research.json")
         if completed is None:
             raise ValueError("Research artifact is incomplete or differs from saved evidence")
