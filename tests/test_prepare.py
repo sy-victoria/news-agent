@@ -133,6 +133,12 @@ class PrepareTests(unittest.TestCase):
         self.assertIn("Final results", selected)
         self.assertIn("Masai Russell", selected)
 
+    def test_oversized_html_paragraph_can_retain_late_relevant_fact(self):
+        article = "Background material. " * 1100 + "Noto earthquake occurred at 16:10 on January 1."
+        selected = model_source_text([{"text": article}], {"noto"})
+        self.assertLessEqual(len(selected), MAX_SOURCE_CONTEXT_CHARS)
+        self.assertIn("Noto earthquake occurred at 16:10", selected)
+
     def test_focused_extraction_rechecks_prior_date_and_milestone(self):
         covered = ["2024年8月4日举行决赛", "这是甲职业生涯首个单打冠军", "甲以4比1获胜"]
         with patch("news_agent.app.model_json", return_value={"facts": []}):

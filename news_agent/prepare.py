@@ -16,6 +16,7 @@ from .research_tools import validate_pdf_capture
 
 
 MAX_SOURCE_CONTEXT_CHARS = 12000
+MAX_CONTEXT_PASSAGE_CHARS = 1000
 
 
 def shared_context_terms(snapshots: list[dict]) -> set[str]:
@@ -33,7 +34,12 @@ def model_source_text(paragraphs: list[dict], terms: set[str] | None = None) -> 
     """Keep article lead and event passages within a bounded model context."""
     if not paragraphs:
         return ""
-    texts = [item["text"] for item in paragraphs]
+    # Some publishers put the whole article in one paragraph. Split only the
+    # model view; source snapshots and exact evidence quotations stay intact.
+    texts = ([item["text"][start:start + MAX_CONTEXT_PASSAGE_CHARS]
+              for item in paragraphs
+              for start in range(0, len(item["text"]), MAX_CONTEXT_PASSAGE_CHARS)]
+             if terms else [item["text"] for item in paragraphs])
     if sum(len(text) + 1 for text in texts) <= MAX_SOURCE_CONTEXT_CHARS:
         return "\n".join(texts)
     chosen, used = set(), 0
