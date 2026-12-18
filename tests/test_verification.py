@@ -307,6 +307,15 @@ class VerificationTests(unittest.TestCase):
             "日本气象厅报告2024年1月1日16时10分能登地震震级为7.6",
             "USGS reports magnitude 7.5 at 2024-01-01T07:10:09+00:00 UTC, at Noto, Japan."))
 
+    def test_japanese_era_year_in_official_report_supports_gregorian_year(self):
+        from news_agent.app import explicit_detail_supported
+        self.assertTrue(explicit_detail_supported(
+            "2024年1月1日能登半岛发生地震",
+            "「令和６年能登半島地震」について １月１日16時10分発生"))
+        self.assertFalse(explicit_detail_supported(
+            "2023年1月1日能登半岛发生地震",
+            "「令和６年能登半島地震」について １月１日16時10分発生"))
+
     def test_repeated_global_record_keeps_specific_yearly_fact(self):
         from news_agent.app import collapse_global_year_restatements
 

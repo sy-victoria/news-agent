@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote, urlparse
@@ -449,8 +450,11 @@ def causal_attribution_supported(statement: str, quote: str) -> bool:
 
 def explicit_detail_supported(statement: str, quote: str) -> bool:
     """A quote must carry stated years and specific occupational qualifiers."""
+    normalized_quote = unicodedata.normalize("NFKC", quote)
     for year in set(re.findall(r"(?:19|20)\d{2}(?=年)", statement)):
-        if year not in quote:
+        reiwa_year = int(year) - 2018
+        if year not in normalized_quote and not (
+                reiwa_year >= 1 and re.search(rf"令和\s*0?{reiwa_year}年", normalized_quote)):
             return False
     if re.search(r"道路维护|公路维护|道路维修|公路维修", statement) and not re.search(
             r"road maintenance|highway workers?|road workers?|roadwork|"
