@@ -6,12 +6,12 @@
     "proposed_split": "development",
     "topic": "2024年日本能登半岛地震及官方观测",
     "source_urls": [
-      "https://www.usgs.gov/news/featured-story/new-years-day-m75-earthquake-shakes-japans-west-coast",
-      "https://www.jma.go.jp/jma/press/2401/02c/202401021015.html",
-      "https://www.marketscreener.com/quote/stock/THE-KANSAI-ELECTRIC-POWER-6491273/news/At-least-six-dead-after-huge-earthquake-rocks-Japan-on-New-Year-s-Day-45655014/"
+      "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us6000m0xl&format=geojson",
+      "https://www.jma.go.jp/jma/press/2401/02c/kaisetsu202401021015.pdf",
+      "https://ny1.com/nyc/all-boroughs/ap-top-news/2024/01/02/powerful-earthquakes-leave-at-least-four-dead-destroy-buildings-along-japans-western-coast"
     ],
-    "review_note": "USGS 与日本气象厅分别以自身观测报告 7.5 和暂定 7.6；两者都给出 2024 年 1 月 1 日当地 16:10。第三条是 MarketScreener 刊载的路透社 1 月 2 日报道，原始出品方是 Reuters，不应把刊载平台算成独立来源。路透社的震级 7.6 等地震机构数字可能转引日本气象厅，逐事实仍要追溯原始出处；其至少 6 人死亡是当地 1 月 2 日早间口径，USGS 1 月 2 日稿中的至少 64 人是较后时点，不得当成同一截点的冲突或合并成当前数字。三份正文经网页工具可读，但尚未由 Agent 保存截图并审阅。",
-    "status": "candidate_not_captured"
+    "review_note": "服务器实际采集：USGS 新闻网页返回 HTTP 405，MarketScreener 刊载的路透稿是访问挑战，均已排除。替代的 USGS 官方事件 GeoJSON 成功保存原始 JSON、结构化摘要和标明非网页截图的预览图；JMA 网页正文虽被提取，但浏览器截图空白，故排除该网页，改采同一第五报的 13 页官方 PDF、原件哈希及逐页渲染图；NY1 刊载的 AP 原创报道正文及截图成功，原始出品方是 AP。已人工查看 USGS 预览图、AP 正文截图与 JMA PDF 封面及第 9 页，但其余 PDF 页面和三份正式来源审核尚未完成。USGS 与 JMA 各自报告 2024 年 1 月 1 日当地 16:10 地震，震级分别为 7.5 和暂定 7.6，须分别归属并说明口径；AP 的 7.6 可能转引 JMA，不构成独立地震测量。NY1 链接虽含 1 月 2 日，正文已更新到当地 1 月 3 日至少 62 人死亡的口径，不得与早期伤亡数字混用。采集目录位于服务器隔离仓库 runs/noto-source-probe；尚未逐事实双源核查或冻结。",
+    "status": "partial_captures_need_review"
   },
   {
     "id": "safety_baltimore_bridge_2024",
