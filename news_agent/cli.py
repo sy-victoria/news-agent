@@ -42,6 +42,8 @@ def parser() -> argparse.ArgumentParser:
     research.add_argument("--style", choices=["flash", "analysis"], default="flash")
     research.add_argument("--duration", type=int, default=90)
     research.add_argument("--search-api", choices=["none", "tavily"], default=None)
+    research.add_argument("--resume-attempt", type=Path,
+                          help="Resume a saved research attempt with matching topic and options")
 
     replay = commands.add_parser("replay-captures", help="Recheck saved article snapshots without refetching")
     replay.add_argument("topic")
@@ -254,13 +256,18 @@ def main(argv: list[str] | None = None) -> int:
             brief += "\nExamine these supplied source URLs: " + ", ".join(arguments.url)
         if arguments.file:
             brief += "\nSupplied source material:\n" + arguments.file.read_text(encoding="utf-8")[:30000]
-        output = arguments.runs_dir / "attempts" / uuid4().hex
+        attempts_root = (arguments.runs_dir / "attempts").resolve()
+        output = arguments.resume_attempt or attempts_root / uuid4().hex
+        output = output.resolve()
+        if arguments.resume_attempt and (output.parent != attempts_root or not output.is_dir()):
+            parser().error("Resume attempt must be an existing direct child of runs-dir/attempts")
         asyncio.run(run_research(topic or "Supplied news material", output,
                                  store_root=arguments.runs_dir, research_prompt=brief,
                                  source_file=arguments.file, source_urls=arguments.url,
                                  episode_id=arguments.episode_id,
                                  style=arguments.style, duration=arguments.duration,
-                                 search_api=arguments.search_api))
+                                 search_api=arguments.search_api,
+                                 resume=arguments.resume_attempt is not None))
         summary = json.loads((output / "research.json").read_text(encoding="utf-8"))
         print(json.dumps({"episode_id": summary.get("episode_id"), "revision_id": summary.get("revision_id"),
                           "attempt_dir": str(output), "status": summary.get("status"),

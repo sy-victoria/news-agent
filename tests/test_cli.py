@@ -161,6 +161,26 @@ class CliTests(unittest.TestCase):
             self.assertIn("fixture", output.getvalue())
             self.assertEqual(len(list((Path(folder) / "attempts").iterdir())), 1)
 
+    def test_research_cli_can_resume_only_an_existing_attempt(self):
+        async def fake_research(_topic, output, **options):
+            self.assertTrue(options["resume"])
+            self.assertEqual(output, attempt.resolve())
+            (output / "research.json").write_text(json.dumps({"revision_id": "resumed"}), encoding="utf-8")
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            attempt = root / "attempts" / "saved"
+            attempt.mkdir(parents=True)
+            with patch("news_agent.cli.run_research", side_effect=fake_research) as research:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(main(["--runs-dir", folder, "research", "Test event",
+                                           "--resume-attempt", str(attempt)]), 0)
+                self.assertEqual(research.call_count, 1)
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                    main(["--runs-dir", folder, "research", "Test event",
+                          "--resume-attempt", str(root)])
+                self.assertEqual(research.call_count, 1)
+
     def test_mark_checked_command_updates_revision(self):
         with tempfile.TemporaryDirectory() as folder:
             store = EpisodeStore(Path(folder))
