@@ -33,9 +33,9 @@ def currently_supported_evidence(connection: sqlite3.Connection,
                                  revision_id: str) -> tuple[list[str], set[str]]:
     """Recheck saved claims under the current source-independence policy."""
     accepted, urls = [], set()
-    claim_ids = [row[0] for row in connection.execute(
-        "SELECT id FROM claim WHERE revision_id=? AND status='verified'", (revision_id,))]
-    for claim_id in claim_ids:
+    claims = list(connection.execute(
+        "SELECT id, statement FROM claim WHERE revision_id=? AND status='verified'", (revision_id,)))
+    for claim_id, statement in claims:
         rows = connection.execute("""SELECT evidence.source_id, evidence.stance,
             evidence.origin, evidence.quote, passage.text, source.url
             FROM evidence JOIN source ON source.id=evidence.source_id
@@ -48,7 +48,7 @@ def currently_supported_evidence(connection: sqlite3.Connection,
                      "quote": row[3], "passage_text": row[4]}
                     for row in rows if row[3] in row[4]]
         source_urls = {row[0]: row[5] for row in rows}
-        if independently_supported(evidence, source_urls):
+        if independently_supported(evidence, source_urls, statement):
             accepted.append(claim_id)
             urls.update(source_urls[item["source_id"]] for item in evidence
                         if item["stance"] == "supports")

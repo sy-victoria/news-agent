@@ -323,10 +323,21 @@ def contradiction_scope_compatible(statement: str, quote: str) -> bool:
     if rounded_track_time_is_same_result(statement, quote):
         return False
     claim, passage = statement.casefold(), quote.casefold()
+    if ((re.search(r"日本气象厅|\bjma\b", claim) and "usgs reports" in passage
+         and not re.search(r"日本气象厅|\bjma\b", passage))
+            or (re.search(r"\busgs\b|美国地质调查局", claim)
+                and re.search(r"日本气象厅|\bjma\b", passage)
+                and not re.search(r"\busgs\b|美国地质调查局", passage))):
+        # Two agencies may publish different measurements of the same quake.
+        # One agency's value does not refute an attributed report by the other.
+        return False
     # Different event timestamps are separate observations, not contradictions.
     clock = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)")
     claim_times = {(int(hour), int(minute)) for hour, minute in clock.findall(claim)}
     passage_times = {(int(hour), int(minute)) for hour, minute in clock.findall(passage)}
+    chinese_clock = re.compile(r"(?<!\d)(\d{1,2})时(\d{1,2})分")
+    claim_times.update((int(hour), int(minute)) for hour, minute in chinese_clock.findall(claim))
+    passage_times.update((int(hour), int(minute)) for hour, minute in chinese_clock.findall(passage))
     date_pattern = re.compile(r"(?<!\d)(20\d{2})[-/年](\d{1,2})[-/月](\d{1,2})(?:日)?")
     claim_dates = {tuple(map(int, match)) for match in date_pattern.findall(claim)}
     passage_dates = {tuple(map(int, match)) for match in date_pattern.findall(passage)}
@@ -337,6 +348,8 @@ def contradiction_scope_compatible(statement: str, quote: str) -> bool:
     local_myanmar_time = (any(term in claim for term in ("缅甸", "myanmar")) and
                           any(term in claim for term in ("当地", "local time", "上午", "中午", "下午", "凌晨")) and
                           "utc" in passage)
+    local_japan_time = (any(term in claim for term in ("日本", "能登", "石川", "japan", "noto"))
+                        and "utc" in passage and "utc" not in claim)
     claim_utc_time = "utc" in claim or bool(re.search(r"\d{2}:\d{2}:\d{2}(?:\.\d+)?z\b", claim))
     passage_utc_time = "utc" in passage or bool(
         re.search(r"\d{2}:\d{2}:\d{2}(?:\.\d+)?z\b", passage))
@@ -351,8 +364,12 @@ def contradiction_scope_compatible(statement: str, quote: str) -> bool:
                 hour += 12
             local_minutes.add((hour * 60 + minute - 390) % 1440)
         claim_times = {(minute // 60, minute % 60) for minute in local_minutes}
+    elif local_japan_time:
+        claim_times = {((hour * 60 + minute - 540) % 1440 // 60,
+                        (hour * 60 + minute - 540) % 60) for hour, minute in claim_times}
     comparable_times = (claim_times and passage_times and
-                        (local_myanmar_time or claim_utc_time and passage_utc_time))
+                        (local_myanmar_time or local_japan_time or
+                         claim_utc_time and passage_utc_time))
     if comparable_times:
         if claim_times.isdisjoint(passage_times):
             return False
@@ -701,7 +718,7 @@ def verify(claims: list[dict], sources: list[dict]) -> list[dict]:
                              "stance": item.get("stance"), "origin": origin})
         support_urls = {sid: source.get("url") or sid for sid, source in by_id.items()}
         conflicts = [e for e in evidence if e["stance"] == "contradicts"]
-        approved = independently_supported(evidence, support_urls) and not conflicts
+        approved = independently_supported(evidence, support_urls, claim.get("fact", "")) and not conflicts
         verified.append({"id": f"F{len(verified)+1}", "fact": claim.get("fact", ""),
                          "key": bool(claim.get("key", True)), "evidence": evidence,
                          "confidence": "high" if approved else "low",

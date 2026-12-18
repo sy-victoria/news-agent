@@ -96,12 +96,21 @@ def same_passage_text(left: str, right: str) -> bool:
     return SequenceMatcher(None, left, right, autojunk=False).ratio() >= 0.8
 
 
-def independently_supported(evidence: list[dict], urls: dict[str, str]) -> bool:
+def independently_supported(evidence: list[dict], urls: dict[str, str],
+                            statement: str = "") -> bool:
+    # Magnitude, depth and seismic intensity are agency measurements. A wire
+    # report quoting JMA does not become a second measuring organization.
+    seismic_measurement = bool(re.search(r"震级|震源深度|震度|地震动阶级|magnitude|seismic intensity|hypocent(?:er|re) depth",
+                                         statement, re.I))
+    measuring_hosts = ("usgs.gov", "jma.go.jp", "cwa.gov.tw", "emsc-csem.org", "gfz.de")
     pairs = set()
     for item in evidence:
         origin = (item.get("origin") or "").strip().casefold()
         url = urls.get(item["source_id"])
         host = urlparse(url).hostname or url if url else ""
+        if seismic_measurement and not any(host == domain or host.endswith("." + domain)
+                                           for domain in measuring_hosts):
+            continue
         source_group = ("noaa" if host in {"noaa.gov", "weather.gov"}
                         or host.endswith((".noaa.gov", ".weather.gov")) else
                         "nasa" if host == "nasa.gov" or host.endswith(".nasa.gov") else url)
@@ -395,7 +404,8 @@ class EpisodeStore:
             support_urls[item["source_id"]] = passage["url"]
             checked.append({**item, "passage_text": passage["text"]})
         conflicted = any(item["stance"] == "contradicts" for item in evidence)
-        status = "conflict" if conflicted else "verified" if independently_supported(checked, support_urls) else "unverified"
+        status = "conflict" if conflicted else "verified" if independently_supported(
+            checked, support_urls, statement) else "unverified"
         with self.connection:
             self.connection.execute("INSERT INTO claim VALUES (?, ?, ?, ?, ?, ?)",
                                     (claim_id, revision_id, statement, status,
@@ -649,12 +659,13 @@ class EpisodeStore:
             WHERE sentence.revision_id=? AND evidence.origin_review!='approved' LIMIT 1""", (revision_id,)).fetchone()
         if pending_origin:
             raise ValueError("Every cited source origin must be reviewed")
-        for claim in self.connection.execute("""SELECT DISTINCT sc.claim_id FROM sentence_claim sc
-                JOIN sentence s ON s.id=sc.sentence_id WHERE s.revision_id=?""", (revision_id,)):
+        for claim in self.connection.execute("""SELECT DISTINCT sc.claim_id, c.statement FROM sentence_claim sc
+                JOIN sentence s ON s.id=sc.sentence_id
+                JOIN claim c ON c.id=sc.claim_id WHERE s.revision_id=?""", (revision_id,)):
             refs = [dict(row) for row in self.connection.execute("""SELECT e.*, s.url, p.text AS passage_text
                 FROM evidence e JOIN source s ON s.id=e.source_id
                 JOIN passage p ON p.source_id=e.source_id AND p.id=e.passage_id WHERE e.claim_id=?""", (claim[0],))]
-            if not independently_supported(refs, {r["source_id"]: r["url"] for r in refs}):
+            if not independently_supported(refs, {r["source_id"]: r["url"] for r in refs}, claim[1]):
                 raise ValueError("A cited claim lacks two independent supporting sources")
         maximum_age = timedelta(hours=int(os.environ.get("NEWS_AGENT_MAX_CAPTURE_AGE_HOURS", "24")))
         if maximum_age <= timedelta(0):

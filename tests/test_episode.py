@@ -7,13 +7,23 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from news_agent.episode import EpisodeStore
+from news_agent.episode import EpisodeStore, independently_supported
 from news_agent.delivery import export_revision
 from news_agent.production import render_revision
 from tests.image_fixture import screenshot_png
 
 
 class EpisodeTests(unittest.TestCase):
+    def test_wire_report_does_not_count_as_independent_seismic_measurement(self):
+        evidence = [{"source_id": "jma", "stance": "supports", "origin": "jma",
+                     "quote": "Magnitude 7.6 provisional"},
+                    {"source_id": "ap", "stance": "supports", "origin": "ap",
+                     "quote": "A magnitude 7.6 earthquake struck"}]
+        urls = {"jma": "https://www.jma.go.jp/report.pdf",
+                "ap": "https://ny1.com/ap-story"}
+        self.assertFalse(independently_supported(evidence, urls, "地震震级为7.6"))
+        self.assertTrue(independently_supported(evidence, urls, "地震发生后展开救援"))
+
     def test_refresh_requires_unchanged_cited_passage(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

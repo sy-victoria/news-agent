@@ -14,7 +14,7 @@ import tempfile
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote, urljoin, urlparse
 from xml.etree import ElementTree
@@ -541,11 +541,16 @@ def capture_usgs_geojson(response: requests.Response, url: str) -> dict:
     place = props.get("place")
     if not isinstance(magnitude, (int, float)) or not isinstance(event_time, (int, float)) or not place:
         raise ValueError("USGS GeoJSON is missing required magnitude, time or place")
-    timestamp = datetime.fromtimestamp(event_time / 1000, timezone.utc).isoformat()
+    event_datetime = datetime.fromtimestamp(event_time / 1000, timezone.utc)
+    timestamp = event_datetime.isoformat()
     reviewed = props.get("status") == "reviewed"
     paragraphs = [f"USGS event title: {props.get('title') or place}.",
                   f"USGS reports magnitude {magnitude:g} at {timestamp} UTC, at {place}.",
                   f"USGS event status: {props.get('status', 'not provided')}."]
+    if "japan" in place.casefold():
+        japanese_time = event_datetime.astimezone(timezone(timedelta(hours=9)))
+        paragraphs.append("Converted Japan Standard Time (UTC+09:00): "
+                          + japanese_time.strftime("%Y-%m-%d %H:%M:%S") + " JST.")
     if len(coordinates) >= 3:
         paragraphs.append(f"USGS event coordinates: longitude {coordinates[0]}, latitude {coordinates[1]}, depth {coordinates[2]} km.")
     paragraphs.append("This is a structured USGS GeoJSON record; values are attributed to USGS and are not eyewitness imagery.")

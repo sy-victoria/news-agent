@@ -297,6 +297,15 @@ class VerificationTests(unittest.TestCase):
         self.assertTrue(contradiction_scope_compatible(
             "USGS在2025-03-28T06:20:52 UTC报告7.7级主震",
             "USGS reports magnitude 7.6 at 2025-03-28T06:20:52.000000+00:00 UTC, at Mandalay."))
+        self.assertFalse(contradiction_scope_compatible(
+            "2024年1月1日16时10分日本能登半岛发生地震",
+            "USGS reports magnitude 7.5 at 2024-01-01T07:10:09+00:00 UTC, at Noto, Japan."))
+        self.assertTrue(contradiction_scope_compatible(
+            "2024年1月1日16时10分日本能登半岛发生7.6级地震",
+            "USGS reports magnitude 7.5 at 2024-01-01T07:10:09+00:00 UTC, at Noto, Japan."))
+        self.assertFalse(contradiction_scope_compatible(
+            "日本气象厅报告2024年1月1日16时10分能登地震震级为7.6",
+            "USGS reports magnitude 7.5 at 2024-01-01T07:10:09+00:00 UTC, at Noto, Japan."))
 
     def test_repeated_global_record_keeps_specific_yearly_fact(self):
         from news_agent.app import collapse_global_year_restatements

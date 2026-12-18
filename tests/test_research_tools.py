@@ -4,6 +4,7 @@ import os
 import socket
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -11,12 +12,25 @@ from unittest.mock import Mock, patch
 
 from news_agent.research_tools import (article_text_is_access_challenge, article_text_is_javascript_shell,
                                        explicit_publication_date,
-                                       capture_user_file, extract_article, navigate_selenium,
+                                       capture_directory, capture_user_file, capture_usgs_geojson,
+                                       extract_article, navigate_selenium,
                                        news_search, read_passages, require_public_url)
 from open_deep_research.utils import get_all_tools
 
 
 class ResearchToolTests(unittest.TestCase):
+    def test_usgs_japan_event_includes_explicit_local_time_conversion(self):
+        event_time = int(datetime(2024, 1, 1, 7, 10, 9, tzinfo=timezone.utc).timestamp() * 1000)
+        response = Mock(content=b'{"type":"Feature"}')
+        response.url = "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=sample&format=geojson"
+        response.json.return_value = {"type": "Feature", "properties": {
+            "mag": 7.5, "time": event_time, "place": "Noto Peninsula, Japan", "status": "reviewed"},
+            "geometry": {"coordinates": [137.2, 37.4, 10]}}
+        with tempfile.TemporaryDirectory() as folder, capture_directory(Path(folder)):
+            snapshot = capture_usgs_geojson(response, response.url)
+        self.assertTrue(any("2024-01-01 16:10:09 JST" in row["text"]
+                            for row in snapshot["paragraphs"]))
+
     def test_publication_date_requires_article_metadata(self):
         shell = '<html><meta name="copyright" content="2026"><p>2024 Olympic final</p></html>'
         self.assertIsNone(explicit_publication_date(shell))
