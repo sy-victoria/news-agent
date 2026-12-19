@@ -1,0 +1,36 @@
+{
+  "kind": "integration_smoke_report",
+  "experiment_id": "checkpoint-smoke-20261218",
+  "server": "10.82.1.226",
+  "attempt_dir": "runs/checkpoint-smoke-20261218/attempts/67a224a417a0496d94d58aaea9c764dd",
+  "code_commit_at_start": "c26dbef7126c59cd8b0c58f4565171af7299eae5",
+  "model": "local news-qwen14",
+  "search_api": "none",
+  "supplied_source_count": 2,
+  "source_capture_success_count": 1,
+  "source_capture_failure_count": 1,
+  "capture_failure_type": "gaierror",
+  "initial_evidence_file_count": 27,
+  "research_graph": {
+    "status": "finished",
+    "duration_ms": 222175,
+    "sqlite_checkpoints_written": true
+  },
+  "first_prepare_episode": {
+    "status": "finished",
+    "duration_ms": 31369
+  },
+  "followup_graph": {
+    "status": "no_completion_record_after_480_second_process_limit",
+    "completed": false
+  },
+  "resume_probe": {
+    "status": "rejected_before_graph_resume",
+    "reason": "One supplied-source JSON snapshot was recaptured with a different retrieval timestamp; schema 1 compared raw bytes.",
+    "fix_commit": "88474bd3f71a68d46fe8c3d055acc36c68e771cb",
+    "fix_verification": "195 server tests passed, including timestamp-only recapture and checkpoint resume tests",
+    "real_model_resume_after_fix_verified": false
+  },
+  "editorial_acceptance": false,
+  "notes": "This is an engineering smoke test, not a frozen evidence case or a dual-source news verification result. The schema 1 attempt cannot be resumed under the stricter schema 2 fingerprint guard."
+}
