@@ -6,25 +6,46 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 from news_agent.episode import EpisodeStore
-from news_agent.research import run
+from news_agent.research import evidence_fingerprint, run
 from news_agent.tool_policy import require_source_lead
 
 
 class ResearchTests(unittest.TestCase):
+    def test_evidence_fingerprint_ignores_only_refetch_time(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "source.json"
+            snapshot = {"url": "https://agency.example/report", "retrieved": "first",
+                        "paragraphs": [{"id": "P1", "text": "Original fact"}]}
+            path.write_text(json.dumps(snapshot), encoding="utf-8")
+            original = evidence_fingerprint(path)
+            path.write_text(json.dumps({**snapshot, "retrieved": "second"}), encoding="utf-8")
+            self.assertEqual(evidence_fingerprint(path), original)
+            snapshot["paragraphs"][0]["text"] = "Changed fact"
+            path.write_text(json.dumps(snapshot), encoding="utf-8")
+            self.assertNotEqual(evidence_fingerprint(path), original)
+
     def test_resume_uses_saved_graph_input_without_recapturing_supplied_source(self):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder) / "attempt"
             url = "https://agency.example/update"
-            captured = {"id": "saved", "url": url, "paragraphs": [{"id": "P1"}]}
+            captured = {"id": "saved", "url": url, "retrieved": "first",
+                        "paragraphs": [{"id": "P1", "text": "Supported fact"}]}
+            snapshot_path = output / "evidence" / "saved.json"
             graph_calls = []
+
+            def fetch_snapshot(_url):
+                snapshot_path.parent.mkdir(parents=True, exist_ok=True)
+                snapshot_path.write_text(json.dumps(captured), encoding="utf-8")
+                return captured
 
             async def graph(_builder, _database, thread, _state, _config, *, resume=False):
                 graph_calls.append((thread, resume))
                 if len(graph_calls) == 1:
+                    snapshot_path.write_text(json.dumps({**captured, "retrieved": "second"}), encoding="utf-8")
                     raise RuntimeError("interrupted")
                 return {}
 
-            with patch("news_agent.research.extract_article", return_value=captured) as fetch:
+            with patch("news_agent.research.extract_article", side_effect=fetch_snapshot) as fetch:
                 with patch("news_agent.research.invoke_checkpointed_graph", side_effect=graph):
                     with patch("news_agent.research.prepare_episode",
                                side_effect=lambda topic, _folder, store, **options:

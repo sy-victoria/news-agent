@@ -23,7 +23,7 @@ class JobTests(unittest.TestCase):
                 job["attempts"] = 2
                 previous = root / "attempts" / "jobs" / job_id / "1"
                 previous.mkdir(parents=True)
-                (previous / "graph_input.json").write_text("{}", encoding="utf-8")
+                (previous / "graph_input.json").write_text('{"schema_version":2}', encoding="utf-8")
                 (previous / "graph_checkpoints.sqlite3").write_bytes(b"checkpoint")
                 (previous / "source_leads.json").write_text("[]", encoding="utf-8")
                 spec = research_run_spec("Flood update", style="flash", duration=90,

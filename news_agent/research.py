@@ -29,6 +29,18 @@ def captured_urls(folder: Path) -> set[str]:
     return {json.loads(path.read_text(encoding="utf-8"))["url"] for path in folder.glob("*.json")}
 
 
+def evidence_fingerprint(path: Path) -> str:
+    """Hash content, allowing a later fetch to update only the retrieval time."""
+    if path.suffix != ".json":
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    snapshot = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(snapshot, dict):
+        raise ValueError("Evidence snapshot must be an object")
+    content = {key: value for key, value in snapshot.items() if key != "retrieved"}
+    return hashlib.sha256(json.dumps(content, sort_keys=True, ensure_ascii=False,
+                                     separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
 async def run(topic: str, output: Path, *, store_root: Path | None = None,
               style: str = "flash", duration: int = 90, search_api: str | None = None,
               research_prompt: str | None = None, source_file: Path | None = None,
@@ -112,15 +124,16 @@ async def _run(topic: str, output: Path, *, store_root: Path | None = None,
         graph_input_path = output / "graph_input.json"
         if resume:
             saved_input = json.loads(graph_input_path.read_text(encoding="utf-8"))
+            if saved_input.get("schema_version") != 2:
+                raise ValueError("Unsupported graph input version; cannot resume checkpoint")
             for name, digest in saved_input["initial_evidence_sha256"].items():
-                if Path(name).name != name or hashlib.sha256(
-                        (output / "evidence" / name).read_bytes()).hexdigest() != digest:
+                if Path(name).name != name or evidence_fingerprint(output / "evidence" / name) != digest:
                     raise ValueError("Initial evidence changed; cannot resume checkpoint")
             prompt = saved_input["prompt"]
         else:
-            initial_evidence = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+            initial_evidence = {path.name: evidence_fingerprint(path)
                                 for path in (output / "evidence").iterdir() if path.is_file()}
-            graph_input_path.write_text(json.dumps({"prompt": prompt,
+            graph_input_path.write_text(json.dumps({"schema_version": 2, "prompt": prompt,
                                                      "initial_evidence_sha256": initial_evidence},
                                                     ensure_ascii=False, indent=2), encoding="utf-8")
         with phase("research_graph"):

@@ -26,6 +26,9 @@ def resumable_research_attempt(path: Path, payload: dict) -> bool:
         if any(not (path / name).is_file() for name in
                ("graph_input.json", "graph_checkpoints.sqlite3", "run_config.json", "source_leads.json")):
             return False
+        graph_input = json.loads((path / "graph_input.json").read_text(encoding="utf-8"))
+        if not isinstance(graph_input, dict) or graph_input.get("schema_version") != 2:
+            return False
         saved = json.loads((path / "run_config.json").read_text(encoding="utf-8"))
         search_api = payload.get("search_api") or ("tavily" if os.environ.get("TAVILY_API_KEY") else "none")
         expected = research_run_spec(
