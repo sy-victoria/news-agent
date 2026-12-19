@@ -1,0 +1,34 @@
+{
+  "kind": "integration_resume_report",
+  "experiment_id": "checkpoint-resume-v2-20261219",
+  "server": "10.82.1.226",
+  "attempt_dir": "runs/checkpoint-resume-v2-20261219/attempts/5c425a7ab49a4f22851198cb5ec88321",
+  "code_commit_at_run": "62b238ce594941a616648b11224b49c264022d6f",
+  "model": "local news-qwen14",
+  "source": "NTSB preliminary Key Bridge report PDF",
+  "source_count": 1,
+  "first_run": {
+    "process_limit_seconds": 180,
+    "research_graph_status": "finished",
+    "research_graph_duration_ms": 106212,
+    "followup_graph_status": "started_without_completion_record"
+  },
+  "resumed_run": {
+    "same_attempt_directory": true,
+    "research_graph_status": "loaded_completed_checkpoint",
+    "research_graph_duration_ms": 23,
+    "run_status": "finished",
+    "draft_status": "insufficient_evidence",
+    "verified_claims": 0,
+    "script_sentences": 0
+  },
+  "ledger_side_effects_observed": {
+    "episodes": 2,
+    "revisions": 3,
+    "cause": "The completed first preparation was rerun on resume."
+  },
+  "preparation_receipt_fix_commit": "97c4a09a48463e5c4d289238caa31968b54437b1",
+  "preparation_receipt_real_model_validation": false,
+  "editorial_acceptance": false,
+  "notes": "This verifies that a completed real research graph was loaded from its checkpoint. It does not prove resume from a partially completed graph node, draft quality, or dual-source verification. The new preparation receipt was tested with an interrupted workflow but not yet replayed with the real model."
+}
