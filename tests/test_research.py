@@ -11,6 +11,58 @@ from news_agent.tool_policy import require_source_lead
 
 
 class ResearchTests(unittest.TestCase):
+    def test_resume_reuses_prepared_revision_without_duplicate_episode(self):
+        class SimulatedCrash(BaseException):
+            pass
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            output = root / "attempt"
+            url = "https://agency.example/report"
+            snapshot = {"id": "saved", "url": url,
+                        "paragraphs": [{"id": "P1", "text": "Evidence"}]}
+            graph_calls = []
+
+            def capture(_url):
+                target = output / "evidence" / "saved.json"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(json.dumps(snapshot), encoding="utf-8")
+                return snapshot
+
+            async def graph(_builder, _database, thread, _state, _config, **_options):
+                graph_calls.append(thread)
+                if thread == "followup" and graph_calls.count("followup") == 1:
+                    raise SimulatedCrash()
+                return {}
+
+            def prepare(topic, _folder, store, *, episode_id=None, **_options):
+                if episode_id:
+                    return episode_id, store.new_revision(episode_id)
+                return store.new_episode(topic)
+
+            with patch("news_agent.research.extract_article", side_effect=capture) as fetch, \
+                    patch("news_agent.research.invoke_checkpointed_graph", side_effect=graph), \
+                    patch("news_agent.research.prepare_episode", side_effect=prepare) as prepared:
+                with self.assertRaises(SimulatedCrash):
+                    asyncio.run(run("Update", output, store_root=root, source_urls=[url]))
+                store = EpisodeStore(root)
+                try:
+                    self.assertEqual(store.connection.execute("SELECT count(*) FROM episode").fetchone()[0], 1)
+                    self.assertEqual(store.connection.execute("SELECT count(*) FROM revision").fetchone()[0], 1)
+                finally:
+                    store.close()
+                asyncio.run(run("Update", output, store_root=root, source_urls=[url], resume=True))
+
+            store = EpisodeStore(root)
+            try:
+                self.assertEqual(store.connection.execute("SELECT count(*) FROM episode").fetchone()[0], 1)
+                self.assertEqual(store.connection.execute("SELECT count(*) FROM revision").fetchone()[0], 2)
+            finally:
+                store.close()
+            self.assertEqual(fetch.call_count, 1)
+            self.assertEqual(prepared.call_count, 2)
+            self.assertEqual(graph_calls, ["research", "followup", "research", "followup"])
+
     def test_evidence_fingerprint_ignores_only_refetch_time(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "source.json"

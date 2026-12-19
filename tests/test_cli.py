@@ -41,7 +41,8 @@ class CliTests(unittest.TestCase):
             ]
             with patch("news_agent.research.invoke_checkpointed_graph", side_effect=graph):
                 with patch("news_agent.research.prepare_episode", side_effect=prepare):
-                    with patch("news_agent.research.EpisodeStore.manifest", side_effect=drafts):
+                    with patch("news_agent.research.EpisodeStore.manifest",
+                               side_effect=[drafts[0], drafts[0], drafts[1], drafts[1]]):
                         with patch("news_agent.research.script_markdown", return_value="script"):
                             with patch("news_agent.research.verification_markdown", return_value="report"):
                                 asyncio.run(run("event", output, duration=60))

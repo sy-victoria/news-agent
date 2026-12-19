@@ -41,6 +41,48 @@ def evidence_fingerprint(path: Path) -> str:
                                      separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
+def prepare_with_receipt(topic: str, folder: Path, store: EpisodeStore,
+                         receipt_path: Path, *, config_sha256: str, style: str,
+                         duration: int, episode_id: str | None,
+                         already_covered: list[str] | None = None) -> tuple[str, str]:
+    """Reuse a completed ledger revision after graph recovery."""
+    covered_hash = hashlib.sha256(json.dumps(already_covered or [], ensure_ascii=False,
+                                              separators=(",", ":")).encode("utf-8")).hexdigest()
+    if receipt_path.is_file():
+        saved = json.loads(receipt_path.read_text(encoding="utf-8"))
+        if (saved.get("schema_version") != 1 or saved.get("config_sha256") != config_sha256
+                or saved.get("requested_episode_id") != episode_id
+                or saved.get("already_covered_sha256") != covered_hash):
+            raise ValueError("Saved preparation receipt does not match this research attempt")
+        for name, digest in saved["evidence_sha256"].items():
+            if Path(name).name != name or evidence_fingerprint(folder / name) != digest:
+                raise ValueError("Evidence changed since the saved preparation")
+        manifest = store.manifest(saved["revision_id"])
+        if (manifest["revision"]["episode_id"] != saved["episode_id"]
+                or script_fingerprint(manifest) != saved["script_sha256"]):
+            raise ValueError("Saved preparation revision changed")
+        row = store.connection.execute("SELECT topic FROM episode WHERE id=?",
+                                       (saved["episode_id"],)).fetchone()
+        if row is None or row["topic"] != topic:
+            raise ValueError("Saved preparation belongs to another event")
+        return saved["episode_id"], saved["revision_id"]
+
+    actual_episode_id, revision_id = prepare_episode(
+        topic, folder, store, style=style, duration=duration, episode_id=episode_id,
+        already_covered=already_covered)
+    manifest = store.manifest(revision_id)
+    receipt = {"schema_version": 1, "config_sha256": config_sha256,
+               "requested_episode_id": episode_id, "already_covered_sha256": covered_hash,
+               "episode_id": actual_episode_id, "revision_id": revision_id,
+               "script_sha256": script_fingerprint(manifest),
+               "evidence_sha256": {path.name: evidence_fingerprint(path)
+                                   for path in folder.iterdir() if path.is_file()}}
+    pending = receipt_path.with_suffix(".json.tmp")
+    pending.write_text(json.dumps(receipt, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(pending, receipt_path)
+    return actual_episode_id, revision_id
+
+
 async def run(topic: str, output: Path, *, store_root: Path | None = None,
               style: str = "flash", duration: int = 90, search_api: str | None = None,
               research_prompt: str | None = None, source_file: Path | None = None,
@@ -144,9 +186,10 @@ async def _run(topic: str, output: Path, *, store_root: Path | None = None,
         store = EpisodeStore(store_root or output.parent)
         try:
             with phase("prepare_episode"):
-                episode_id, revision_id = prepare_episode(topic, output / "evidence", store,
-                                                          style=style, duration=duration,
-                                                          episode_id=episode_id)
+                episode_id, revision_id = prepare_with_receipt(
+                    topic, output / "evidence", store, output / "initial_prepare.json",
+                    config_sha256=run_spec["config_sha256"], style=style, duration=duration,
+                    episode_id=episode_id)
             manifest = store.manifest(revision_id)
             # A short but nonempty script can still be too brief to render.
             # Search again, then recheck overlooked details in saved articles.
@@ -179,9 +222,11 @@ async def _run(topic: str, output: Path, *, store_root: Path | None = None,
                 recovery["new_urls"] = sorted(captured_urls(folder) - before)
                 try:
                     with phase("followup_prepare"):
-                        _episode_id, alternative_id = prepare_episode(
-                            topic, folder, store, style=style, duration=duration,
-                            episode_id=episode_id, already_covered=covered)
+                        _episode_id, alternative_id = prepare_with_receipt(
+                            topic, folder, store, output / "followup_prepare.json",
+                            config_sha256=run_spec["config_sha256"], style=style,
+                            duration=duration, episode_id=episode_id,
+                            already_covered=covered)
                     alternative = store.manifest(alternative_id)
                     alternative_chars = sum(len(s["text"]) for s in alternative["sentences"])
                     alternative_gaps = assess_gaps(topic, alternative, target_chars)
