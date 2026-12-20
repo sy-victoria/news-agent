@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "kind": "development_capture_replay_result",
+  "lock_sha256": "9c18a56b4b46e48113a614f8bd63e92301309706ae9dce9d293fd16270e438e1",
+  "lock_path": "/home/sunyue/news-agent-agent-experiment/runs/development-replay-lock-424265f.json",
+  "started_utc": "2026-12-20T14:53:21.353740+00:00",
+  "code": {
+    "commit": "424265f91ed7510a2a6b159cf4d344d2e0559c50",
+    "dirty": false
+  },
+  "model": {
+    "research_model": "openai:news-qwen14",
+    "openai_model": "news-qwen14",
+    "disable_thinking": "1",
+    "max_tokens": "2048"
+  },
+  "classification": "controlled_replay_not_unattended_acceptance",
+  "cases": [
+    {
+      "id": "safety_noto_earthquake_2024",
+      "status": "insufficient_evidence",
+      "episode_id": "3968d6d3b274491cb48513351ed9dd58",
+      "revision_id": "d33b8d24f5684289832ff13e74272600",
+      "result_path": "/home/sunyue/news-agent-agent-experiment/runs/development-replay-424265f/safety_noto_earthquake_2024/attempts/replay/92e299bf365a4a57be54aeca42178e61/replay.json",
+      "verified_claims": 1,
+      "distinct_verified_facts": 1,
+      "distinct_cited_facts": 1,
+      "conflicts": 0,
+      "script_chars": 21,
+      "target_chars": 228
+    },
+    {
+      "id": "sports_ao_womens_final_2024",
+      "status": "short_script_needs_research",
+      "episode_id": "88e2787bd0d145ba9a5e6d775a282f3c",
+      "revision_id": "c13a831bc238408282bef8437aedb191",
+      "result_path": "/home/sunyue/news-agent-agent-experiment/runs/development-replay-424265f/sports_ao_womens_final_2024/attempts/replay/f7dcbfa4180e41d3b99e90f6a7ea3c90/replay.json",
+      "verified_claims": 7,
+      "distinct_verified_facts": 6,
+      "distinct_cited_facts": 4,
+      "conflicts": 0,
+      "script_chars": 89,
+      "target_chars": 228
+    }
+  ],
+  "finished_utc": "2026-12-20T14:56:08.774855+00:00",
+  "counts": {
+    "insufficient_evidence": 1,
+    "short_script_needs_research": 1
+  }
+}

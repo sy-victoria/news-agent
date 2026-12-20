@@ -16,6 +16,16 @@
         "../runs/ao-women-source-probe-v2",
         "../runs/ao-women-independent-probe"
       ]
+    },
+    {
+      "id": "statistics_global_temperature_2023",
+      "topic": "2023年全球气温与历史纪录",
+      "style": "flash",
+      "duration": 60,
+      "capture_dirs": [
+        "../runs/corpus-climate-2023/evidence",
+        "../runs/corpus-climate-2023-extra/evidence"
+      ]
     }
   ]
 }

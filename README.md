@@ -149,7 +149,7 @@ python -m news_agent.replay_matrix lock --manifest benchmarks/development_replay
 python -m news_agent.replay_matrix run --lock benchmarks/development_replay_lock.json --output runs/replay-matrix-001
 ```
 
-`development_replay_cases.json` 目前列出能登地震与澳网女单决赛的服务器来源目录；其他题材在确认实际采集目录并锁定文件后加入。若来源内容需更新，建立新的锁文件和结果目录，保留旧实验记录。不要把留出案例放入开发回放矩阵。
+`development_replay_cases.json` 目前列出能登地震、澳网女单决赛和 2023 年全球气温的服务器来源目录；其他题材在确认实际采集目录并锁定文件后加入。若来源内容需更新，建立新的锁文件和结果目录，保留旧实验记录。不要把留出案例放入开发回放矩阵。
 逐来源引文核查默认每次处理 4 条候选事实，可用 `NEWS_AGENT_EVIDENCE_BATCH_SIZE=1..8` 调整；每条返回引文仍须逐字存在于该来源，随后还要通过独立的引文蕴含检查。设为 1 可复现早期逐条调用方式。
 
 ```bash
