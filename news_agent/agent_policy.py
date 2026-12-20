@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime, timezone
 
 
 SKILLS = {
@@ -11,7 +12,8 @@ SKILLS = {
     "sports": ("核实赛事名称、阶段、日期、对手和最终比分，再核实分局或过程。"
                "不同轮次和总比分不得混淆；奖项与里程碑须单独有证据。"),
     "statistics": ("核实指标定义、统计口径、发布机构、时间范围和单位。"
-                   "比较数据时核对基期；不得把相关性写成因果。"),
+                   "比较数据时核对基期；不得把相关性写成因果。"
+                   "旧年度的动态纪录须核实报告发布时间，不能冒充当前纪录。"),
     "general": ("核实事件时间、地点、主体、主要进展和已确认影响。"
                 "保留未解决冲突，不把推测写成事实。"),
 }
@@ -89,7 +91,34 @@ def core_result_verified(topic: str, statements: list[str], skill: str) -> bool:
                and (not named_subject or named_subject in statement) for statement in statements)
 
 
-def assess_gaps(topic: str, manifest: dict, target_chars: int) -> dict:
+def historical_record_gaps(manifest: dict, as_of_year: int) -> list[str]:
+    """Require a sourced reporting date when an old annual record is narrated."""
+    gaps = []
+    for sentence in manifest["sentences"]:
+        for claim in sentence.get("claims", []):
+            if claim.get("status") != "verified":
+                continue
+            statement = claim["statement"]
+            record = re.search(r"(?<!\d)(20\d{2})年.{0,65}(?:最热|最暖|最高|纪录|记录)", statement)
+            if (not record or int(record[1]) >= as_of_year
+                    or not re.search(r"全球|地球|自18\d{2}年以来", statement)
+                    or re.search(r"陆地|海洋|海面|地区|国家", statement)):
+                continue
+            publication_years = {int(match[1]) for evidence in claim.get("evidence", [])
+                                 if evidence.get("stance") == "supports"
+                                 if (match := re.match(r"(20\d{2})", evidence.get("published_at") or ""))}
+            narration = sentence["text"]
+            has_reporting_context = any(
+                re.search(rf"(?<!\d){year}年.{{0,16}}(?:发布|报告|通报|公布|截至)", narration)
+                or re.search(rf"(?:截至|发布于|报告于)(?:(?:\d{{1,2}}月)?)(?<!\d){year}年", narration)
+                for year in publication_years)
+            if not has_reporting_context:
+                gaps.append(statement)
+    return list(dict.fromkeys(gaps))
+
+
+def assess_gaps(topic: str, manifest: dict, target_chars: int,
+                as_of_year: int | None = None) -> dict:
     """Use the current evidence ledger, never the research model's free-form report."""
     verified = [claim for claim in manifest["claims"] if claim["status"] == "verified"]
     conflicts = [claim for claim in manifest["claims"] if claim["status"] == "conflict"]
@@ -98,6 +127,8 @@ def assess_gaps(topic: str, manifest: dict, target_chars: int) -> dict:
     skill = choose_skill(topic)
     distinct = distinct_verified_statements([claim["statement"] for claim in verified], skill)
     core_result = core_result_verified(topic, [claim["statement"] for claim in verified], skill)
+    historical_gaps = historical_record_gaps(
+        manifest, as_of_year or datetime.now(timezone.utc).year) if skill == "statistics" else []
     cited = list({claim.get("id", claim["statement"]): claim
                   for sentence in manifest["sentences"]
                   for claim in sentence.get("claims", [])
@@ -122,29 +153,36 @@ def assess_gaps(topic: str, manifest: dict, target_chars: int) -> dict:
         missing.append("核实事件发生或官方发布的具体时间")
     if chars < target_chars:
         missing.append("查找已有报道中遗漏的独立、可核实过程或后续进展；不要重复同一结果")
+    if historical_gaps:
+        missing.append("历史年度纪录须在口播注明有来源支持的报告发布时间，不能写成当前仍成立的纪录")
     needs_followup = (not core_result or not narrated_core_result or len(distinct) < 3
-                      or len(distinct_cited) < 3 or chars < target_chars or bool(conflicts))
+                      or len(distinct_cited) < 3 or chars < target_chars or bool(conflicts)
+                      or bool(historical_gaps))
     return {"skill": skill, "skill_instruction": SKILLS[skill], "verified_count": len(verified),
             "distinct_verified_count": len(distinct),
             "core_result_verified": core_result,
             "distinct_cited_count": len(distinct_cited),
             "core_result_narrated": narrated_core_result,
+            "historical_record_gaps": historical_gaps,
+            "temporal_scope_valid": not historical_gaps,
             "conflict_count": len(conflicts), "unverified_count": len(unverified),
             "script_chars": chars, "target_chars": target_chars, "missing": missing,
-            "unresolved_claims": [claim["statement"] for claim in conflicts + unverified][:12],
+            "unresolved_claims": list(dict.fromkeys(
+                [claim["statement"] for claim in conflicts + unverified] + historical_gaps))[:12],
             "covered_claims": distinct[:16],
             "cited_claims": distinct_cited[:16],
             "needs_followup": needs_followup}
 
 
-def evidence_score(gaps: dict) -> tuple[bool, bool, bool, int, int, int]:
+def evidence_score(gaps: dict) -> tuple:
     """Select the revision closest to a usable draft without weakening the fact gate."""
     verified = gaps.get("distinct_verified_count", gaps["verified_count"])
     chars = gaps["script_chars"]
     target = gaps.get("target_chars", chars or 1)
     cited = gaps.get("distinct_cited_count", verified)
     return (gaps.get("core_result_verified", True) and gaps.get("core_result_narrated", True),
-            verified >= 3, cited >= 3, chars >= target, min(chars, target),
+            verified >= 3, cited >= 3, gaps.get("temporal_scope_valid", True),
+            chars >= target, min(chars, target),
             cited, verified, -gaps["conflict_count"])
 
 
@@ -152,6 +190,7 @@ def draft_gate(gaps: dict) -> bool:
     """Keep a long script from passing without its core result or distinct facts."""
     return (gaps.get("core_result_verified", True)
             and gaps.get("core_result_narrated", True)
+            and gaps.get("temporal_scope_valid", True)
             and gaps.get("distinct_verified_count", gaps["verified_count"]) >= 3
             and gaps.get("distinct_cited_count", 0) >= 3
             and gaps["script_chars"] >= gaps["target_chars"])
