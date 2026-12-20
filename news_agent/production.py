@@ -8,6 +8,7 @@ import unicodedata
 from pathlib import Path
 
 from .episode import EpisodeStore, actionable_asset_license, file_sha256, independently_supported
+from .antigravity_visual import load_candidate
 from .video import render
 
 
@@ -68,7 +69,8 @@ def supported_game_score(sentence: dict) -> dict | None:
 
 def render_revision(store: EpisodeStore, revision_id: str, topic: str,
                     target_seconds: int = 90, voice: str = "zh-CN-XiaoxiaoNeural",
-                    asset_map: dict[int, str] | None = None) -> None:
+                    asset_map: dict[int, str] | None = None,
+                    visual_map: dict[int, str] | None = None) -> None:
     manifest = store.manifest(revision_id)
     revision = manifest["revision"]
     if revision["status"] != "draft":
@@ -78,9 +80,13 @@ def render_revision(store: EpisodeStore, revision_id: str, topic: str,
     if not manifest["sentences"]:
         raise ValueError("No evidence-linked sentences to render")
     asset_map = asset_map or {}
-    if any(not isinstance(position, int) or position < 1 or position > len(manifest["sentences"])
-           for position in asset_map):
-        raise ValueError("Asset map contains an invalid sentence position")
+    visual_map = visual_map or {}
+    for name, mapping in (("Asset", asset_map), ("Visual", visual_map)):
+        if any(not isinstance(position, int) or position < 1 or position > len(manifest["sentences"])
+               for position in mapping):
+            raise ValueError(f"{name} map contains an invalid sentence position")
+    if asset_map.keys() & visual_map.keys():
+        raise ValueError("A sentence cannot use both a photo and an AI visual candidate")
     destination = store.root / revision["episode_id"] / "revisions" / revision_id
     sources = {}
     sentences = []
@@ -106,6 +112,11 @@ def render_revision(store: EpisodeStore, revision_id: str, topic: str,
                     or file_sha256(Path(asset["path"])) != asset["sha256"]):
                 raise ValueError(f"Visual asset for sentence {index} is not approved or has changed")
             entry.update(photo=asset["path"], asset_attribution=asset["attribution"])
+        if index in visual_map:
+            candidate, image = load_candidate(store, revision_id, sentence, visual_map[index])
+            entry.update(photo=str(image), asset_attribution="AI 生成画面 · 示意",
+                         visual_candidate_id=candidate["candidate_id"],
+                         visual_candidate_sha256=candidate["image_sha256"])
         sentences.append(entry)
     render(destination, topic, revision["checked_at"], sentences,
            list(sources.values()), target_seconds, voice)
@@ -125,11 +136,15 @@ def render_revision(store: EpisodeStore, revision_id: str, topic: str,
         shot_id = store.add_shot(revision_id, sentence["id"], round(shot["start"] * 1000),
                                   round(shot["end"] * 1000), ", ".join(source_id[:8] for source_id in shot["source_ids"]),
                                   asset_id=asset_map.get(index))
+        provenance = ({"chart": shot.get("chart"), "candidate_id": shot["visual_candidate_id"],
+                       "candidate_sha256": shot["visual_candidate_sha256"],
+                       "source_ids": shot["source_ids"]} if shot.get("visual_candidate_id")
+                      else shot.get("chart"))
         with store.connection:
             store.connection.execute("""INSERT OR REPLACE INTO generated_visual
                 (shot_id, path, sha256, kind, chart_json) VALUES (?, ?, ?, ?, ?)""",
                 (shot_id, relative_path, digest, shot["visual"],
-                 json.dumps(shot.get("chart"), ensure_ascii=False)))
+                 json.dumps(provenance, ensure_ascii=False)))
 
 def render_auto_imagery(store: EpisodeStore, revision_id: str, topic: str,
                         target_seconds: int = 90, voice: str = "zh-CN-XiaoxiaoNeural",

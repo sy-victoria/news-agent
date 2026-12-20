@@ -100,6 +100,20 @@ def export_revision(store: EpisodeStore, revision_id: str, destination: Path) ->
                     shutil.copy2(video.parent / visual["path"], target)
                     if file_sha256(target) != visual["sha256"]:
                         raise ValueError("Generated image differs from its rendered version")
+                    if visual["kind"] == "ai_illustration":
+                        from .antigravity_visual import candidate_directory, load_candidate
+                        candidate_id = visual["chart"]["candidate_id"]
+                        candidate, original = load_candidate(store, revision_id, sentence, candidate_id)
+                        origin = candidate_directory(store, revision_id, candidate_id)
+                        names = ["request.json", "result.json", "review.json", original.name]
+                        if candidate.get("reference_asset"):
+                            names += [item.name for item in origin.glob("reference.*")]
+                        for name in names:
+                            target = staging / "visual_candidates" / candidate_id / name
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copy2(origin / name, target)
+                            if file_sha256(target) != file_sha256(origin / name):
+                                raise ValueError("AI illustration provenance changed during export")
         for name, field in [("news.mp4", "video_sha256"), ("subtitles.srt", "subtitles_sha256")]:
             if file_sha256(staging / name) != revision[field]:
                 raise ValueError(f"File differs from approved version: {name}")

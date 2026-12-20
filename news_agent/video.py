@@ -172,7 +172,7 @@ def visual_template(topic: str, text: str, chart: dict | None) -> str:
 
 def photo_card(path: Path, photo: Path, topic: str, text: str, source_label: str,
                checked: str, index: int, total: int, chart: dict | None = None,
-               attribution: str = "") -> None:
+               attribution: str = "", ai_illustration: bool = False) -> None:
     """Render a sentence over a real news photograph with a bottom scrim.
 
     若 chart 含比分，则在右下角叠加半透明比分小面板，兼顾真实画面与数据。
@@ -234,10 +234,21 @@ def photo_card(path: Path, photo: Path, topic: str, text: str, source_label: str
         image = Image.alpha_composite(image.convert("RGBA"), panel).convert("RGB")
         draw = ImageDraw.Draw(image)
     draw.rectangle((105, 918, 1815, 1020), fill="#0a1626")
-    draw.text((140, 936), f"来源：{source_label}", font=font(26), fill="#d6e3ed")
+    source_text = f"来源：{source_label}"
+    for size in (26, 23, 20, 17):
+        source_face = font(size)
+        if draw.textlength(source_text, font=source_face) <= 1630:
+            break
+    else:
+        raise ValueError("来源标注过长，无法在画面中完整显示")
+    draw.text((140, 936), source_text, font=source_face, fill="#d6e3ed")
     draw.text((620, 975), f"画面：{attribution[:44]}", font=font(23), fill="#9bb2c5")
     draw.text((115, 975), f"核查截止：{checked[:19]} UTC", font=font(26), fill="#9bb2c5")
     draw.text((1715, 975), f"{index}/{total}", font=font(26), fill="#9bb2c5")
+    if ai_illustration:
+        draw.rounded_rectangle((1390, 45, 1835, 125), radius=16, fill="#0a1626",
+                               outline="#e8b75b", width=3)
+        draw.text((1415, 64), "AI 生成画面 · 示意", font=font(34), fill="white")
     image.save(path)
 
 
@@ -379,11 +390,12 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
         photo = Path(sentence["photo"]) if sentence.get("photo") else None
         if photo is not None:
             photo_card(image, photo, topic, sentence["text"], labels, checked, index, len(sentences),
-                       chart, sentence["asset_attribution"])
+                       chart, sentence["asset_attribution"], bool(sentence.get("visual_candidate_id")))
         else:
             card(image, topic, sentence["text"], labels, checked, index, len(sentences), chart)
         storyboard.append({**sentence, "start": round(position, 2), "end": round(position + seconds, 2),
-                            "visual": "licensed_photo" if photo else visual_template(topic, sentence["text"], chart),
+                            "visual": ("ai_illustration" if sentence.get("visual_candidate_id") else
+                                       "licensed_photo" if photo else visual_template(topic, sentence["text"], chart)),
                             "image": image.name})
         subtitles.append(f"{index}\n{srt_time(position)} --> {srt_time(position + seconds)}\n"
                          f"{sentence['text']}\n")
@@ -405,7 +417,8 @@ def render(out: Path, topic: str, checked: str, sentences: list[dict], sources: 
         # zoom 用 1+step*on 线性插值（on 为输出帧序号 0..total_frames-1），
         # 整段恰好从 1.0 推到约 1.12 倍（轻微推近，不放大到噪点/纯色区域）。
         step = 0.12 / max(total_frames - 1, 1)
-        z = f"1+{step:.8f}*on"
+        # Keep the AI disclosure and source bar inside the frame for the entire shot.
+        z = "1" if sentences[i].get("visual_candidate_id") else f"1+{step:.8f}*on"
         video_filters += (
             f"[{i}:v]scale=2560:1440:force_original_aspect_ratio=increase,"
             f"crop=2560:1440,zoompan=z={z}:x=(iw-iw/zoom)/2:y=(ih-ih/zoom)/2:"

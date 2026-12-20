@@ -7,6 +7,7 @@ import json
 import re
 import shutil
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 from uuid import uuid4
@@ -138,3 +139,92 @@ def generate_candidate(store: EpisodeStore, revision_id: str, position: int,
     (destination / "result.json").write_text(
         json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
     return record
+
+
+def candidate_directory(store: EpisodeStore, revision_id: str, candidate_id: str) -> Path:
+    if not re.fullmatch(r"[0-9a-f]{32}", candidate_id):
+        raise ValueError("Invalid visual candidate ID")
+    revision = store.manifest(revision_id)["revision"]
+    return store.root / revision["episode_id"] / "revisions" / revision_id / "visual_candidates" / candidate_id
+
+
+def load_candidate(store: EpisodeStore, revision_id: str, sentence: dict,
+                   candidate_id: str, require_approval: bool = True) -> tuple[dict, Path]:
+    """Recheck immutable image, script, evidence, reference rights and editorial decision."""
+    directory = candidate_directory(store, revision_id, candidate_id)
+    request_path, result_path = directory / "request.json", directory / "result.json"
+    if not request_path.is_file() or not result_path.is_file():
+        raise ValueError("Visual candidate has no complete provenance")
+    request = json.loads(request_path.read_text(encoding="utf-8"))
+    result = json.loads(result_path.read_text(encoding="utf-8"))
+    if any(result.get(key) != value for key, value in request.items()):
+        raise ValueError("Visual candidate request and result differ")
+    manifest = store.manifest(revision_id)
+    revision = manifest["revision"]
+    source_ids = list(dict.fromkeys(evidence["source_id"] for claim in sentence["claims"]
+                                    for evidence in claim["evidence"] if evidence["stance"] == "supports"))
+    if (result.get("candidate_id") != candidate_id or result.get("revision_id") != revision_id
+            or result.get("sentence_id") != sentence["id"]
+            or result.get("sentence_sha256") != hashlib.sha256(sentence["text"].encode()).hexdigest()
+            or result.get("claim_ids") != [claim["id"] for claim in sentence["claims"]]
+            or result.get("source_ids") != source_ids
+            or result.get("checked_at") != revision["checked_at"]
+            or not result.get("requires_on_screen_ai_label")):
+        raise ValueError("Visual candidate no longer matches the checked sentence and evidence")
+    name = Path(str(result.get("image", ""))).name
+    if name not in {"frame.png", "frame.jpg", "frame.jpeg"}:
+        raise ValueError("Visual candidate has an invalid image name")
+    image = directory / name
+    if image.is_symlink() or not image.is_file() or file_sha256(image) != result.get("image_sha256"):
+        raise ValueError("Visual candidate image changed after generation")
+    reference = result.get("reference_asset")
+    if reference:
+        row = store.connection.execute("SELECT * FROM asset WHERE id=? AND episode_id=?",
+                                       (reference.get("id"), revision["episode_id"])).fetchone()
+        if (row is None or row["review_status"] != "approved" or not actionable_asset_license(row["license_text"])
+                or row["sha256"] != reference.get("sha256") or row["license_text"] != reference.get("license_text")
+                or row["attribution"] != reference.get("attribution")
+                or row["origin_url"] != reference.get("origin_url") or not Path(row["path"]).is_file()
+                or file_sha256(Path(row["path"])) != row["sha256"]):
+            raise ValueError("Visual candidate reference license or image changed")
+        copied_reference = directory / f"reference{Path(row['path']).suffix.lower()}"
+        if not copied_reference.is_file() or file_sha256(copied_reference) != row["sha256"]:
+            raise ValueError("Visual candidate reference copy changed")
+    if require_approval:
+        review_path = directory / "review.json"
+        if not review_path.is_file():
+            raise ValueError("Visual candidate has not been reviewed")
+        review = json.loads(review_path.read_text(encoding="utf-8"))
+        if (review.get("decision") != "approve" or review.get("candidate_id") != candidate_id
+                or review.get("result_sha256") != file_sha256(result_path)
+                or review.get("image_sha256") != result["image_sha256"]):
+            raise ValueError("Visual candidate approval is missing or stale")
+    return result, image
+
+
+def review_candidate(store: EpisodeStore, revision_id: str, candidate_id: str,
+                     decision: str, reviewer: str) -> dict:
+    if decision not in {"approve", "reject"} or not reviewer.strip():
+        raise ValueError("A decision and reviewer are required")
+    manifest = store.manifest(revision_id)
+    directory = candidate_directory(store, revision_id, candidate_id)
+    result_path = directory / "result.json"
+    if not result_path.is_file():
+        raise ValueError("Unknown visual candidate")
+    result = json.loads(result_path.read_text(encoding="utf-8"))
+    sentence = next((item for item in manifest["sentences"] if item["id"] == result.get("sentence_id")), None)
+    if sentence is None:
+        raise ValueError("Visual candidate sentence is missing")
+    if decision == "approve":
+        if manifest["revision"]["status"] != "draft" or not manifest["revision"]["checked_at"]:
+            raise ValueError("Only a checked draft can approve visual candidates")
+        load_candidate(store, revision_id, sentence, candidate_id, require_approval=False)
+    review = {"candidate_id": candidate_id, "decision": decision, "reviewer": reviewer.strip(),
+              "reviewed_at": datetime.now(timezone.utc).isoformat(),
+              "result_sha256": file_sha256(result_path), "image_sha256": result.get("image_sha256")}
+    (directory / "review.json").write_text(json.dumps(review, ensure_ascii=False, indent=2), encoding="utf-8")
+    if decision == "reject":
+        with store.connection:
+            store.connection.execute("""UPDATE revision SET status='needs_review', approved_at=NULL,
+                approved_by=NULL WHERE id=? AND status='approved'""", (revision_id,))
+    return review

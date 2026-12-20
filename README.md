@@ -18,7 +18,17 @@
 python -m news_agent --runs-dir runs visual-candidate REVISION_ID --position 1 --agy-cli "D:\Users\20425\Downloads\agy-install\agy.exe"
 ```
 
-可选 `--asset-id ASSET_ID`，但输入图片必须先在证据库登记许可并获审核批准。候选图片及 `request.json`、`result.json` 存于该版本的 `visual_candidates/<candidate_id>/`；记录稿句、事实和来源 ID、提示词、许可、图片哈希及 CLI 返回的会话与用量。CLI 不报告生图模型版本时明确记为未知。候选状态始终为 `pending`，目前不会自动进入镜头或成片；编辑仍需检查画面，正式成片也须逐帧标注“AI 生成画面 · 示意”并显示证据来源。内置生图工具可能把 JPG 写入自己的 artifact 目录，程序只从该目录导入图片。单图实测约需 1 分钟，因此当前方案按镜头制作关键画面，不逐帧请求生图模型。
+可选 `--asset-id ASSET_ID`，但输入图片必须先在证据库登记许可并获审核批准。候选图片及 `request.json`、`result.json` 存于该版本的 `visual_candidates/<candidate_id>/`；记录稿句、事实和来源 ID、提示词、许可、图片哈希及 CLI 返回的会话与用量。CLI 不报告生图模型版本时明确记为未知。候选默认待审，只有编辑批准并在渲染时显式选用才进入镜头；编辑仍需检查画面，正式成片逐帧标注“AI 生成画面 · 示意”并显示证据来源。内置生图工具可能把 JPG 写入自己的 artifact 目录，程序只从该目录导入图片。单图实测约需 1 分钟，因此当前方案按镜头制作关键画面，不逐帧请求生图模型。
+
+编辑查看候选图和同目录中的 `request.json`、`result.json` 后，执行：
+
+```powershell
+python -m news_agent --runs-dir runs visual-review REVISION_ID CANDIDATE_ID --decision approve --reviewer editor
+'{"1":"CANDIDATE_ID"}' | Set-Content -Encoding utf8 visual-map.json
+python -m news_agent --runs-dir runs render REVISION_ID --visual-map visual-map.json
+```
+
+需要驳回时将 `--decision` 改为 `reject`。渲染会重新检查稿句、来源、图片哈希和参考图片许可；同一稿句不能同时指定 `--asset-map` 与 `--visual-map`。AI 镜头在整个时段显示“AI 生成画面 · 示意”以及新闻来源。成片批准和导出再次校验候选记录；导出包包含候选原图、提示词及审核记录。若稿件或核查截止时间改变，须重新生成候选图并审阅。
 
 ## 安装与验证
 

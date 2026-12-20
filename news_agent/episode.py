@@ -398,7 +398,7 @@ class EpisodeStore:
         with self.connection:
             changed = self.connection.execute(
                 "UPDATE revision SET checked_at=? WHERE id=? AND status='draft'",
-                (timestamp(), revision_id)).rowcount
+                (datetime.now(timezone.utc).isoformat(timespec="microseconds"), revision_id)).rowcount
         if changed != 1:
             raise ValueError("Only a draft revision can be marked checked")
 
@@ -661,7 +661,8 @@ class EpisodeStore:
             shots = self.connection.execute("""SELECT shot.id, shot.review_status AS shot_review,
                 shot.asset_id, asset.review_status AS asset_review, asset.path AS asset_path,
                 asset.sha256 AS asset_sha256, asset.license_text AS asset_license,
-                generated_visual.path, generated_visual.sha256
+                generated_visual.path, generated_visual.sha256,
+                generated_visual.kind, generated_visual.chart_json
                 FROM shot LEFT JOIN asset ON asset.id=shot.asset_id
                 LEFT JOIN generated_visual ON generated_visual.shot_id=shot.id
                 WHERE shot.sentence_id=?""", (row["id"],)).fetchall()
@@ -682,6 +683,16 @@ class EpisodeStore:
                     visual = video.parent / shot["path"]
                     if not visual.is_file() or file_sha256(visual) != shot["sha256"]:
                         raise ValueError("Generated visual differs from its reviewed version")
+                    if shot["kind"] == "ai_illustration":
+                        from .antigravity_visual import load_candidate
+                        provenance = json.loads(shot["chart_json"])
+                        current = next(item for item in self.manifest(revision_id)["sentences"]
+                                       if item["id"] == row["id"])
+                        candidate, _ = load_candidate(self, revision_id, current,
+                                                      provenance["candidate_id"])
+                        if (shot["asset_id"] or provenance.get("candidate_sha256") != candidate["image_sha256"]
+                                or provenance.get("source_ids") != candidate["source_ids"]):
+                            raise ValueError("AI illustration provenance differs from reviewed candidate")
                 elif not shot["asset_id"]:
                     raise ValueError("A shot has no recorded visual or approved asset")
         unreviewed = self.connection.execute("""SELECT 1 FROM source JOIN evidence ON source.id=evidence.source_id

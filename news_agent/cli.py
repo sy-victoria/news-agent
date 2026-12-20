@@ -16,7 +16,7 @@ from .corpus import validate_corpus, write_inventory
 from .jobs import JobStore, run_once
 from .episode import EpisodeStore
 from .production import render_revision, render_auto_imagery
-from .antigravity_visual import generate_candidate
+from .antigravity_visual import generate_candidate, review_candidate
 from .replay import replay_captures
 from .research import run as run_research
 from .research_tools import capture_directory, extract_article, news_search
@@ -57,6 +57,7 @@ def parser() -> argparse.ArgumentParser:
     render.add_argument("--duration", type=int, default=90)
     render.add_argument("--voice", default="zh-CN-XiaoxiaoNeural")
     render.add_argument("--asset-map", type=Path, help="JSON object mapping 1-based sentence positions to approved asset IDs")
+    render.add_argument("--visual-map", type=Path, help="JSON object mapping sentence positions to approved AI candidate IDs")
 
     auto_img = commands.add_parser("render-auto-image", help="Collect photo leads and render using approved images only")
     auto_img.add_argument("revision_id")
@@ -68,6 +69,12 @@ def parser() -> argparse.ArgumentParser:
     visual.add_argument("--position", type=int, required=True, help="1-based checked script sentence")
     visual.add_argument("--agy-cli", type=Path, required=True, help="Path to authenticated Antigravity CLI")
     visual.add_argument("--asset-id", help="Optional approved and licensed reference image ID")
+
+    visual_review = commands.add_parser("visual-review", help="Approve or reject a generated illustration after inspection")
+    visual_review.add_argument("revision_id")
+    visual_review.add_argument("candidate_id")
+    visual_review.add_argument("--decision", choices=["approve", "reject"], required=True)
+    visual_review.add_argument("--reviewer", required=True)
 
     asset_add = commands.add_parser("asset-add", help="Register a licensed still image for an episode")
     asset_add.add_argument("episode_id")
@@ -308,12 +315,20 @@ def main(argv: list[str] | None = None) -> int:
                                              (revision["episode_id"],)).fetchone()[0]
             asset_map = None
             if arguments.asset_map:
-                raw = json.loads(arguments.asset_map.read_text(encoding="utf-8"))
+                raw = json.loads(arguments.asset_map.read_text(encoding="utf-8-sig"))
                 if not isinstance(raw, dict) or any(not str(key).isdigit() or not isinstance(value, str)
                                                     for key, value in raw.items()):
                     parser().error("Asset map must be a JSON object of sentence positions to asset IDs")
                 asset_map = {int(key): value for key, value in raw.items()}
-            render_revision(store, arguments.revision_id, topic, arguments.duration, arguments.voice, asset_map)
+            visual_map = None
+            if arguments.visual_map:
+                raw = json.loads(arguments.visual_map.read_text(encoding="utf-8-sig"))
+                if not isinstance(raw, dict) or any(not str(key).isdigit() or not isinstance(value, str)
+                                                    for key, value in raw.items()):
+                    parser().error("Visual map must map sentence positions to candidate IDs")
+                visual_map = {int(key): value for key, value in raw.items()}
+            render_revision(store, arguments.revision_id, topic, arguments.duration, arguments.voice,
+                            asset_map, visual_map)
         elif arguments.command == "render-auto-image":
             if not 60 <= arguments.duration <= 180:
                 parser().error("Duration must be between 60 and 180 seconds")
@@ -330,6 +345,9 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({key: candidate[key] for key in
                               ("candidate_id", "image", "image_sha256", "width", "height", "review_status")},
                              ensure_ascii=False))
+        elif arguments.command == "visual-review":
+            print(json.dumps(review_candidate(store, arguments.revision_id, arguments.candidate_id,
+                                              arguments.decision, arguments.reviewer), ensure_ascii=False))
         elif arguments.command == "asset-add":
             if not arguments.path.is_file():
                 parser().error("Visual asset file is missing")
