@@ -82,7 +82,11 @@ def source_review_gaps(connection: sqlite3.Connection, revision_id: str,
                 reason = "source_artifact_changed_or_missing"
             else:
                 continue
-        gaps.append({"source_id": row[0], "url": row[1], "reason": reason})
+        screenshot = Path(row[2]).with_suffix(".png")
+        gaps.append({"source_id": row[0], "url": row[1], "reason": reason,
+                     "snapshot_path": row[2], "screenshot_path": str(screenshot),
+                     "screenshot_exists": screenshot.is_file(),
+                     "screenshot_bytes": screenshot.stat().st_size if screenshot.is_file() else 0})
     return gaps
 
 
