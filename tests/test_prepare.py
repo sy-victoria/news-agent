@@ -9,11 +9,30 @@ from news_agent.episode import EpisodeStore
 from news_agent.app import (batch_source_evidence, canonical_source_quote, common_ground_claims,
                             common_ground_proposals,
                             extract_claims, focused_source_excerpt, paired_passages,
-                            stage_supported, validated_finding, verify)
+                            forecast_quote_supports_claim, stage_supported, validated_finding, verify)
 from news_agent.prepare import MAX_SOURCE_CONTEXT_CHARS, model_source_text, prepare_episode
 
 
 class PrepareTests(unittest.TestCase):
+    def test_forecast_of_agency_report_does_not_verify_completed_report(self):
+        claim = "NOAA将2023年列为有记录以来最热的一年"
+        forecast = ("Other routinely examined datasets (Berkeley Earth, GISTEMPv4, "
+                    "HadCRUT5 and NOAAGlobalTempv5) are also expected to report "
+                    "2023 to be the warmest year on record once their December values become available.")
+        observed = "NOAA ranks 2023 as the warmest year in its global temperature record."
+        self.assertFalse(forecast_quote_supports_claim(claim, forecast))
+        self.assertTrue(forecast_quote_supports_claim("预计NOAA将报告2023年最热", forecast))
+        sources = [
+            {"id": "S1", "url": "https://climate.example/report", "text": forecast},
+            {"id": "S2", "url": "https://noaa.gov/report", "text": observed},
+        ]
+        finding = {"quote": forecast, "stance": "supports", "origin": "climate.example"}
+        self.assertIsNone(validated_finding({"fact": claim}, sources[0], finding))
+        checked = verify([{"fact": claim, "evidence": [
+            {"source_id": "S1", **finding},
+            {"source_id": "S2", "quote": observed, "stance": "supports", "origin": "NOAA"}]}], sources)
+        self.assertEqual(checked[0]["status"], "unverified")
+
     def test_official_common_ground_keeps_exact_quoted_sources(self):
         sources = [
             {"id": "S1", "url": "https://www.ntsb.gov/report",
