@@ -18,7 +18,7 @@ from xml.etree import ElementTree
 
 import requests
 from bs4 import BeautifulSoup
-from .agent_policy import choose_skill, core_result_verified
+from .agent_policy import choose_skill, core_result_verified, distinct_verified_statements
 from .episode import independently_supported
 from .telemetry import phase, record
 
@@ -723,8 +723,12 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
                             and re.search(r"(?:19|20)\d{2}年", fact)
                             and len(re.findall(r"[0-7](?:-|比|:|：)[0-7]", fact)) >= 2]
         proposed = yearless_results + proposed
-    statements = list(dict.fromkeys(text.strip() for text in proposed
-                                    if isinstance(text, str) and text.strip()))[:28]
+    raw_statements = list(dict.fromkeys(text.strip() for text in proposed
+                                       if isinstance(text, str) and text.strip()))
+    distinct_statements = distinct_verified_statements(raw_statements, choose_skill(topic))
+    statements = distinct_statements[:28]
+    record("fact_proposals", "semantic_duplicates_removed",
+           count=len(raw_statements) - len(distinct_statements))
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
     if not claims:
         return []
