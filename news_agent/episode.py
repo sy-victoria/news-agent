@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from difflib import SequenceMatcher
 from urllib.parse import urlparse
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 
 SCHEMA = """
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS source (
     url TEXT NOT NULL, snapshot_path TEXT NOT NULL, snapshot_hash TEXT NOT NULL,
     publisher TEXT, published_at TEXT, captured_at TEXT NOT NULL,
     capture_review TEXT NOT NULL DEFAULT 'pending', review_note TEXT,
-    screenshot_sha256 TEXT
+    screenshot_sha256 TEXT, preparation_key TEXT
 );
 CREATE TABLE IF NOT EXISTS passage (
     source_id TEXT NOT NULL REFERENCES source(id), id TEXT NOT NULL,
@@ -219,6 +219,9 @@ class EpisodeStore:
         if "screenshot_sha256" not in source_columns:
             with self.connection:
                 self.connection.execute("ALTER TABLE source ADD COLUMN screenshot_sha256 TEXT")
+        if "preparation_key" not in source_columns:
+            with self.connection:
+                self.connection.execute("ALTER TABLE source ADD COLUMN preparation_key TEXT")
         self.connection.execute("""CREATE TABLE IF NOT EXISTS generated_visual (
             shot_id TEXT PRIMARY KEY REFERENCES shot(id), path TEXT NOT NULL,
             sha256 TEXT NOT NULL, kind TEXT NOT NULL, chart_json TEXT NOT NULL)""")
@@ -276,6 +279,47 @@ class EpisodeStore:
                                     (revision_id, episode_id, timestamp()))
         (self.root / episode_id / "revisions" / revision_id).mkdir(parents=True)
         return revision_id
+
+    def reserve_preparation(self, topic: str, key: str,
+                            requested_episode_id: str | None) -> tuple[str, str, bool]:
+        """Allocate stable ledger IDs before calling a model in this attempt phase."""
+        episode_id = requested_episode_id or uuid5(NAMESPACE_URL, "news-agent:episode:" + key).hex
+        revision_id = uuid5(NAMESPACE_URL, "news-agent:revision:" + key).hex
+        with self.connection:
+            episode = self.connection.execute("SELECT topic FROM episode WHERE id=?", (episode_id,)).fetchone()
+            if episode is None:
+                if requested_episode_id is not None:
+                    raise ValueError("Unknown episode")
+                self.connection.execute("INSERT INTO episode VALUES (?, ?, ?)",
+                                        (episode_id, topic, timestamp()))
+            elif episode["topic"] != topic:
+                raise ValueError("Preparation episode topic differs")
+            revision = self.connection.execute(
+                "SELECT episode_id, status, checked_at FROM revision WHERE id=?", (revision_id,)).fetchone()
+            existed = revision is not None
+            if revision is None:
+                self.connection.execute("INSERT INTO revision (id, episode_id, created_at) VALUES (?, ?, ?)",
+                                        (revision_id, episode_id, timestamp()))
+            elif (revision["episode_id"] != episode_id or revision["status"] != "draft"
+                  or revision["checked_at"] is not None):
+                raise ValueError("Prepared revision is no longer an unreviewed draft")
+        (self.root / episode_id / "revisions" / revision_id).mkdir(parents=True, exist_ok=True)
+        return episode_id, revision_id, existed
+
+    def reset_incomplete_preparation(self, revision_id: str, key: str) -> None:
+        """Discard only unfinished rows owned by one attempt phase."""
+        with self.connection:
+            if self.connection.execute("SELECT 1 FROM shot WHERE revision_id=?", (revision_id,)).fetchone():
+                raise ValueError("Cannot reset a revision with recorded shots")
+            self.connection.execute("DELETE FROM sentence_claim WHERE sentence_id IN "
+                                    "(SELECT id FROM sentence WHERE revision_id=?)", (revision_id,))
+            self.connection.execute("DELETE FROM sentence WHERE revision_id=?", (revision_id,))
+            self.connection.execute("DELETE FROM evidence WHERE claim_id IN "
+                                    "(SELECT id FROM claim WHERE revision_id=?)", (revision_id,))
+            self.connection.execute("DELETE FROM claim WHERE revision_id=?", (revision_id,))
+            self.connection.execute("DELETE FROM passage WHERE source_id IN "
+                                    "(SELECT id FROM source WHERE preparation_key=?)", (key,))
+            self.connection.execute("DELETE FROM source WHERE preparation_key=?", (key,))
 
     def fork_revision(self, base_revision_id: str, source_ids: dict[str, str] | None = None) -> str:
         """Create a fresh reviewable version with the same script and evidence links."""
@@ -358,13 +402,15 @@ class EpisodeStore:
         if changed != 1:
             raise ValueError("Only a draft revision can be marked checked")
 
-    def add_source(self, episode_id: str, snapshot: dict, snapshot_path: Path, digest: str) -> str:
+    def add_source(self, episode_id: str, snapshot: dict, snapshot_path: Path, digest: str,
+                   preparation_key: str | None = None) -> str:
         source_id = uuid4().hex
         with self.connection:
             self.connection.execute(
-                "INSERT INTO source (id, episode_id, url, snapshot_path, snapshot_hash, publisher, published_at, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO source (id, episode_id, url, snapshot_path, snapshot_hash, publisher, published_at, captured_at, preparation_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (source_id, episode_id, snapshot["url"], str(snapshot_path), digest,
-                 snapshot.get("publisher"), snapshot.get("published"), snapshot.get("retrieved", timestamp())))
+                 snapshot.get("publisher"), snapshot.get("published"),
+                 snapshot.get("retrieved", timestamp()), preparation_key))
             self.connection.executemany(
                 "INSERT INTO passage (source_id, id, text) VALUES (?, ?, ?)",
                 [(source_id, paragraph["id"], paragraph["text"]) for paragraph in snapshot["paragraphs"]])

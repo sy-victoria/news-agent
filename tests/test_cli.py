@@ -24,10 +24,9 @@ class CliTests(unittest.TestCase):
                 (captures / "source.json").write_text(json.dumps({"url": "https://source.example"}))
                 return {}
 
-            def prepare(topic, _captures, store, **options):
+            def prepare(_topic, _captures, _store, **options):
                 calls.append(options)
-                return (options["episode_id"], store.new_revision(options["episode_id"])) if options.get(
-                    "episode_id") else store.new_episode(topic)
+                return options["episode_id"], options["reserved_revision_id"]
 
             drafts = [
                 {"sentences": [{"text": "已核实。" * 35,
@@ -74,8 +73,8 @@ class CliTests(unittest.TestCase):
                     url = "new" if found_new and len(seen) == 2 else "original"
                     (captures / f"{url}.json").write_text(json.dumps({"url": f"https://{url}.example"}))
                     return {}
-                def prepare(topic, _captures, store, *, episode_id=None, **_opts):
-                    return (episode_id, store.new_revision(episode_id)) if episode_id else store.new_episode(topic)
+                def prepare(_topic, _captures, _store, *, episode_id=None, **options):
+                    return episode_id, options["reserved_revision_id"]
                 with patch("news_agent.research.invoke_checkpointed_graph", side_effect=graph):
                     with patch("news_agent.research.prepare_episode", side_effect=prepare) as checked:
                         asyncio.run(run("event", output))

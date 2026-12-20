@@ -6,11 +6,55 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 from news_agent.episode import EpisodeStore
-from news_agent.research import evidence_fingerprint, run
+from news_agent.research import evidence_fingerprint, prepare_with_receipt, run
 from news_agent.tool_policy import require_source_lead
 
 
 class ResearchTests(unittest.TestCase):
+    def test_incomplete_preparation_reuses_ids_and_removes_only_its_rows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            evidence = root / "evidence"
+            evidence.mkdir()
+            html = evidence / "source.html"
+            html.write_text("<p>Evidence</p>", encoding="utf-8")
+            snapshot = {"url": "https://agency.example/report", "publisher": "Agency",
+                        "paragraphs": [{"id": "P1", "text": "Evidence"}]}
+            (evidence / "source.json").write_text(json.dumps(snapshot), encoding="utf-8")
+            receipt = root / "initial_prepare.json"
+            store = EpisodeStore(root)
+            calls = []
+            try:
+                def prepare(_topic, _folder, ledger, *, episode_id=None, **options):
+                    revision_id = options["reserved_revision_id"]
+                    calls.append((episode_id, revision_id,
+                                  ledger.connection.execute("SELECT count(*) FROM source").fetchone()[0],
+                                  ledger.connection.execute("SELECT count(*) FROM claim").fetchone()[0]))
+                    ledger.add_source(episode_id, snapshot, html, "digest",
+                                      preparation_key=options["preparation_key"])
+                    ledger.add_claim(revision_id, "Evidence exists", [], "fixture")
+                    if len(calls) == 1:
+                        raise RuntimeError("interrupted during preparation")
+                    return episode_id, revision_id
+
+                with patch("news_agent.research.prepare_episode", side_effect=prepare):
+                    with self.assertRaisesRegex(RuntimeError, "interrupted"):
+                        prepare_with_receipt("Update", evidence, store, receipt,
+                                             config_sha256="config", style="flash", duration=90,
+                                             episode_id=None)
+                    self.assertFalse(receipt.exists())
+                    second = prepare_with_receipt("Update", evidence, store, receipt,
+                                                  config_sha256="config", style="flash", duration=90,
+                                                  episode_id=None)
+                self.assertEqual(calls[0][:2], calls[1][:2])
+                self.assertEqual(calls[1][2:], (0, 0))
+                self.assertEqual(second, calls[0][:2])
+                for table in ("episode", "revision", "source", "claim"):
+                    self.assertEqual(store.connection.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 1)
+                self.assertTrue(receipt.is_file())
+            finally:
+                store.close()
+
     def test_resume_reuses_prepared_revision_without_duplicate_episode(self):
         class SimulatedCrash(BaseException):
             pass
@@ -35,10 +79,8 @@ class ResearchTests(unittest.TestCase):
                     raise SimulatedCrash()
                 return {}
 
-            def prepare(topic, _folder, store, *, episode_id=None, **_options):
-                if episode_id:
-                    return episode_id, store.new_revision(episode_id)
-                return store.new_episode(topic)
+            def prepare(_topic, _folder, _store, *, episode_id=None, **options):
+                return episode_id, options["reserved_revision_id"]
 
             with patch("news_agent.research.extract_article", side_effect=capture) as fetch, \
                     patch("news_agent.research.invoke_checkpointed_graph", side_effect=graph), \
@@ -100,9 +142,8 @@ class ResearchTests(unittest.TestCase):
             with patch("news_agent.research.extract_article", side_effect=fetch_snapshot) as fetch:
                 with patch("news_agent.research.invoke_checkpointed_graph", side_effect=graph):
                     with patch("news_agent.research.prepare_episode",
-                               side_effect=lambda topic, _folder, store, **options:
-                               (options["episode_id"], store.new_revision(options["episode_id"]))
-                               if options.get("episode_id") else store.new_episode(topic)):
+                               side_effect=lambda _topic, _folder, _store, **options:
+                               (options["episode_id"], options["reserved_revision_id"])):
                         with self.assertRaisesRegex(RuntimeError, "interrupted"):
                             asyncio.run(run("Update", output, source_urls=[url]))
                         asyncio.run(run("Update", output, source_urls=[url], resume=True))
@@ -129,8 +170,8 @@ class ResearchTests(unittest.TestCase):
                 require_source_lead("https://example.org/old")
                 return {}
             research_call = AsyncMock(side_effect=research_with_historical_lead)
-            def prepare_fixture(_topic, _capture_dir, episode_store, **_kwargs):
-                return episode_id, episode_store.new_revision(episode_id)
+            def prepare_fixture(_topic, _capture_dir, _episode_store, **options):
+                return episode_id, options["reserved_revision_id"]
             with patch("news_agent.research.invoke_checkpointed_graph", research_call):
                 with patch("news_agent.research.prepare_episode", side_effect=prepare_fixture):
                     asyncio.run(run("Flood update", output, store_root=root, episode_id=episode_id))

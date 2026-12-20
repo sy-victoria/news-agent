@@ -67,9 +67,18 @@ def prepare_with_receipt(topic: str, folder: Path, store: EpisodeStore,
             raise ValueError("Saved preparation belongs to another event")
         return saved["episode_id"], saved["revision_id"]
 
+    preparation_key = hashlib.sha256((config_sha256 + ":" + str(receipt_path.resolve()))
+                                         .encode("utf-8")).hexdigest()
+    reserved_episode_id, reserved_revision_id, existed = store.reserve_preparation(
+        topic, preparation_key, episode_id)
+    if existed:
+        store.reset_incomplete_preparation(reserved_revision_id, preparation_key)
     actual_episode_id, revision_id = prepare_episode(
-        topic, folder, store, style=style, duration=duration, episode_id=episode_id,
-        already_covered=already_covered)
+        topic, folder, store, style=style, duration=duration,
+        episode_id=reserved_episode_id, already_covered=already_covered,
+        reserved_revision_id=reserved_revision_id, preparation_key=preparation_key)
+    if (actual_episode_id, revision_id) != (reserved_episode_id, reserved_revision_id):
+        raise ValueError("Preparation returned different ledger IDs from its reservation")
     manifest = store.manifest(revision_id)
     receipt = {"schema_version": 1, "config_sha256": config_sha256,
                "requested_episode_id": episode_id, "already_covered_sha256": covered_hash,
