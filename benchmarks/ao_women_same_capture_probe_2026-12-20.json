@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-20",
+  "event": "2024 Australian Open women's singles final",
+  "server": "10.82.1.226",
+  "model_alias": "news-qwen14",
+  "duration_target_seconds": 60,
+  "target_chars": 228,
+  "input_captures": [
+    {"name": "NBC Sports/AP", "json_sha256": "de53ac74ae0c4a2175f506e6903b90419e722da5ba9314c00936721f3dc304fa"},
+    {"name": "WTA", "json_sha256": "c9104852e56f4433ba4d2c73e9378c8081fd1eb279c0126470d3420faf72b358"},
+    {"name": "The Independent", "json_sha256": "dc18d6b9883464b6152c538b7b387503a715ff14e8c1506c787c3d5f2fa99e94"}
+  ],
+  "runs": [
+    {
+      "code_commit": "c3c980896e57b4f28f9e60f39652004ebfa36296",
+      "runs_dir": "runs/ao-women-current-code-v1",
+      "candidate_claims": 28,
+      "machine_verified_rows": 4,
+      "distinct_verified_facts": 2,
+      "script_chars": 57,
+      "status": "insufficient_evidence"
+    },
+    {
+      "code_commit": "44b7b6358a69b1e35e72ee8218d94ba97d38ddda",
+      "runs_dir": "runs/ao-women-current-code-v2",
+      "candidate_claims": 28,
+      "machine_verified_rows": 2,
+      "distinct_verified_facts": 2,
+      "script_chars": 58,
+      "status": "insufficient_evidence"
+    }
+  ],
+  "decision": "Early semantic deduplication before the 28-claim budget did not improve distinct verified facts in this single same-capture comparison; revert the change.",
+  "limits": "Model sampling varies; neither run is an approved news draft. Source screenshots still require editorial review. These runs do not establish a success rate."
+}

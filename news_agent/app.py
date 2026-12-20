@@ -18,7 +18,7 @@ from xml.etree import ElementTree
 
 import requests
 from bs4 import BeautifulSoup
-from .agent_policy import choose_skill, core_result_verified, distinct_verified_statements
+from .agent_policy import choose_skill, core_result_verified
 from .episode import independently_supported
 from .telemetry import phase, record
 
@@ -280,7 +280,12 @@ def common_ground_proposals(sources: list[dict], topic: str,
             "Chinese fact, including its event subject; a short fragment naming the bridge "
             "is not evidence that a collision occurred there. Do not infer or combine partial "
             "support. Omit facts already covered. Name each quote's original reporting "
-            "organization in origin_a and origin_b. Return only JSON "
+            "organization in origin_a and origin_b. Keep each fact to ONE independently "
+            "checkable action or result. If both sources describe an early break and a "
+            "later break, propose them separately. Do not combine a match result with a "
+            "title milestone. Omit years, counts, stages and causes absent from either "
+            "supporting quote. "
+            "Return only JSON "
             '{"claims":[{"fact":"中文事实","quote_a":"exact text","quote_b":"exact text",'
             '"origin_a":"organization","origin_b":"organization"}]}.',
             {"topic": topic, "already_covered": [*(already_covered or []),
@@ -700,7 +705,9 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
     for left, right in paired_passages(sources, limit=8):
         proposal = model_json("为给定新闻主题提取最多三个具体而简短的中文事实句。只取两段报道共同明确支持的信息。"
             "同一阶段的开局比分、追平过程和最终比分是可分别核查的事实。"
-            "每句只写一个动作或一个结果，写明主体。不一致或无交集时返回空数组。"
+            "每句只写一个动作或一个结果，写明主体；首盘破发和第二盘破发须分别提议，"
+            "赛果与里程碑也须分别提议。两段都没有明确的年份、次数、轮次和原因不要补写。"
+            "不要用“并”“随后”“这是”把两个结果拼成一条。不一致或无交集时返回空数组。"
             "优先选择已有选题未涵盖的日期、人物、背景、过程和后续；同义改写不能作为新事实。"
             '只返回 {"facts":["一句话"]}。', {"topic": topic, "already_covered": [*already_covered, *common, *shared],
                                         "passage_a": left, "passage_b": right})
@@ -723,12 +730,8 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
                             and re.search(r"(?:19|20)\d{2}年", fact)
                             and len(re.findall(r"[0-7](?:-|比|:|：)[0-7]", fact)) >= 2]
         proposed = yearless_results + proposed
-    raw_statements = list(dict.fromkeys(text.strip() for text in proposed
-                                       if isinstance(text, str) and text.strip()))
-    distinct_statements = distinct_verified_statements(raw_statements, choose_skill(topic))
-    statements = distinct_statements[:28]
-    record("fact_proposals", "semantic_duplicates_removed",
-           count=len(raw_statements) - len(distinct_statements))
+    statements = list(dict.fromkeys(text.strip() for text in proposed
+                                    if isinstance(text, str) and text.strip()))[:28]
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
     if not claims:
         return []
