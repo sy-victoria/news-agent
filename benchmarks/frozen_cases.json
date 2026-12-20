@@ -1,0 +1,18 @@
+[
+  {
+    "id": "sports_ao_womens_final_2024",
+    "event_key": "2024-01-27_australian_open_womens_singles_final",
+    "split": "development",
+    "category": "sports",
+    "runs_dir": "../runs/ao-clean-replay-a39d1b1",
+    "revision_id": "37c9ef2a82c843ee96a4dc563579aa7a",
+    "evidence_sha256": "21f9fb2f44bfec97fb39a13e27488b556debeeccda8a4840bc82df37a4f1d606",
+    "source_urls": [
+      "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+      "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+      "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title"
+    ],
+    "duration": 60,
+    "style": "flash"
+  }
+]
