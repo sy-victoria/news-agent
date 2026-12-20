@@ -55,8 +55,20 @@ def currently_supported_evidence(connection: sqlite3.Connection,
     return accepted, urls
 
 
+def resolve_capture_path(stored_path: str, database: Path) -> Path:
+    """Resolve legacy relative capture paths against their own evidence DB."""
+    path = Path(stored_path)
+    if path.is_absolute():
+        return path
+    for parent in (database.parent, *database.parent.parents):
+        candidate = parent / path
+        if candidate.is_file():
+            return candidate.resolve()
+    return (database.parent / path).resolve()
+
+
 def source_review_gaps(connection: sqlite3.Connection, revision_id: str,
-                       source_urls: set[str]) -> list[dict]:
+                       source_urls: set[str], database: Path) -> list[dict]:
     """Identify cited captures that still need human review or artifact repair."""
     has_hash = "screenshot_sha256" in {
         row[1] for row in connection.execute("PRAGMA table_info(source)")}
@@ -71,20 +83,21 @@ def source_review_gaps(connection: sqlite3.Connection, revision_id: str,
     for row in rows:
         if row[1] not in source_urls:
             continue
+        snapshot_path = resolve_capture_path(row[2], database)
         if row[4] != "approved":
             reason = "capture_review_required"
         elif not row[5]:
             reason = "screenshot_hash_review_required"
         else:
             try:
-                validate_source_artifacts(Path(row[2]), row[3], row[5])
+                validate_source_artifacts(snapshot_path, row[3], row[5])
             except (OSError, ValueError, json.JSONDecodeError):
                 reason = "source_artifact_changed_or_missing"
             else:
                 continue
-        screenshot = Path(row[2]).with_suffix(".png")
+        screenshot = snapshot_path.with_suffix(".png")
         gaps.append({"source_id": row[0], "url": row[1], "reason": reason,
-                     "snapshot_path": row[2], "screenshot_path": str(screenshot),
+                     "snapshot_path": str(snapshot_path), "screenshot_path": str(screenshot),
                      "screenshot_exists": screenshot.is_file(),
                      "screenshot_bytes": screenshot.stat().st_size if screenshot.is_file() else 0})
     return gaps
@@ -109,7 +122,7 @@ def inventory(root: Path) -> list[dict]:
                 unique_count = len(distinct_verified_statements(
                     statements, choose_skill(revision["topic"])))
                 urls = sorted(current_urls)
-                review_gaps = source_review_gaps(connection, revision["id"], current_urls)
+                review_gaps = source_review_gaps(connection, revision["id"], current_urls, database)
                 sentences = connection.execute("""SELECT text FROM sentence
                     WHERE revision_id=? ORDER BY position""", (revision["id"],)).fetchall()
                 records.append({"runs_dir": str(database.parent.resolve()),
@@ -205,7 +218,7 @@ def validate_corpus(cases: list[dict], *, strict: bool = True,
                         raise ValueError(f"Source capture was not reviewed for {identifier}: {source[0]}")
                     if not source[4]:
                         raise ValueError(f"Source screenshot needs hash review for {identifier}: {source[0]}")
-                    validate_source_artifacts(Path(source[1]), source[2], source[4])
+                    validate_source_artifacts(resolve_capture_path(source[1], database), source[2], source[4])
                 if evidence_fingerprint(connection, case["revision_id"]) != case["evidence_sha256"]:
                     raise ValueError(f"Frozen evidence changed for {identifier}")
             finally:

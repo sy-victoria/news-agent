@@ -4,12 +4,24 @@ from pathlib import Path
 from PIL import Image
 
 from news_agent.cli import main as cli_main
-from news_agent.corpus import inventory, validate_corpus
+from news_agent.corpus import inventory, resolve_capture_path, validate_corpus
 from news_agent.episode import EpisodeStore, file_sha256
 from tests.image_fixture import screenshot_png
 
 
 class CorpusTests(unittest.TestCase):
+    def test_legacy_relative_capture_resolves_against_its_own_database(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder) / "news-agent"
+            database = repo / "runs" / "case" / "episodes.sqlite3"
+            database.parent.mkdir(parents=True)
+            database.write_bytes(b"")
+            capture = repo / "runs" / "case" / "evidence" / "source.html"
+            capture.parent.mkdir()
+            capture.write_text("source", encoding="utf-8")
+            self.assertEqual(resolve_capture_path("runs/case/evidence/source.html", database),
+                             capture.resolve())
+
     def test_capture_review_rejects_blank_or_undecodable_screenshot(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
