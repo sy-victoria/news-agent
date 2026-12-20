@@ -23,6 +23,7 @@ import requests
 import trafilatura
 from bs4 import BeautifulSoup, UnicodeDammit
 from langchain_core.tools import tool
+from .article_filter import clean_article_paragraphs
 from .tool_policy import register_source_leads, require_source_lead, validate_search_query
 
 DISMISS_LABELS = ["关闭", "拒绝", "稍后再说", "展开全文", "Close", "Reject"]
@@ -508,6 +509,9 @@ def extract_article(url: str) -> dict:
 
     extracted = json.loads(article)
     paragraphs = [part.strip() for part in extracted.get("text", "").split("\n") if part.strip()]
+    cleaned, _removed_ui = clean_article_paragraphs([
+        {"id": f"P{index}", "text": part} for index, part in enumerate(paragraphs, 1)])
+    paragraphs = [item["text"] for item in cleaned]
     if not paragraphs:
         raise ValueError("Article body is empty")
     source_id = hashlib.sha256((response_url + html).encode("utf-8")).hexdigest()[:16]

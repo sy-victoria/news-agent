@@ -186,6 +186,11 @@ python -m news_agent --runs-dir runs/benchmark-development job-worker
 python -m news_agent.benchmark_jobs report --runs-dir runs/benchmark-development --tag <提交时的标签>
 ```
 来源截图审核现在会拒绝无法解码或纯色空白的图片；网页正文即使抽取成功，空白截图也不能作为已审阅来源进入冻结语料或最终批准。
+若截图确认网页正文可读，但抓取段落夹入整行的“Bookmark”“Comments”等界面文字，可用 `capture_cleanup` 从原始 JSON、HTML 和截图派生新的采集目录。它只删除完全匹配的已知界面行，保留原始段落 ID，记录原 JSON 的 SHA-256；原采集不被覆盖，派生版本仍须重新核查并单独审核。新抓取也会在保存前使用同一保守过滤器。
+
+```bash
+python -m news_agent.capture_cleanup --snapshot runs/OLD/evidence/SOURCE_ID.json --output-dir runs/clean-source-v1
+```
 
 ```bash
 python -m news_agent audit-corpus --root runs --output runs/corpus-inventory.json
