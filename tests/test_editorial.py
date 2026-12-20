@@ -157,6 +157,18 @@ class EditorialTests(unittest.TestCase):
         self.assertEqual([beat["fact_ids"] for beat in brief["beats"]], [["F1"], ["F2"]])
         self.assertEqual(brief["omitted_fact_ids"], [])
 
+    def test_brief_restores_omitted_distinct_facts_without_repeating_same_fact(self):
+        facts = [
+            {"id": "F1", "fact": "萨巴伦卡以6-3、6-2战胜郑钦文。"},
+            {"id": "F2", "fact": "萨巴伦卡以6-3、6-2战胜郑钦文。"},
+            {"id": "F3", "fact": "萨巴伦卡在第二盘开局实现破发。"},
+        ]
+        with patch("news_agent.editorial.model_json", return_value={
+            "angle": "决赛结果", "beats": [{"purpose": "导语", "fact_ids": ["F1"]}]}):
+            brief = make_brief("2024年澳网女单决赛", "flash", 60, facts)
+        self.assertEqual([beat["fact_ids"] for beat in brief["beats"]], [["F1"], ["F3"]])
+        self.assertEqual(brief["omitted_fact_ids"], ["F2"])
+
     def test_invented_detail_falls_back_to_cited_fact(self):
         brief = {"duration_seconds": 60, "beats": [{"fact_ids": ["F1"]}]}
         with patch("news_agent.editorial.model_json", return_value={"sentences": [

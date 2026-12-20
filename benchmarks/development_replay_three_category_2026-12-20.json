@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "kind": "development_capture_replay_result",
+  "lock_sha256": "eda378760c2bec0b01300bd2cdc7751df4dc810a06de18f98b91b2ddb6123fd6",
+  "lock_path": "/home/sunyue/news-agent-agent-experiment/runs/development-replay-lock-5fea870.json",
+  "started_utc": "2026-12-20T15:05:38.290642+00:00",
+  "code": {
+    "commit": "5fea87013bc088f8f3e1759193d5b315a3053c16",
+    "dirty": false
+  },
+  "model": {
+    "research_model": "openai:news-qwen14",
+    "openai_model": "news-qwen14",
+    "disable_thinking": "1",
+    "max_tokens": "2048"
+  },
+  "classification": "controlled_replay_not_unattended_acceptance",
+  "cases": [
+    {
+      "id": "safety_noto_earthquake_2024",
+      "status": "insufficient_evidence",
+      "episode_id": "b30245be6f1a4293b03e1acb691042ae",
+      "revision_id": "63d0f6a4615e4b6d841ce58a04d66c3c",
+      "result_path": "/home/sunyue/news-agent-agent-experiment/runs/development-replay-5fea870/safety_noto_earthquake_2024/attempts/replay/b0e408e6be084fa2a08be56ce8967cfb/replay.json",
+      "verified_claims": 2,
+      "distinct_verified_facts": 2,
+      "distinct_cited_facts": 1,
+      "conflicts": 0,
+      "script_chars": 21,
+      "target_chars": 228
+    },
+    {
+      "id": "sports_ao_womens_final_2024",
+      "status": "short_script_needs_research",
+      "episode_id": "d175ca6b387d487bab02e2fb9aafbfd5",
+      "revision_id": "af271438407a49b1849770e8d0bb20f2",
+      "result_path": "/home/sunyue/news-agent-agent-experiment/runs/development-replay-5fea870/sports_ao_womens_final_2024/attempts/replay/fff3c26ea39d4cc88df7bd67f08d495a/replay.json",
+      "verified_claims": 5,
+      "distinct_verified_facts": 4,
+      "distinct_cited_facts": 4,
+      "conflicts": 1,
+      "script_chars": 84,
+      "target_chars": 228
+    },
+    {
+      "id": "statistics_global_temperature_2023",
+      "status": "short_script_needs_research",
+      "episode_id": "8aa9ec2c68024d86973c3db2cf79e5df",
+      "revision_id": "93801181d7fb4252b4e5fa0a8009d185",
+      "result_path": "/home/sunyue/news-agent-agent-experiment/runs/development-replay-5fea870/statistics_global_temperature_2023/attempts/replay/a0332750c27b4865b9993d5cf7e6a06f/replay.json",
+      "verified_claims": 8,
+      "distinct_verified_facts": 6,
+      "distinct_cited_facts": 5,
+      "conflicts": 1,
+      "script_chars": 105,
+      "target_chars": 228
+    }
+  ],
+  "finished_utc": "2026-12-20T15:10:29.858220+00:00",
+  "counts": {
+    "insufficient_evidence": 1,
+    "short_script_needs_research": 2
+  }
+}

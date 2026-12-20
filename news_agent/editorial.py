@@ -50,6 +50,19 @@ def make_brief(topic: str, style: str, duration: int, approved: list[dict]) -> d
     if not beats:
         beats = [{"purpose": "导语", "fact_ids": [item["id"] for item in approved]}]
         used = set(facts)
+    else:
+        # A model may outline only the lead even when the ledger holds separate,
+        # independently verified developments. Keep those facts available to the
+        # writer; downstream sentence checks still decide what can be spoken.
+        skill = choose_skill(topic)
+        covered = {distinct_fact_key(facts[identifier]["fact"], skill) for identifier in used}
+        for item in approved:
+            identifier = item["id"]
+            key = distinct_fact_key(item["fact"], skill)
+            if identifier not in used and key not in covered:
+                beats.append({"purpose": "补充经过", "fact_ids": [identifier]})
+                used.add(identifier)
+                covered.add(key)
     angle = raw.get("angle")
     return {"topic": topic, "style": style, "duration_seconds": duration,
             "angle": angle[:120] if isinstance(angle, str) else "", "beats": beats,
