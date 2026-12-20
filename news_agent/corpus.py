@@ -10,7 +10,7 @@ from collections import Counter
 from pathlib import Path
 
 from .agent_policy import choose_skill, distinct_verified_statements
-from .episode import independently_supported, validate_source_artifacts
+from .episode import file_sha256, independently_supported, validate_source_artifacts
 
 
 def evidence_fingerprint(connection: sqlite3.Connection, revision_id: str) -> str:
@@ -67,6 +67,13 @@ def resolve_capture_path(stored_path: str, database: Path) -> Path:
     return (database.parent / path).resolve()
 
 
+def actual_sha256(path: Path) -> str | None:
+    try:
+        return file_sha256(path) if path.is_file() else None
+    except OSError:
+        return None
+
+
 def source_review_gaps(connection: sqlite3.Connection, revision_id: str,
                        source_urls: set[str], database: Path) -> list[dict]:
     """Identify cited captures that still need human review or artifact repair."""
@@ -84,22 +91,24 @@ def source_review_gaps(connection: sqlite3.Connection, revision_id: str,
         if row[1] not in source_urls:
             continue
         snapshot_path = resolve_capture_path(row[2], database)
-        if row[4] != "approved":
-            reason = "capture_review_required"
-        elif not row[5]:
-            reason = "screenshot_hash_review_required"
+        try:
+            validate_source_artifacts(snapshot_path, row[3], row[5] if row[4] == "approved" else None)
+        except (OSError, ValueError, json.JSONDecodeError):
+            reason = "source_artifact_changed_or_missing"
         else:
-            try:
-                validate_source_artifacts(snapshot_path, row[3], row[5])
-            except (OSError, ValueError, json.JSONDecodeError):
-                reason = "source_artifact_changed_or_missing"
+            if row[4] != "approved":
+                reason = "capture_review_required"
+            elif not row[5]:
+                reason = "screenshot_hash_review_required"
             else:
                 continue
         screenshot = snapshot_path.with_suffix(".png")
         gaps.append({"source_id": row[0], "url": row[1], "reason": reason,
                      "snapshot_path": str(snapshot_path), "screenshot_path": str(screenshot),
                      "screenshot_exists": screenshot.is_file(),
-                     "screenshot_bytes": screenshot.stat().st_size if screenshot.is_file() else 0})
+                     "screenshot_bytes": screenshot.stat().st_size if screenshot.is_file() else 0,
+                     "snapshot_sha256_actual": actual_sha256(snapshot_path),
+                     "screenshot_sha256_actual": actual_sha256(screenshot)})
     return gaps
 
 
@@ -243,6 +252,25 @@ def validate_corpus(cases: list[dict], *, strict: bool = True,
             "shared_source_urls": 0}
 
 
+def review_queue(records: list[dict]) -> list[dict]:
+    """Group identical captures for inspection, while retaining every ledger decision."""
+    groups: dict[tuple, dict] = {}
+    for record in records:
+        if not record["candidate"]:
+            continue
+        for gap in record["source_review_gaps"]:
+            key = (gap["url"], gap["snapshot_sha256_actual"], gap["screenshot_sha256_actual"])
+            group = groups.setdefault(key, {"url": gap["url"],
+                "snapshot_sha256_actual": gap["snapshot_sha256_actual"],
+                "screenshot_sha256_actual": gap["screenshot_sha256_actual"],
+                "instances": []})
+            group["instances"].append({"runs_dir": record["runs_dir"],
+                "revision_id": record["revision_id"], "topic": record["topic"],
+                "source_id": gap["source_id"], "reason": gap["reason"],
+                "snapshot_path": gap["snapshot_path"], "screenshot_path": gap["screenshot_path"]})
+    return sorted(groups.values(), key=lambda group: (group["instances"][0]["topic"], group["url"]))
+
+
 def write_inventory(root: Path, output: Path) -> dict:
     records = inventory(root)
     candidates = [row for row in records if row["candidate"]]
@@ -258,6 +286,10 @@ def write_inventory(root: Path, output: Path) -> dict:
     result = {"databases": len({row["runs_dir"] for row in records}),
               "revisions": len(records), "candidate_revisions": sum(row["candidate"] for row in records),
               "freeze_ready_revisions": sum(row["ready_for_freeze"] for row in records),
+              "candidate_topics_proxy": len({row["topic"] for row in candidates}),
+              "review_gap_reasons": dict(Counter(gap["reason"] for row in candidates
+                                                  for gap in row["source_review_gaps"])),
+              "review_queue": review_queue(records),
               "duplicate_hints": duplicate_hints, "records": records}
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")

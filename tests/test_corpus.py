@@ -4,12 +4,25 @@ from pathlib import Path
 from PIL import Image
 
 from news_agent.cli import main as cli_main
-from news_agent.corpus import inventory, resolve_capture_path, validate_corpus
+from news_agent.corpus import inventory, resolve_capture_path, review_queue, validate_corpus
 from news_agent.episode import EpisodeStore, file_sha256
 from tests.image_fixture import screenshot_png
 
 
 class CorpusTests(unittest.TestCase):
+    def test_review_queue_deduplicates_artifacts_but_keeps_each_source_decision(self):
+        gap = {"url": "https://example.org/story", "snapshot_sha256_actual": "a" * 64,
+               "screenshot_sha256_actual": "b" * 64, "reason": "capture_review_required",
+               "snapshot_path": "/case/source.html", "screenshot_path": "/case/source.png"}
+        records = [{"candidate": True, "runs_dir": f"/runs/case{index}",
+                    "revision_id": f"revision-{index}", "topic": "same event",
+                    "source_review_gaps": [{**gap, "source_id": f"source-{index}"}]}
+                   for index in range(2)]
+        queue = review_queue(records)
+        self.assertEqual(len(queue), 1)
+        self.assertEqual({item["source_id"] for item in queue[0]["instances"]},
+                         {"source-0", "source-1"})
+
     def test_legacy_relative_capture_resolves_against_its_own_database(self):
         with tempfile.TemporaryDirectory() as folder:
             repo = Path(folder) / "news-agent"
@@ -173,6 +186,12 @@ class CorpusTests(unittest.TestCase):
             self.assertEqual({gap["source_id"] for gap in record["source_review_gaps"]},
                              set(source_ids))
             self.assertFalse(record["ready_for_freeze"])
+            broken = root / "site0.png"
+            broken.write_bytes(b"not a screenshot")
+            gaps = inventory(root)[0]["source_review_gaps"]
+            self.assertEqual(next(gap["reason"] for gap in gaps if gap["source_id"] == source_ids[0]),
+                             "source_artifact_changed_or_missing")
+            broken.write_bytes(screenshot_png())
             for source_id in source_ids:
                 self.assertEqual(cli_main(["--runs-dir", str(runs), "source-review", source_id,
                                            "--decision", "approve", "--note", "screenshot inspected"]), 0)

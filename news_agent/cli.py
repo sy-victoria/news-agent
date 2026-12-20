@@ -161,6 +161,9 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"databases": result["databases"], "revisions": result["revisions"],
                           "candidate_revisions": result["candidate_revisions"],
                           "freeze_ready_revisions": result["freeze_ready_revisions"],
+                          "candidate_topics_proxy": result["candidate_topics_proxy"],
+                          "review_artifact_groups": len(result["review_queue"]),
+                          "review_gap_reasons": result["review_gap_reasons"],
                           "duplicate_hint_pairs": len(result["duplicate_hints"]),
                           "output": str(arguments.output)}, ensure_ascii=False))
         return 0
