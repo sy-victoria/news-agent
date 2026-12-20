@@ -16,7 +16,7 @@ class BenchmarkFreezeTests(unittest.TestCase):
             candidates = root / "candidates.json"
             manifest = root / "benchmarks" / "cases.json"
             candidates.write_text(json.dumps([{"id": "sports_final", "event_key": "final_2024",
-                "category": "sports", "proposed_split": "development"}]), encoding="utf-8")
+                "category": "sports", "split": "development"}]), encoding="utf-8")
             store = EpisodeStore(runs)
             try:
                 episode, revision = store.new_episode("奥运决赛")

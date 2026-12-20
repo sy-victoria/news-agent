@@ -34,8 +34,11 @@ def freeze_case(candidates_path: Path, case_id: str, runs_dir: Path,
     if not row["ready_for_freeze"]:
         raise ValueError(f"Evidence is not ready for freeze: {row['source_review_gaps']}")
     base = manifest_path.parent.resolve()
+    split = candidate.get("proposed_split", candidate.get("split"))
+    if split not in {"development", "holdout"}:
+        raise ValueError(f"Invalid candidate split: {split}")
     case = {"id": case_id, "event_key": candidate["event_key"],
-            "split": candidate["proposed_split"], "category": candidate["category"],
+            "split": split, "category": candidate["category"],
             "runs_dir": os.path.relpath(runs_dir.resolve(), base),
             "revision_id": revision_id, "evidence_sha256": row["evidence_sha256"],
             "source_urls": row["source_urls"], "duration": duration, "style": style}

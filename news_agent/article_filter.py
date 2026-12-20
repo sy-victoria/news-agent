@@ -10,6 +10,8 @@ UI_LINE_PATTERNS = (
     re.compile(r"[-•]?\s*Comments(?:Go to comments)?", re.I),
     re.compile(r"Join our commenting forum", re.I),
     re.compile(r"Join thought-provoking conversations, follow other Independent readers and see their replies", re.I),
+    re.compile(r"ACCESS TO DATA(?:\s*\([^)]*\))?(?:\s*\|\s*ACCESS TO DATA(?:\s*\([^)]*\))?)?\s*\|\s*DOWNLOAD IMAGE", re.I),
+    re.compile(r"(?:1 min read|Share|Details|Last Updated)", re.I),
 )
 
 

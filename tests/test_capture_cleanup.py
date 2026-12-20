@@ -17,10 +17,14 @@ class CaptureCleanupTests(unittest.TestCase):
             {"id": "P2", "text": "- CommentsGo to comments"},
             {"id": "P3", "text": "Join our commenting forum"},
             {"id": "P4", "text": "The player comments on the result."},
+            {"id": "P5", "text": "ACCESS TO DATA (five year) | ACCESS TO DATA (annual) | DOWNLOAD IMAGE"},
+            {"id": "P6", "text": "ACCESS TO DATA | DOWNLOAD IMAGE"},
+            {"id": "P7", "text": "Share"},
+            {"id": "P8", "text": "The report shares its source data."},
         ]
         kept, removed = clean_article_paragraphs(paragraphs)
-        self.assertEqual(removed, ["P1", "P2", "P3"])
-        self.assertEqual(kept, [paragraphs[3]])
+        self.assertEqual(removed, ["P1", "P2", "P3", "P5", "P6", "P7"])
+        self.assertEqual(kept, [paragraphs[3], paragraphs[7]])
 
     def test_reprocesses_saved_capture_without_changing_original(self):
         with tempfile.TemporaryDirectory() as temporary:
