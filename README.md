@@ -142,6 +142,14 @@ python -m news_agent evaluate-unattended --manifest benchmarks/cases.json --outp
 ```
 
 对固定来源进行模型改动复验时，可用 `replay-captures` 从已保存的多个采集目录复制 JSON、HTML 和截图，再生成新的证据版本。它不会重新访问网页，也不会替代正式新闻调查；`replay_inputs.json` 记录输入文件及哈希，重复 URL 和缺少截图的输入会被拒绝。
+跨题材开发回放用 `replay_matrix` 先锁定全部输入文件（JSON、HTML、截图、PDF 与页图、结构化原始响应），再对每个事件单独重放。锁文件创建后不能覆盖；运行前会核对全部来源，若输入变化，在调用模型前拒绝整批实验。每例结果与失败原因逐项写入 `summary.json`，记录代码提交、模型别名和锁文件哈希。结果仅代表固定来源写稿回放，不计入无人值守研究、来源正式审阅或 30 例验收。
+
+```bash
+python -m news_agent.replay_matrix lock --manifest benchmarks/development_replay_cases.json --output benchmarks/development_replay_lock.json
+python -m news_agent.replay_matrix run --lock benchmarks/development_replay_lock.json --output runs/replay-matrix-001
+```
+
+`development_replay_cases.json` 目前列出能登地震与澳网女单决赛的服务器来源目录；其他题材在确认实际采集目录并锁定文件后加入。若来源内容需更新，建立新的锁文件和结果目录，保留旧实验记录。不要把留出案例放入开发回放矩阵。
 逐来源引文核查默认每次处理 4 条候选事实，可用 `NEWS_AGENT_EVIDENCE_BATCH_SIZE=1..8` 调整；每条返回引文仍须逐字存在于该来源，随后还要通过独立的引文蕴含检查。设为 1 可复现早期逐条调用方式。
 
 ```bash

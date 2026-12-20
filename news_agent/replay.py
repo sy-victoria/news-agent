@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 from uuid import uuid4
@@ -35,12 +36,22 @@ def stage_captures(capture_dirs: list[Path], destination: Path) -> list[dict]:
             if not snapshot_path.with_suffix(".png").is_file():
                 raise ValueError(f"Missing saved screenshot for {snapshot_path}")
             extra_files = validate_pdf_capture(snapshot, html_path)
+            if snapshot.get("method") == "usgs_geojson":
+                raw_path = snapshot_path.with_suffix(".json.raw")
+                expected_raw = snapshot.get("raw_response_sha256")
+                if (not isinstance(expected_raw, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_raw)
+                        or not raw_path.is_file() or file_sha256(raw_path) != expected_raw):
+                    raise ValueError(f"Original structured response is missing or changed: {snapshot_path}")
+                extra_files = [*extra_files, raw_path]
+            screenshot_path = snapshot_path.with_suffix(".png")
             urls.add(url)
             filenames.add(snapshot_path.name)
             inputs.append({"url": url, "snapshot": str(snapshot_path.resolve()),
                            "json_sha256": file_sha256(snapshot_path),
                            "html_sha256": file_sha256(html_path),
-                           "extra_files": [str(path.resolve()) for path in extra_files]})
+                           "png_sha256": file_sha256(screenshot_path),
+                           "extra_files": [str(path.resolve()) for path in extra_files],
+                           "extra_sha256": {path.name: file_sha256(path) for path in extra_files}})
     if len(urls) < 2:
         raise ValueError("Replay requires at least two distinct saved source URLs")
     destination.mkdir(parents=True)
@@ -53,6 +64,13 @@ def stage_captures(capture_dirs: list[Path], destination: Path) -> list[dict]:
         for extra_path in item["extra_files"]:
             extra = Path(extra_path)
             shutil.copy2(extra, destination / extra.name)
+        copied = destination / source.name
+        if (file_sha256(copied) != item["json_sha256"]
+                or file_sha256(copied.with_suffix(".html")) != item["html_sha256"]
+                or file_sha256(copied.with_suffix(".png")) != item["png_sha256"]
+                or any(file_sha256(destination / name) != digest
+                       for name, digest in item["extra_sha256"].items())):
+            raise ValueError(f"Capture changed while staging: {source}")
     (destination.parent / "replay_inputs.json").write_text(
         json.dumps(inputs, ensure_ascii=False, indent=2), encoding="utf-8")
     return inputs

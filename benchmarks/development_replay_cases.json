@@ -1,0 +1,21 @@
+{
+  "cases": [
+    {
+      "id": "safety_noto_earthquake_2024",
+      "topic": "2024年日本能登半岛地震及官方观测",
+      "style": "flash",
+      "duration": 60,
+      "capture_dirs": ["../runs/noto-source-probe-v3"]
+    },
+    {
+      "id": "sports_ao_womens_final_2024",
+      "topic": "2024年澳网女单决赛萨巴伦卡对郑钦文",
+      "style": "flash",
+      "duration": 60,
+      "capture_dirs": [
+        "../runs/ao-women-source-probe-v2",
+        "../runs/ao-women-independent-probe"
+      ]
+    }
+  ]
+}
