@@ -1,0 +1,34 @@
+{
+  "kind": "real_model_partial_graph_resume",
+  "server": "10.82.1.226",
+  "attempt_dir": "runs/checkpoint-receipt-v1-20261219/attempts/8d2eb38d67e446298425cee6e8309fd4",
+  "code_commit_at_start": "fa0eab96c9cee7eb2a26204dc1ed59590feb74ce",
+  "model": "local news-qwen14",
+  "source_count": 1,
+  "first_run": {
+    "process_limit_seconds": 210,
+    "research_graph_finished": false,
+    "sqlite_checkpoint_wal_observed": true
+  },
+  "second_run": {
+    "resumed_same_graph_thread": true,
+    "research_graph_finished": true,
+    "research_graph_duration_ms_after_resume": 447493,
+    "preparation_finished": false
+  },
+  "third_run": {
+    "completed_research_graph_reload_ms": 8,
+    "preparation_duration_ms": 30286,
+    "preparation_receipt_written": true,
+    "followup_graph_started": true
+  },
+  "ledger_after_third_run": {
+    "episodes": 2,
+    "revisions": 2,
+    "cause": "An earlier process ended during preparation before the completed-phase receipt existed."
+  },
+  "fix_commit": "d74a1efa6a87aba77dc6a9a017a9b712cb7b373c",
+  "fix_validation": "See prepare_recovery_result_2026-12-20.json for real-model interruption and resume with stable IDs.",
+  "editorial_acceptance": false,
+  "notes": "This is a checkpoint and ledger recovery experiment, not a dual-source news quality result."
+}

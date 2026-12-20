@@ -1,0 +1,33 @@
+{
+  "kind": "real_model_preparation_recovery",
+  "server": "10.82.1.226",
+  "code_commit": "d6519c5beaf07825c2b48f7eeff21f4613a7f0dc",
+  "probe": "benchmarks/prepare_recovery_probe.py",
+  "root": "runs/prepare-recovery-v1-20261220",
+  "capture_source": "NTSB preliminary Key Bridge report PDF saved in the earlier checkpoint experiment",
+  "model": "local news-qwen14",
+  "first_run": {
+    "process_limit_seconds": 8,
+    "receipt_exists": false,
+    "episodes": 1,
+    "revisions": 1,
+    "sources": 1,
+    "claims": 0
+  },
+  "resumed_run": {
+    "receipt_exists": true,
+    "episodes": 1,
+    "revisions": 1,
+    "sources": 1,
+    "claims": 28,
+    "sentences": 0
+  },
+  "completed_receipt_reuse": {
+    "same_episode_id": true,
+    "same_revision_id": true,
+    "counts_unchanged": true,
+    "model_service_configuration_supplied": false
+  },
+  "editorial_acceptance": false,
+  "notes": "The 28 claims are candidates from one source, so zero sentences is the expected double-source safety result. This verifies ledger ID reuse and cleanup of an interrupted real preparation run; it is not a 30-case quality evaluation."
+}
