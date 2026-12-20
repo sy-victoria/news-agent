@@ -143,6 +143,25 @@ class AgentPolicyTests(unittest.TestCase):
                       "2024年全球平均气温比1850-1900年基准值高出1.46摄氏度"]
         self.assertEqual(len(distinct_verified_statements(statements, "statistics")), 4)
 
+    def test_frozen_news_replays_do_not_count_narrow_restatements_as_new_facts(self):
+        earthquake = ["地震发生在2024年1月1日",
+                      "地震发生在2024年1月1日16时10分"]
+        self.assertEqual(distinct_verified_statements(earthquake, "public_safety"),
+                         [earthquake[1]])
+
+        tennis = ["萨巴伦卡在第二盘比赛中实现破发",
+                  "萨巴伦卡在第二盘第一局实现破发",
+                  "萨巴伦卡在第二盘第五局实现破发"]
+        self.assertEqual(distinct_verified_statements(tennis, "sports"), tennis[1:])
+
+        climate = ["2023年是自1880年以来地球最热的一年",
+                   "2023年是自1880年以来最热的一年",
+                   "2023年是自1850年以来地球最热的一年",
+                   "2023年是自1850年以来最热的一年",
+                   "2023年全球气温达到历史最高纪录",
+                   "2023年全球气温超过1850-1900年平均水平1.5摄氏度"]
+        self.assertEqual(len(distinct_verified_statements(climate, "statistics")), 2)
+
     def test_champion_title_needs_verified_champion_result(self):
         statements = ["肯尼斯·贝德纳雷克以19.62秒获得银牌",
                       "诺亚·莱尔斯以19.70秒获得铜牌",

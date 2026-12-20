@@ -12,7 +12,7 @@ import re
 from .app import (NARRATION_CHARS_PER_SECOND, check_script, collapse_contained_sentences,
                   collapse_duplicate_world_records, draft, model_json,
                   rewrite_supported_by_fact, same_match_result)
-from .agent_policy import choose_skill, distinct_fact_key
+from .agent_policy import choose_skill, distinct_fact_key, distinct_verified_statements
 
 
 GUARDED_WORDING = ("领先", "优势", "逆转", "扳平", "追平", "锁定胜局", "夺冠", "晋级",
@@ -35,34 +35,39 @@ def make_brief(topic: str, style: str, duration: int, approved: list[dict]) -> d
     )
     if not isinstance(raw, dict):
         raw = {}
-    beats, used = [], set()
+    skill = choose_skill(topic)
+    eligible = set(distinct_verified_statements([item["fact"] for item in approved], skill))
+    beats, used, covered = [], set(), set()
     for item in raw.get("beats", []) if isinstance(raw.get("beats"), list) else []:
         if not isinstance(item, dict):
             continue
         ids = item.get("fact_ids")
         if not isinstance(ids, list):
             continue
-        selected = [identifier for identifier in ids if isinstance(identifier, str)
-                    and identifier in facts and identifier not in used]
+        selected = []
+        for identifier in ids:
+            if not isinstance(identifier, str) or identifier not in facts or identifier in used:
+                continue
+            fact = facts[identifier]["fact"]
+            key = distinct_fact_key(fact, skill)
+            if fact in eligible and key not in covered:
+                selected.append(identifier)
+                covered.add(key)
         if selected:
             used.update(selected)
             beats.append({"purpose": str(item.get("purpose", "经过"))[:24], "fact_ids": selected})
     if not beats:
-        beats = [{"purpose": "导语", "fact_ids": [item["id"] for item in approved]}]
-        used = set(facts)
-    else:
-        # A model may outline only the lead even when the ledger holds separate,
-        # independently verified developments. Keep those facts available to the
-        # writer; downstream sentence checks still decide what can be spoken.
-        skill = choose_skill(topic)
-        covered = {distinct_fact_key(facts[identifier]["fact"], skill) for identifier in used}
-        for item in approved:
-            identifier = item["id"]
-            key = distinct_fact_key(item["fact"], skill)
-            if identifier not in used and key not in covered:
-                beats.append({"purpose": "补充经过", "fact_ids": [identifier]})
-                used.add(identifier)
-                covered.add(key)
+        beats = []
+    # A model may outline only the lead even when the ledger holds separate,
+    # independently verified developments. Keep those facts available to the
+    # writer; downstream sentence checks still decide what can be spoken.
+    for item in approved:
+        identifier = item["id"]
+        key = distinct_fact_key(item["fact"], skill)
+        if identifier not in used and item["fact"] in eligible and key not in covered:
+            beats.append({"purpose": "补充经过" if beats else "导语", "fact_ids": [identifier]})
+            used.add(identifier)
+            covered.add(key)
     angle = raw.get("angle")
     return {"topic": topic, "style": style, "duration_seconds": duration,
             "angle": angle[:120] if isinstance(angle, str) else "", "beats": beats,

@@ -34,12 +34,17 @@ def distinct_fact_key(statement: str, skill: str) -> str:
     normalized = re.sub(r"\W+", "", statement).casefold()
     if skill == "statistics":
         year = re.search(r"(20\d{2})年", statement)
-        annual_record = re.search(r"最热|最暖|打破.{0,16}纪录|打破.{0,16}记录", statement)
+        annual_record = re.search(r"最热|最暖|打破.{0,16}纪录|打破.{0,16}记录|达到历史最高纪录", statement)
         global_scope = (re.search(r"全球|地球", statement)
-                        or re.match(r"^20\d{2}年是自1850年以来最热", statement))
+                        or re.match(r"^20\d{2}年是自(?:18|19|20)\d{2}年以来最热", statement))
         if (year and annual_record and global_scope
                 and not re.search(r"陆地|海洋|海面|国家|地区|\d+(?:\.\d+)?\s*(?:摄氏度|华氏度)", statement)):
             return f"annual-global-temperature-record:{year[1]}"
+    if skill == "public_safety":
+        occurrence = re.fullmatch(
+            r"地震发生在(20\d{2}年\d{1,2}月\d{1,2}日)(?:\d{1,2}时\d{1,2}分)?[。.]?", statement)
+        if occurrence:
+            return f"earthquake-occurrence-date:{occurrence[1]}"
     if skill == "sports":
         tennis = re.search(r"澳网|法网|温网|美网", statement)
         set_scores = re.findall(r"([0-7])(?:-|比|:|：)([0-7])", statement)
@@ -67,12 +72,25 @@ def distinct_fact_key(statement: str, skill: str) -> str:
 
 
 def distinct_verified_statements(statements: list[str], skill: str) -> list[str]:
-    seen, result = set(), []
+    seen, result = {}, []
     for statement in statements:
         key = distinct_fact_key(statement, skill)
         if key not in seen:
-            seen.add(key)
+            seen[key] = len(result)
             result.append(statement)
+        elif len(statement) > len(result[seen[key]]):
+            result[seen[key]] = statement
+    if skill == "sports":
+        # A set-level break does not add another event when a game-level break
+        # for the same player and set is already independently verified.
+        specific = set()
+        for statement in result:
+            match = re.search(r"^([\u3400-\u9fff]{2,6})在(首盘|第[一二三四五]盘|第二盘).{0,8}(?:第[一二三四五六七八九十]+局|首局).{0,8}破发", statement)
+            if match:
+                specific.add((match[1], match[2]))
+        result = [statement for statement in result if not (
+            (match := re.fullmatch(r"([\u3400-\u9fff]{2,6})在(首盘|第[一二三四五]盘|第二盘)比赛中实现破发[。.]?", statement))
+            and (match[1], match[2]) in specific)]
     return result
 
 

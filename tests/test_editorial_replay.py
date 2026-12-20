@@ -38,6 +38,8 @@ class EditorialReplayTests(unittest.TestCase):
     def test_replays_from_frozen_claims_without_modifying_ledger(self):
         lock = lock_revision(self.root / "ledger", self.revision, self.lock_path)
         self.assertEqual(lock["facts"][0]["claim_id"], self.claim_id)
+        self.assertNotIn("quote", lock["claims"][0]["evidence"][0])
+        self.assertEqual(len(lock["claims"][0]["evidence"][0]["quote_sha256"]), 64)
         with self.assertRaises(FileExistsError):
             lock_revision(self.root / "ledger", self.revision, self.lock_path)
 
@@ -48,6 +50,7 @@ class EditorialReplayTests(unittest.TestCase):
         with patch("news_agent.editorial_replay.editorial_draft", side_effect=writer):
             result = run_editorial_lock(self.lock_path, self.result_path)
         self.assertEqual(result["status"], "writing_gate_failed")
+        self.assertEqual(result["locked_fact_count"], 1)
         self.assertEqual(result["script"][0]["claims"][0]["id"], self.claim_id)
         self.assertEqual(result["editorial_audit"], {"writer": "fixture"})
         self.assertEqual(result["classification"], "fixed_claims_editorial_only_not_unattended_acceptance")

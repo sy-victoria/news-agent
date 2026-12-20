@@ -36,8 +36,9 @@ def _claim_record(claim: dict) -> dict:
     return {"id": claim["id"], "statement": claim["statement"],
             "status": claim["status"],
             "evidence": [{key: item.get(key) for key in (
-                "source_id", "stance", "quote", "origin", "url", "published_at",
-                "snapshot_hash")}
+                "source_id", "stance", "origin", "url", "published_at",
+                "snapshot_hash")} | {"quote_sha256": hashlib.sha256(
+                    (item.get("quote") or "").encode("utf-8")).hexdigest()}
                 for item in claim["evidence"]]}
 
 
@@ -113,6 +114,7 @@ def run_editorial_lock(lock_path: Path, output: Path) -> dict:
               "classification": "fixed_claims_editorial_only_not_unattended_acceptance",
               "lock_sha256": locked_sha256, "lock_path": str(lock_path),
               "source_revision_id": lock["source_revision_id"],
+              "locked_fact_count": len(facts),
               "code": _git_identity(),
               "model": {"research_model": os.getenv("NEWS_AGENT_RESEARCH_MODEL"),
                         "openai_model": os.getenv("OPENAI_MODEL")},
@@ -140,7 +142,7 @@ def main() -> None:
                             style=args.style, duration=args.duration)
               if args.command == "lock" else run_editorial_lock(args.lock, args.output))
     print(json.dumps({"kind": result["kind"], "status": result.get("status"),
-                      "facts": len(result.get("facts", [])),
+                      "facts": result.get("locked_fact_count", len(result.get("facts", []))),
                       "script_chars": result.get("research_gaps", {}).get("script_chars")},
                      ensure_ascii=False))
 

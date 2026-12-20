@@ -151,7 +151,7 @@ python -m news_agent.replay_matrix run --lock benchmarks/development_replay_lock
 
 `development_replay_cases.json` 目前列出能登地震、澳网女单决赛和 2023 年全球气温的服务器来源目录；其他题材在确认实际采集目录并锁定文件后加入。若来源内容需更新，建立新的锁文件和结果目录，保留旧实验记录。不要把留出案例放入开发回放矩阵。
 
-若要单独评估写稿策略，不要重新抽取事实。`editorial_replay` 从某个现有证据版本冻结全部事实状态、引文和原始来源关联，并给已核实事实分配固定的 `F` 编号；之后只调用编辑写稿阶段，输出逐句事实关联、稿长、缺口和编辑过程。锁文件及结果文件均不能覆盖，结果也不写回正式证据库。这个实验只比较“同一份事实输入如何被播报”，不能作为来源正式审阅或无人值守端到端成功的证据。
+若要单独评估写稿策略，不要重新抽取事实。`editorial_replay` 从某个现有证据版本冻结全部事实状态、引文哈希和原始来源关联，并给已核实事实分配固定的 `F` 编号；之后只调用编辑写稿阶段，输出逐句事实关联、稿长、缺口和编辑过程。锁文件不包含第三方报道的长段引文，原始引文保留在受控证据库。锁文件及结果文件均不能覆盖，结果也不写回正式证据库。这个实验只比较“同一份事实输入如何被播报”，不能作为来源正式审阅或无人值守端到端成功的证据。
 
 ```bash
 python -m news_agent.editorial_replay lock --runs-dir RUNS_DIR --revision REVISION_ID --duration 60 --output runs/editorial-facts-01.json
