@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-20",
+  "code_commit": "599131813fd72de72aad321085ffe09e18762924",
+  "server": "10.82.1.226",
+  "scope": "isolated experiment checkout runs directory only",
+  "databases": 37,
+  "revisions": 41,
+  "candidate_revisions": 17,
+  "candidate_topics_proxy": 6,
+  "candidate_topics_by_category": {
+    "sports": 3,
+    "public_safety": 1,
+    "statistics": 2
+  },
+  "freeze_ready_revisions": 0,
+  "source_review_gaps": {
+    "capture_review_required": 41
+  },
+  "review_artifact_groups": 16,
+  "duplicate_hint_pairs": 23,
+  "longest_candidate_script_chars": 209,
+  "full_regression_tests": 208,
+  "full_regression_result": "passed",
+  "interpretation": "Topic count is only a proxy for distinct events. Identical artifacts can be inspected once, but every saved source requires its own review decision. No source has been auto-approved; no candidate can yet be counted as freeze-ready. The isolated checkout does not include all prior pilot databases."
+}
