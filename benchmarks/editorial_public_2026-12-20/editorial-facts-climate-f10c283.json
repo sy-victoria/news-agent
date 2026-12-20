@@ -1,0 +1,791 @@
+{
+  "schema": 1,
+  "kind": "editorial_fact_lock",
+  "created_utc": "2026-12-20T15:32:32.045920+00:00",
+  "source_revision_id": "93801181d7fb4252b4e5fa0a8009d185",
+  "topic": "2023年全球气温与历史纪录",
+  "style": "flash",
+  "duration": 60,
+  "claims": [
+    {
+      "id": "bbdb97f33dac4482afb6a117e1e2c79c",
+      "statement": "2023年是自1880年以来地球最热的一年",
+      "status": "verified",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeleyearth.org",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "e5e555e02107c7f8e047c24ae21e43dbc656d2c8e8ef81124fe8b6fc2bd59587"
+        },
+        {
+          "source_id": "4b94c5a84730420ebba4413dac02c8be",
+          "stance": "supports",
+          "origin": "nasa",
+          "url": "https://science.nasa.gov/earth/2023-was-the-hottest-year-on-record/",
+          "published_at": "2024-01-12T14:09:00-05:00",
+          "snapshot_hash": "47043fd03ef2f2b3660e324951c8e843cb6198f72293149d172b939bfdcb57aa",
+          "quote_sha256": "d0dd365b21833d9a5f7e5cae5837f2cf09885982efa73c6e8f3e0d7e547c8b52"
+        },
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "b06fd294cc175fc1b0c350f0b1b4f9d7e33cbbe577b4b56e977276cd6d58056b"
+        }
+      ]
+    },
+    {
+      "id": "4dc3e11d3de24c6b8bf62c3ca04c2544",
+      "statement": "2023年是自1880年以来最热的一年",
+      "status": "verified",
+      "evidence": [
+        {
+          "source_id": "4b94c5a84730420ebba4413dac02c8be",
+          "stance": "supports",
+          "origin": "nasa",
+          "url": "https://science.nasa.gov/earth/2023-was-the-hottest-year-on-record/",
+          "published_at": "2024-01-12T14:09:00-05:00",
+          "snapshot_hash": "47043fd03ef2f2b3660e324951c8e843cb6198f72293149d172b939bfdcb57aa",
+          "quote_sha256": "d0dd365b21833d9a5f7e5cae5837f2cf09885982efa73c6e8f3e0d7e547c8b52"
+        },
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "supports",
+          "origin": "copernicus",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "886ecd838b2a6d1ffe8e7aa47d26095b22c1b0b427a729e7357834072d2084a0"
+        }
+      ]
+    },
+    {
+      "id": "4aa8dc5b901f492596495ef8e9e17141",
+      "statement": "2023年是自1850年以来地球最热的一年",
+      "status": "verified",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeley earth",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "e5e555e02107c7f8e047c24ae21e43dbc656d2c8e8ef81124fe8b6fc2bd59587"
+        },
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "supports",
+          "origin": "climate.copernicus.eu",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "5dba068e3b416baa290d36b0a012d976f86df4a33a75380fff9c071c7a94f288"
+        },
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "b06fd294cc175fc1b0c350f0b1b4f9d7e33cbbe577b4b56e977276cd6d58056b"
+        }
+      ]
+    },
+    {
+      "id": "3e191fe2e0fd4808a6a9fdd3a533dc07",
+      "statement": "2023年是自1850年以来最热的一年",
+      "status": "verified",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeley earth",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "e5e555e02107c7f8e047c24ae21e43dbc656d2c8e8ef81124fe8b6fc2bd59587"
+        },
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "supports",
+          "origin": "copernicus",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "886ecd838b2a6d1ffe8e7aa47d26095b22c1b0b427a729e7357834072d2084a0"
+        },
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "noaa",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "9360b482e7e3f84261babf0e53d60adff83a005618e0a74ea6ad25a0847e3d3e"
+        }
+      ]
+    },
+    {
+      "id": "13ecec146b4f467787f43d3ec840797b",
+      "statement": "2023年全球气温比20世纪平均水平高出1.18摄氏度",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "noaa",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "c533e0dde3ce3244ec391b3dadf95d9fdc3c5ef098cd6284e7b4f53d83aaf42f"
+        }
+      ]
+    },
+    {
+      "id": "a9ecc7e3f9b842df9387df31244fa0ec",
+      "statement": "2023年全球气温比2016年高出0.15摄氏度",
+      "status": "conflict",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeley earth",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "e5e555e02107c7f8e047c24ae21e43dbc656d2c8e8ef81124fe8b6fc2bd59587"
+        },
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "contradicts",
+          "origin": "climate.copernicus.eu",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "24a6776485b397d3cb857bad9230537a9ab54231bf7cc72f4093fb78a7b9cbed"
+        },
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "noaa",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "c533e0dde3ce3244ec391b3dadf95d9fdc3c5ef098cd6284e7b4f53d83aaf42f"
+        }
+      ]
+    },
+    {
+      "id": "a7051f95d2b8450bb8052db3658cf98c",
+      "statement": "2023年全球气温比1850-1900年平均水平高出1.5摄氏度",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeley earth",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "7a0edf361f974420cf2b65f654ee89cb00f9fc9bfa67fbfdabec7b7134d3c571"
+        },
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeleyearth.org",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "3862bf9c3fdaaa5ac4017a16abd1948e35b454f97edcc68b579c9155e00d60f5"
+        }
+      ]
+    },
+    {
+      "id": "33c225c364a6454dbef95db990b6cf1a",
+      "statement": "南极海冰在冬季达到历史最低水平",
+      "status": "verified",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeleyearth.org",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "965691aa9fd11cff4334f8ff9342841ab329427f5419c314c40e96687d7f301b"
+        },
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "supports",
+          "origin": "climate.copernicus.eu",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "fa1dfe0ad897b47fb943659e739e58f59d522037b17f2a7db8f7898c0a455de0"
+        },
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "bb71654702efa288c7bf7fad82c97c6f104ce2702e09f45747e27dc4dd5321c3"
+        }
+      ]
+    },
+    {
+      "id": "99cb2c77a94e492f8ba1113551c2660c",
+      "statement": "2023年是直接观测到的最热一年",
+      "status": "verified",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeleyearth.org",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "68edc1892ff1c0a5a0de062bedc0c5d73cde1ff8db63f3003ed0eebb3634dca7"
+        },
+        {
+          "source_id": "4b94c5a84730420ebba4413dac02c8be",
+          "stance": "supports",
+          "origin": "science.nasa.gov",
+          "url": "https://science.nasa.gov/earth/2023-was-the-hottest-year-on-record/",
+          "published_at": "2024-01-12T14:09:00-05:00",
+          "snapshot_hash": "47043fd03ef2f2b3660e324951c8e843cb6198f72293149d172b939bfdcb57aa",
+          "quote_sha256": "ee178a8172703f59e17e99b1786400c776128d57935d39f52d12240c8fc4062b"
+        },
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "supports",
+          "origin": "climate.copernicus.eu",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "b34eb74eb9faa8447f9c897438024516de75e5aa51102ce65abb9b6a78e394ee"
+        },
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "b06fd294cc175fc1b0c350f0b1b4f9d7e33cbbe577b4b56e977276cd6d58056b"
+        }
+      ]
+    },
+    {
+      "id": "b0439b57efee4306ae6c65cc0b5f1595",
+      "statement": "2023年是首次超过1.5摄氏度阈值的一年",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "1c056e04187d407db1f110a0594db70c",
+      "statement": "2023年全球气温比2016年高出0.17摄氏度",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "supports",
+          "origin": "climate.copernicus.eu",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "24a6776485b397d3cb857bad9230537a9ab54231bf7cc72f4093fb78a7b9cbed"
+        }
+      ]
+    },
+    {
+      "id": "2a1d8d3bf5dd490c8b2383e7a33f5e2e",
+      "statement": "2023年全球气温达到历史最高纪录",
+      "status": "verified",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeleyearth.org",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "b8329d1e5a8d0c4a788abc8d4253cb2b28febbea6ab591eb2ce778028e5994d0"
+        },
+        {
+          "source_id": "4b94c5a84730420ebba4413dac02c8be",
+          "stance": "supports",
+          "origin": "science.nasa.gov",
+          "url": "https://science.nasa.gov/earth/2023-was-the-hottest-year-on-record/",
+          "published_at": "2024-01-12T14:09:00-05:00",
+          "snapshot_hash": "47043fd03ef2f2b3660e324951c8e843cb6198f72293149d172b939bfdcb57aa",
+          "quote_sha256": "ee178a8172703f59e17e99b1786400c776128d57935d39f52d12240c8fc4062b"
+        },
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "supports",
+          "origin": "climate.copernicus.eu",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "3ca0fd9af7af3a8276a26c99207cc5ba6db8404ff310a39ec5d6a615b2b143f5"
+        },
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "b06fd294cc175fc1b0c350f0b1b4f9d7e33cbbe577b4b56e977276cd6d58056b"
+        }
+      ]
+    },
+    {
+      "id": "8d9a3142a6434ad39e543706ba175094",
+      "statement": "2023年出现强厄尔尼诺现象",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "92d43fba0ed549e7a5f13f6c85cc9b1b",
+      "statement": "2023年全球气温超过1850-1900年平均水平1.5摄氏度",
+      "status": "verified",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeleyearth.org",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "3862bf9c3fdaaa5ac4017a16abd1948e35b454f97edcc68b579c9155e00d60f5"
+        },
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "supports",
+          "origin": "climate.copernicus.eu",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "b052323a423108b740e1188d681f7a55f0315130dc3345a94ef118a27644b43d"
+        }
+      ]
+    },
+    {
+      "id": "2ebd642cd6e14ee7aca1599368ff1a1b",
+      "statement": "2023年是首个超过1.5摄氏度阈值的一年",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "95e83da7c53549368833bb9f2cf14caa",
+      "statement": "2023年全球表面温度比20世纪平均水平高出2.12°F（1.18°C）",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "1e58a3154e79374304b2fa4d69148e038659c9a4362ddcf384d53e1a4e165a19"
+        }
+      ]
+    },
+    {
+      "id": "a073c805d9f44961937fb0c3d88f7c56",
+      "statement": "2023年全球表面温度是1850年至2023年间最高的，比第二热的2016年高出0.27°F（0.15°C）",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "a39714c3d09846763cdc71e5608dece5df3134218c4624c716a3037a10e505dd"
+        }
+      ]
+    },
+    {
+      "id": "ea7d2f20a7d348e6b0d3bb84a89db7d1",
+      "statement": "2023年全球海洋上层2000米的热量含量达到历史最高水平",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "2a0749f73c0eaa245879f4c18a20b4f7af912d39ffbbb501af9db65bbac0861c"
+        }
+      ]
+    },
+    {
+      "id": "0fb3049605634091920c0028a37966f1",
+      "statement": "2023年南极海冰范围是历史最低的",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "afb359993afbc62e8e87c8f801774db8c85d9841aa960e7eef67b6d9928c795b"
+        }
+      ]
+    },
+    {
+      "id": "d9d2347e4ba04a68aff80215995ee992",
+      "statement": "2023年全球表面温度比1850-1900年平均水平高出2.43°F（1.35°C）",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "6ca8efb5b170e0b853d696fb2bbcdce8d801b8a48ba655678d202841b0320a67"
+        }
+      ]
+    },
+    {
+      "id": "a3d73ac229e3419387881d5b574cc28c",
+      "statement": "2023年全球有78个命名的热带风暴，低于1991-2020年的平均值87.5",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "7c2e49c5f022037b7e4b07be3950f795b8b8122a51ba890e2188b915a42a3d18"
+        }
+      ]
+    },
+    {
+      "id": "d8b072efead34a1e9f86e18a98c2cdeb",
+      "statement": "2023年北大西洋有20个命名的风暴，远高于1991-2020年的平均值14.4",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "cbfa176c7cdd413fb2b0c7c31546718b",
+      "statement": "2023年12月全球表面温度比20世纪平均水平高出2.57°F（1.43°C），是有记录以来最暖的12月",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "feae109fff3bb9028617244c0cee0d773504e6ac2f5c3553f75c42dd4baecc63"
+        }
+      ]
+    },
+    {
+      "id": "6e08ee8d1c69421ab964831ebdf370ef",
+      "statement": "2023年全球平均海冰范围是44年记录中第二低的12月范围",
+      "status": "unverified",
+      "evidence": []
+    }
+  ],
+  "facts": [
+    {
+      "id": "F1",
+      "claim_id": "bbdb97f33dac4482afb6a117e1e2c79c",
+      "fact": "2023年是自1880年以来地球最热的一年",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeleyearth.org",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "e5e555e02107c7f8e047c24ae21e43dbc656d2c8e8ef81124fe8b6fc2bd59587"
+        },
+        {
+          "source_id": "4b94c5a84730420ebba4413dac02c8be",
+          "stance": "supports",
+          "origin": "nasa",
+          "url": "https://science.nasa.gov/earth/2023-was-the-hottest-year-on-record/",
+          "published_at": "2024-01-12T14:09:00-05:00",
+          "snapshot_hash": "47043fd03ef2f2b3660e324951c8e843cb6198f72293149d172b939bfdcb57aa",
+          "quote_sha256": "d0dd365b21833d9a5f7e5cae5837f2cf09885982efa73c6e8f3e0d7e547c8b52"
+        },
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "b06fd294cc175fc1b0c350f0b1b4f9d7e33cbbe577b4b56e977276cd6d58056b"
+        }
+      ]
+    },
+    {
+      "id": "F2",
+      "claim_id": "4dc3e11d3de24c6b8bf62c3ca04c2544",
+      "fact": "2023年是自1880年以来最热的一年",
+      "evidence": [
+        {
+          "source_id": "4b94c5a84730420ebba4413dac02c8be",
+          "stance": "supports",
+          "origin": "nasa",
+          "url": "https://science.nasa.gov/earth/2023-was-the-hottest-year-on-record/",
+          "published_at": "2024-01-12T14:09:00-05:00",
+          "snapshot_hash": "47043fd03ef2f2b3660e324951c8e843cb6198f72293149d172b939bfdcb57aa",
+          "quote_sha256": "d0dd365b21833d9a5f7e5cae5837f2cf09885982efa73c6e8f3e0d7e547c8b52"
+        },
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "supports",
+          "origin": "copernicus",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "886ecd838b2a6d1ffe8e7aa47d26095b22c1b0b427a729e7357834072d2084a0"
+        }
+      ]
+    },
+    {
+      "id": "F3",
+      "claim_id": "4aa8dc5b901f492596495ef8e9e17141",
+      "fact": "2023年是自1850年以来地球最热的一年",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeley earth",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "e5e555e02107c7f8e047c24ae21e43dbc656d2c8e8ef81124fe8b6fc2bd59587"
+        },
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "supports",
+          "origin": "climate.copernicus.eu",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "5dba068e3b416baa290d36b0a012d976f86df4a33a75380fff9c071c7a94f288"
+        },
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "b06fd294cc175fc1b0c350f0b1b4f9d7e33cbbe577b4b56e977276cd6d58056b"
+        }
+      ]
+    },
+    {
+      "id": "F4",
+      "claim_id": "3e191fe2e0fd4808a6a9fdd3a533dc07",
+      "fact": "2023年是自1850年以来最热的一年",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeley earth",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "e5e555e02107c7f8e047c24ae21e43dbc656d2c8e8ef81124fe8b6fc2bd59587"
+        },
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "supports",
+          "origin": "copernicus",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "886ecd838b2a6d1ffe8e7aa47d26095b22c1b0b427a729e7357834072d2084a0"
+        },
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "noaa",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "9360b482e7e3f84261babf0e53d60adff83a005618e0a74ea6ad25a0847e3d3e"
+        }
+      ]
+    },
+    {
+      "id": "F5",
+      "claim_id": "33c225c364a6454dbef95db990b6cf1a",
+      "fact": "南极海冰在冬季达到历史最低水平",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeleyearth.org",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "965691aa9fd11cff4334f8ff9342841ab329427f5419c314c40e96687d7f301b"
+        },
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "supports",
+          "origin": "climate.copernicus.eu",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "fa1dfe0ad897b47fb943659e739e58f59d522037b17f2a7db8f7898c0a455de0"
+        },
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "bb71654702efa288c7bf7fad82c97c6f104ce2702e09f45747e27dc4dd5321c3"
+        }
+      ]
+    },
+    {
+      "id": "F6",
+      "claim_id": "99cb2c77a94e492f8ba1113551c2660c",
+      "fact": "2023年是直接观测到的最热一年",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeleyearth.org",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "68edc1892ff1c0a5a0de062bedc0c5d73cde1ff8db63f3003ed0eebb3634dca7"
+        },
+        {
+          "source_id": "4b94c5a84730420ebba4413dac02c8be",
+          "stance": "supports",
+          "origin": "science.nasa.gov",
+          "url": "https://science.nasa.gov/earth/2023-was-the-hottest-year-on-record/",
+          "published_at": "2024-01-12T14:09:00-05:00",
+          "snapshot_hash": "47043fd03ef2f2b3660e324951c8e843cb6198f72293149d172b939bfdcb57aa",
+          "quote_sha256": "ee178a8172703f59e17e99b1786400c776128d57935d39f52d12240c8fc4062b"
+        },
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "supports",
+          "origin": "climate.copernicus.eu",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "b34eb74eb9faa8447f9c897438024516de75e5aa51102ce65abb9b6a78e394ee"
+        },
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "b06fd294cc175fc1b0c350f0b1b4f9d7e33cbbe577b4b56e977276cd6d58056b"
+        }
+      ]
+    },
+    {
+      "id": "F7",
+      "claim_id": "2a1d8d3bf5dd490c8b2383e7a33f5e2e",
+      "fact": "2023年全球气温达到历史最高纪录",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeleyearth.org",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "b8329d1e5a8d0c4a788abc8d4253cb2b28febbea6ab591eb2ce778028e5994d0"
+        },
+        {
+          "source_id": "4b94c5a84730420ebba4413dac02c8be",
+          "stance": "supports",
+          "origin": "science.nasa.gov",
+          "url": "https://science.nasa.gov/earth/2023-was-the-hottest-year-on-record/",
+          "published_at": "2024-01-12T14:09:00-05:00",
+          "snapshot_hash": "47043fd03ef2f2b3660e324951c8e843cb6198f72293149d172b939bfdcb57aa",
+          "quote_sha256": "ee178a8172703f59e17e99b1786400c776128d57935d39f52d12240c8fc4062b"
+        },
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "supports",
+          "origin": "climate.copernicus.eu",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "3ca0fd9af7af3a8276a26c99207cc5ba6db8404ff310a39ec5d6a615b2b143f5"
+        },
+        {
+          "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+          "stance": "supports",
+          "origin": "www.ncei.noaa.gov",
+          "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+          "published_at": "2024-01-11T16:22:51-0500",
+          "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+          "quote_sha256": "b06fd294cc175fc1b0c350f0b1b4f9d7e33cbbe577b4b56e977276cd6d58056b"
+        }
+      ]
+    },
+    {
+      "id": "F8",
+      "claim_id": "92d43fba0ed549e7a5f13f6c85cc9b1b",
+      "fact": "2023年全球气温超过1850-1900年平均水平1.5摄氏度",
+      "evidence": [
+        {
+          "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+          "stance": "supports",
+          "origin": "berkeleyearth.org",
+          "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+          "published_at": "2024-01-12T16:00:00+00:00",
+          "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+          "quote_sha256": "3862bf9c3fdaaa5ac4017a16abd1948e35b454f97edcc68b579c9155e00d60f5"
+        },
+        {
+          "source_id": "93ec76f609834d39b883730a670edf28",
+          "stance": "supports",
+          "origin": "climate.copernicus.eu",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "published_at": null,
+          "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+          "quote_sha256": "b052323a423108b740e1188d681f7a55f0315130dc3345a94ef118a27644b43d"
+        }
+      ]
+    }
+  ],
+  "classification": "fixed_claims_not_source_approval"
+}

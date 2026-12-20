@@ -36,7 +36,8 @@ def distinct_fact_key(statement: str, skill: str) -> str:
         year = re.search(r"(20\d{2})年", statement)
         annual_record = re.search(r"最热|最暖|打破.{0,16}纪录|打破.{0,16}记录|达到历史最高纪录", statement)
         global_scope = (re.search(r"全球|地球", statement)
-                        or re.match(r"^20\d{2}年是自(?:18|19|20)\d{2}年以来最热", statement))
+                        or re.match(r"^20\d{2}年是自(?:18|19|20)\d{2}年以来最热", statement)
+                        or re.fullmatch(r"20\d{2}年是直接观测到的最热一年[。.]?", statement))
         if (year and annual_record and global_scope
                 and not re.search(r"陆地|海洋|海面|国家|地区|\d+(?:\.\d+)?\s*(?:摄氏度|华氏度)", statement)):
             return f"annual-global-temperature-record:{year[1]}"

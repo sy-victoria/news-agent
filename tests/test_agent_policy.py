@@ -159,6 +159,7 @@ class AgentPolicyTests(unittest.TestCase):
                    "2023年是自1850年以来地球最热的一年",
                    "2023年是自1850年以来最热的一年",
                    "2023年全球气温达到历史最高纪录",
+                   "2023年是直接观测到的最热一年",
                    "2023年全球气温超过1850-1900年平均水平1.5摄氏度"]
         self.assertEqual(len(distinct_verified_statements(climate, "statistics")), 2)
 

@@ -1,0 +1,280 @@
+{
+  "schema": 1,
+  "kind": "editorial_fact_lock",
+  "created_utc": "2026-12-20T15:32:31.508324+00:00",
+  "source_revision_id": "63d0f6a4615e4b6d841ce58a04d66c3c",
+  "topic": "2024年日本能登半岛地震及官方观测",
+  "style": "flash",
+  "duration": 60,
+  "claims": [
+    {
+      "id": "3ea30ccf3c6b4717856e9da07eec5219",
+      "statement": "地震发生在2024年1月1日",
+      "status": "verified",
+      "evidence": [
+        {
+          "source_id": "202fd15c5aeb4b1cb5f8eac5b98a5069",
+          "stance": "supports",
+          "origin": "www.jma.go.jp",
+          "url": "https://www.jma.go.jp/jma/press/2401/02c/kaisetsu202401021015.pdf",
+          "published_at": null,
+          "snapshot_hash": "7dec5cff7a94c9e0d9e5fd3946231a9d6bfcb6cb9c52f06ccfb4599d8e9a24ac",
+          "quote_sha256": "c223219409156786e126c7091ab0f5b393a4560b5e4706f35e6ef106734c45c9"
+        },
+        {
+          "source_id": "9b03751a8ee2458aa7eb4e16a9405dcd",
+          "stance": "supports",
+          "origin": "usgs",
+          "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us6000m0xl&format=geojson",
+          "published_at": "2024-01-01T07:10:09.476000+00:00",
+          "snapshot_hash": "856d6fa79380e219e09e04445ce292695897fa8e022fa4eb3d095e7a43c9ae28",
+          "quote_sha256": "afbe254dfc5f33632110770a14cd29126e8d882a567d76567141424914b0edd1"
+        }
+      ]
+    },
+    {
+      "id": "efb5a7a010d046a7a78d948dee27a97d",
+      "statement": "地震发生在2024年1月1日16时10分",
+      "status": "verified",
+      "evidence": [
+        {
+          "source_id": "202fd15c5aeb4b1cb5f8eac5b98a5069",
+          "stance": "supports",
+          "origin": "日本气象厅（jma）",
+          "url": "https://www.jma.go.jp/jma/press/2401/02c/kaisetsu202401021015.pdf",
+          "published_at": null,
+          "snapshot_hash": "7dec5cff7a94c9e0d9e5fd3946231a9d6bfcb6cb9c52f06ccfb4599d8e9a24ac",
+          "quote_sha256": "d4282c4abf51b8cd5d903bb6a37d3492f73852a3beca645730f2f7a771365c16"
+        },
+        {
+          "source_id": "9b03751a8ee2458aa7eb4e16a9405dcd",
+          "stance": "supports",
+          "origin": "usgs",
+          "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us6000m0xl&format=geojson",
+          "published_at": "2024-01-01T07:10:09.476000+00:00",
+          "snapshot_hash": "856d6fa79380e219e09e04445ce292695897fa8e022fa4eb3d095e7a43c9ae28",
+          "quote_sha256": "afbe254dfc5f33632110770a14cd29126e8d882a567d76567141424914b0edd1"
+        }
+      ]
+    },
+    {
+      "id": "b8dffd58a979472d87934fd223dc71f6",
+      "statement": "地震震源位于石川县能登地方",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "202fd15c5aeb4b1cb5f8eac5b98a5069",
+          "stance": "supports",
+          "origin": "日本气象厅（jma）",
+          "url": "https://www.jma.go.jp/jma/press/2401/02c/kaisetsu202401021015.pdf",
+          "published_at": null,
+          "snapshot_hash": "7dec5cff7a94c9e0d9e5fd3946231a9d6bfcb6cb9c52f06ccfb4599d8e9a24ac",
+          "quote_sha256": "d4282c4abf51b8cd5d903bb6a37d3492f73852a3beca645730f2f7a771365c16"
+        }
+      ]
+    },
+    {
+      "id": "e0272494eece46f2bffd0425381ed213",
+      "statement": "日本气象厅在2024年1月2日10时15分发布关于“令和6年能登半岛地震”的第5次报告",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "202fd15c5aeb4b1cb5f8eac5b98a5069",
+          "stance": "supports",
+          "origin": "www.jma.go.jp",
+          "url": "https://www.jma.go.jp/jma/press/2401/02c/kaisetsu202401021015.pdf",
+          "published_at": null,
+          "snapshot_hash": "7dec5cff7a94c9e0d9e5fd3946231a9d6bfcb6cb9c52f06ccfb4599d8e9a24ac",
+          "quote_sha256": "75075a726cc3777ceb9bdbe39fb4c2549c227945d1530b00dc111a9105c138b2"
+        }
+      ]
+    },
+    {
+      "id": "14ac1add40e44f429f6d68dbc6071e55",
+      "statement": "日本气象厅报告2024年1月1日16时10分发生石川县能登地方地震，震级为7.6（暂定值）",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "cd38ff8af7234fae8e53af8f370c9476",
+      "statement": "日本气象厅报告地震震源位于石川县能登地方轮岛东北东30公里附近，深度为16公里（暂定值）",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "202fd15c5aeb4b1cb5f8eac5b98a5069",
+          "stance": "supports",
+          "origin": "www.jma.go.jp",
+          "url": "https://www.jma.go.jp/jma/press/2401/02c/kaisetsu202401021015.pdf",
+          "published_at": null,
+          "snapshot_hash": "7dec5cff7a94c9e0d9e5fd3946231a9d6bfcb6cb9c52f06ccfb4599d8e9a24ac",
+          "quote_sha256": "411aa328d41c69743fca64922b5ece847217decbd1c83e4e0d1917ad63f9d27d"
+        }
+      ]
+    },
+    {
+      "id": "5a5e0e4e2e03424ab610b7ba8387791f",
+      "statement": "日本气象厅报告地震发震机构为北西—南东方向压应力轴的逆断层型（速报）",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "202fd15c5aeb4b1cb5f8eac5b98a5069",
+          "stance": "supports",
+          "origin": "www.jma.go.jp",
+          "url": "https://www.jma.go.jp/jma/press/2401/02c/kaisetsu202401021015.pdf",
+          "published_at": null,
+          "snapshot_hash": "7dec5cff7a94c9e0d9e5fd3946231a9d6bfcb6cb9c52f06ccfb4599d8e9a24ac",
+          "quote_sha256": "d3168c6b2e1ca3a83575d88086135b0f6eb09a1512d258ba809fdc883f551d14"
+        }
+      ]
+    },
+    {
+      "id": "e7088a2fa2d242e3b64b9af5e5227213",
+      "statement": "日本气象厅报告石川县志贺町观测到最大震度7",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "202fd15c5aeb4b1cb5f8eac5b98a5069",
+          "stance": "supports",
+          "origin": "www.jma.go.jp",
+          "url": "https://www.jma.go.jp/jma/press/2401/02c/kaisetsu202401021015.pdf",
+          "published_at": null,
+          "snapshot_hash": "7dec5cff7a94c9e0d9e5fd3946231a9d6bfcb6cb9c52f06ccfb4599d8e9a24ac",
+          "quote_sha256": "84e0d01510e5f51f56ccba82d902f0511bc578d80ef5d2eb4549e55538342a2d"
+        }
+      ]
+    },
+    {
+      "id": "365e9dda1b8b48c5b1e334b8ec028e85",
+      "statement": "日本气象厅报告北海道至九州地区观测到震度6强至1",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "10b8a52cc8c04f8e85d7e5b11afb44e6",
+      "statement": "日本气象厅报告2024年1月1日16时以后发生震度1以上地震共147次",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "7e31fdc89d33420b8d1896a213fe4591",
+      "statement": "日本气象厅报告2024年1月1日16时以后发生震度7地震1次",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "0ad4e0cbd36641e697a8cfdc432b79c1",
+      "statement": "日本气象厅报告2024年1月1日16时以后发生震度5强地震3次",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "cffd9e6365704d538d6cf406b661f9d5",
+      "statement": "日本气象厅报告2024年1月1日16时以后发生震度5弱地震5次",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "6663a123213141aeab4ff62c267e4f1c",
+      "statement": "日本气象厅报告2024年1月1日16时以后发生震度4地震20次",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "bd0348e96ad74220ae43e96a64ed6f9c",
+      "statement": "日本气象厅报告2024年1月1日16时以后发生震度3地震57次",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "63591e3b670f4cbeb80cf9591eaba498",
+      "statement": "日本气象厅报告2024年1月1日16时以后发生震度2地震61次",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "eb4230b4708a46a782629dbc95a99e85",
+      "statement": "日本气象厅报告石川县能登观测到长周期地震动阶級4",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "202fd15c5aeb4b1cb5f8eac5b98a5069",
+          "stance": "supports",
+          "origin": "気象庁",
+          "url": "https://www.jma.go.jp/jma/press/2401/02c/kaisetsu202401021015.pdf",
+          "published_at": null,
+          "snapshot_hash": "7dec5cff7a94c9e0d9e5fd3946231a9d6bfcb6cb9c52f06ccfb4599d8e9a24ac",
+          "quote_sha256": "41cbad8643d2cd9a7d4cf15a059227369289ff5232ce0a2993a40c9f5eb69120"
+        }
+      ]
+    },
+    {
+      "id": "643eddde86c941ac927600869ead1d9c",
+      "statement": "日本气象厅报告2024年1月1日16时以后发生震度5强以上地震区域为2024年1月以后最大震度5强以上观测区域",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "202fd15c5aeb4b1cb5f8eac5b98a5069",
+          "stance": "supports",
+          "origin": "気象庁",
+          "url": "https://www.jma.go.jp/jma/press/2401/02c/kaisetsu202401021015.pdf",
+          "published_at": null,
+          "snapshot_hash": "7dec5cff7a94c9e0d9e5fd3946231a9d6bfcb6cb9c52f06ccfb4599d8e9a24ac",
+          "quote_sha256": "26b4d4c328ed95cdc5fc69a39a0da3243dac54680a7acb9a8440abf2053fc593"
+        }
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "id": "F1",
+      "claim_id": "3ea30ccf3c6b4717856e9da07eec5219",
+      "fact": "地震发生在2024年1月1日",
+      "evidence": [
+        {
+          "source_id": "202fd15c5aeb4b1cb5f8eac5b98a5069",
+          "stance": "supports",
+          "origin": "www.jma.go.jp",
+          "url": "https://www.jma.go.jp/jma/press/2401/02c/kaisetsu202401021015.pdf",
+          "published_at": null,
+          "snapshot_hash": "7dec5cff7a94c9e0d9e5fd3946231a9d6bfcb6cb9c52f06ccfb4599d8e9a24ac",
+          "quote_sha256": "c223219409156786e126c7091ab0f5b393a4560b5e4706f35e6ef106734c45c9"
+        },
+        {
+          "source_id": "9b03751a8ee2458aa7eb4e16a9405dcd",
+          "stance": "supports",
+          "origin": "usgs",
+          "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us6000m0xl&format=geojson",
+          "published_at": "2024-01-01T07:10:09.476000+00:00",
+          "snapshot_hash": "856d6fa79380e219e09e04445ce292695897fa8e022fa4eb3d095e7a43c9ae28",
+          "quote_sha256": "afbe254dfc5f33632110770a14cd29126e8d882a567d76567141424914b0edd1"
+        }
+      ]
+    },
+    {
+      "id": "F2",
+      "claim_id": "efb5a7a010d046a7a78d948dee27a97d",
+      "fact": "地震发生在2024年1月1日16时10分",
+      "evidence": [
+        {
+          "source_id": "202fd15c5aeb4b1cb5f8eac5b98a5069",
+          "stance": "supports",
+          "origin": "日本气象厅（jma）",
+          "url": "https://www.jma.go.jp/jma/press/2401/02c/kaisetsu202401021015.pdf",
+          "published_at": null,
+          "snapshot_hash": "7dec5cff7a94c9e0d9e5fd3946231a9d6bfcb6cb9c52f06ccfb4599d8e9a24ac",
+          "quote_sha256": "d4282c4abf51b8cd5d903bb6a37d3492f73852a3beca645730f2f7a771365c16"
+        },
+        {
+          "source_id": "9b03751a8ee2458aa7eb4e16a9405dcd",
+          "stance": "supports",
+          "origin": "usgs",
+          "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us6000m0xl&format=geojson",
+          "published_at": "2024-01-01T07:10:09.476000+00:00",
+          "snapshot_hash": "856d6fa79380e219e09e04445ce292695897fa8e022fa4eb3d095e7a43c9ae28",
+          "quote_sha256": "afbe254dfc5f33632110770a14cd29126e8d882a567d76567141424914b0edd1"
+        }
+      ]
+    }
+  ],
+  "classification": "fixed_claims_not_source_approval"
+}

@@ -60,6 +60,14 @@ class EditorialTests(unittest.TestCase):
         self.assertEqual(anchor_deictic_lead(lines), [lines[1], lines[0]])
         self.assertEqual(anchor_deictic_lead(lines[1:]), lines[1:])
 
+    def test_unanchored_deictic_lead_restores_dated_verified_fact(self):
+        sentence = {"text": "这是自1880年以来地球最热的一年。", "fact_id": "F1",
+                    "validation": {"mode": "model_entailment"}}
+        facts = {"F1": {"fact": "2023年是自1880年以来地球最热的一年"}}
+        anchored = anchor_deictic_lead([sentence], facts)
+        self.assertEqual(anchored[0]["text"], "2023年是自1880年以来地球最热的一年。")
+        self.assertNotIn("validation", anchored[0])
+
     def test_global_temperature_result_precedes_ocean_detail(self):
         lines = [
             {"text": "2023年全球海洋表面温度达到历史最高。", "fact_id": "F1"},

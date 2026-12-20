@@ -1,0 +1,170 @@
+{
+  "schema": 1,
+  "kind": "editorial_replay_result",
+  "classification": "fixed_claims_editorial_only_not_unattended_acceptance",
+  "lock_sha256": "f37c2721076f7bf0c129bcc595d5aef5a783607e7341295937ef3dc39da64a63",
+  "lock_path": "/home/sunyue/news-agent-agent-experiment/runs/editorial-facts-noto-f10c283.json",
+  "source_revision_id": "63d0f6a4615e4b6d841ce58a04d66c3c",
+  "locked_fact_count": 2,
+  "code": {
+    "commit": "f10c283190e5447d7f47ee91f138fb7f9199bb26",
+    "dirty": false
+  },
+  "model": {
+    "research_model": "openai:news-qwen14",
+    "openai_model": "news-qwen14"
+  },
+  "created_utc": "2026-12-20T15:32:56.717104+00:00",
+  "status": "writing_gate_failed",
+  "script": [
+    {
+      "text": "2024年日本能登半岛地震发生时间已确认。",
+      "fact_ids": [
+        "F2"
+      ],
+      "claims": [
+        {
+          "id": "efb5a7a010d046a7a78d948dee27a97d",
+          "statement": "地震发生在2024年1月1日16时10分",
+          "status": "verified",
+          "evidence": [
+            {
+              "source_id": "202fd15c5aeb4b1cb5f8eac5b98a5069",
+              "stance": "supports",
+              "origin": "日本气象厅（jma）",
+              "url": "https://www.jma.go.jp/jma/press/2401/02c/kaisetsu202401021015.pdf",
+              "published_at": null,
+              "snapshot_hash": "7dec5cff7a94c9e0d9e5fd3946231a9d6bfcb6cb9c52f06ccfb4599d8e9a24ac",
+              "quote_sha256": "d4282c4abf51b8cd5d903bb6a37d3492f73852a3beca645730f2f7a771365c16"
+            },
+            {
+              "source_id": "9b03751a8ee2458aa7eb4e16a9405dcd",
+              "stance": "supports",
+              "origin": "usgs",
+              "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us6000m0xl&format=geojson",
+              "published_at": "2024-01-01T07:10:09.476000+00:00",
+              "snapshot_hash": "856d6fa79380e219e09e04445ce292695897fa8e022fa4eb3d095e7a43c9ae28",
+              "quote_sha256": "afbe254dfc5f33632110770a14cd29126e8d882a567d76567141424914b0edd1"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "research_gaps": {
+    "skill": "public_safety",
+    "skill_instruction": "优先核实官方预警或通报的发布时间、适用区域、已确认影响与措施。区分预报与已发生情况；不得把旧预警写成当前状态。",
+    "verified_count": 2,
+    "distinct_verified_count": 1,
+    "core_result_verified": true,
+    "distinct_cited_count": 1,
+    "core_result_narrated": true,
+    "historical_record_gaps": [],
+    "temporal_scope_valid": true,
+    "conflict_count": 0,
+    "unverified_count": 16,
+    "script_chars": 21,
+    "target_chars": 228,
+    "missing": [
+      "补足至少三条不同的、各有两条独立来源支持的核心事实",
+      "为尚未核实的关键事实寻找独立来源，无法核实则舍弃",
+      "查找已有报道中遗漏的独立、可核实过程或后续进展；不要重复同一结果"
+    ],
+    "unresolved_claims": [
+      "地震震源位于石川县能登地方",
+      "日本气象厅在2024年1月2日10时15分发布关于“令和6年能登半岛地震”的第5次报告",
+      "日本气象厅报告2024年1月1日16时10分发生石川县能登地方地震，震级为7.6（暂定值）",
+      "日本气象厅报告地震震源位于石川县能登地方轮岛东北东30公里附近，深度为16公里（暂定值）",
+      "日本气象厅报告地震发震机构为北西—南东方向压应力轴的逆断层型（速报）",
+      "日本气象厅报告石川县志贺町观测到最大震度7",
+      "日本气象厅报告北海道至九州地区观测到震度6强至1",
+      "日本气象厅报告2024年1月1日16时以后发生震度1以上地震共147次",
+      "日本气象厅报告2024年1月1日16时以后发生震度7地震1次",
+      "日本气象厅报告2024年1月1日16时以后发生震度5强地震3次",
+      "日本气象厅报告2024年1月1日16时以后发生震度5弱地震5次",
+      "日本气象厅报告2024年1月1日16时以后发生震度4地震20次"
+    ],
+    "covered_claims": [
+      "地震发生在2024年1月1日16时10分"
+    ],
+    "cited_claims": [
+      "地震发生在2024年1月1日16时10分"
+    ],
+    "needs_followup": true
+  },
+  "editorial_audit": {
+    "brief": {
+      "topic": "2024年日本能登半岛地震及官方观测",
+      "style": "flash",
+      "duration_seconds": 60,
+      "angle": "2024年日本能登半岛地震发生时间确认",
+      "beats": [
+        {
+          "purpose": "导语",
+          "fact_ids": [
+            "F2"
+          ]
+        }
+      ],
+      "omitted_fact_ids": [
+        "F1"
+      ]
+    },
+    "writing": {
+      "model_response": {
+        "sentences": [
+          {
+            "text": "2024年日本能登半岛地震发生时间已确认。",
+            "fact_ids": [
+              "F2"
+            ]
+          }
+        ]
+      },
+      "semantic_verdict": {
+        "decisions": [
+          {
+            "index": 0,
+            "supported": true,
+            "reason": "句子中的时间'2024年'与已核实事实中的'2024年1月1日16时10分'一致，因此该断言得到直接支持。"
+          }
+        ]
+      },
+      "rejected": []
+    },
+    "polish": {
+      "changed": [],
+      "rejected": [],
+      "model_response": {
+        "sentences": [
+          {
+            "index": 0,
+            "text": "2024年日本能登半岛地震发生时间已确认。"
+          }
+        ]
+      },
+      "removed_restatements": 0
+    },
+    "checked_sentences": [
+      {
+        "text": "2024年日本能登半岛地震发生时间已确认。",
+        "fact_id": "F2",
+        "fact_ids": [
+          "F2"
+        ],
+        "source_ids": [
+          "202fd15c5aeb4b1cb5f8eac5b98a5069",
+          "9b03751a8ee2458aa7eb4e16a9405dcd"
+        ],
+        "fallback_fact": true,
+        "validation": {
+          "mode": "model_entailment",
+          "supported": true,
+          "text_sha256": "76104f8271d9dc724ab328db13e6acdf363daf6d8adda65e7a1d04c64becc302",
+          "facts_sha256": "27013f80999b500c96b4863934d4d8890496c543526b6879c4ac888ecde7dbe7",
+          "reason": "句子中的时间'2024年'与已核实事实中的'2024年1月1日16时10分'一致，因此该断言得到直接支持。"
+        }
+      }
+    ]
+  }
+}

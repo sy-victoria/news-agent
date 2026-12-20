@@ -1,0 +1,323 @@
+{
+  "schema": 1,
+  "kind": "editorial_replay_result",
+  "classification": "fixed_claims_editorial_only_not_unattended_acceptance",
+  "lock_sha256": "46e1eb62872f065916f33e518152e6b0919d7a05345a9969c5de6b2a9670c54f",
+  "lock_path": "/home/sunyue/news-agent-agent-experiment/runs/editorial-facts-ao-f10c283.json",
+  "source_revision_id": "af271438407a49b1849770e8d0bb20f2",
+  "locked_fact_count": 5,
+  "code": {
+    "commit": "f10c283190e5447d7f47ee91f138fb7f9199bb26",
+    "dirty": false
+  },
+  "model": {
+    "research_model": "openai:news-qwen14",
+    "openai_model": "news-qwen14"
+  },
+  "created_utc": "2026-12-20T15:33:13.937635+00:00",
+  "status": "writing_gate_failed",
+  "script": [
+    {
+      "text": "萨巴伦卡以6-3, 6-2战胜郑钦文，夺得澳网女单冠军。",
+      "fact_ids": [
+        "F2"
+      ],
+      "claims": [
+        {
+          "id": "7ff5c51e862b42c98334bd2ceab84d01",
+          "statement": "萨巴伦卡以6-3, 6-2战胜郑钦文，夺得澳网女单冠军",
+          "status": "verified",
+          "evidence": [
+            {
+              "source_id": "1298c05791cd40e7868c9f3883bb1a8b",
+              "stance": "supports",
+              "origin": "associated press",
+              "url": "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+              "published_at": "2024-01-27T11:50:31.372",
+              "snapshot_hash": "004a58110b6a9bfe3a1771f7e4eec2dfaf50e7930589d9f488233d28cb93c073",
+              "quote_sha256": "4bfbf614ae0b0432099fd00138a34e282f2fe765d9cdaf0a12832e36e9267ead"
+            },
+            {
+              "source_id": "1dd2e926b7384697874c7b03ed003a47",
+              "stance": "supports",
+              "origin": "wta staff",
+              "url": "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+              "published_at": "2024-01-27T10:02:00Z",
+              "snapshot_hash": "cec1e0284f5f1604465e4bc58626742b1ba98e2f4fcfec3a76cc2fd84a8c6db6",
+              "quote_sha256": "dfe4976e5251111865f6a3ac289b65d2437152c92dfe774328be08ba26a8c436"
+            },
+            {
+              "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+              "stance": "supports",
+              "origin": "www.the-independent.com",
+              "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+              "published_at": "2024-01-27T13:49:10.000Z",
+              "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+              "quote_sha256": "b4e11a401ed70eb6d8b9dd224a41536895e21490995bc6b9723babf4b4941b9c"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": "比赛中，萨巴伦卡在第二盘第一局实现破发。",
+      "fact_ids": [
+        "F5"
+      ],
+      "claims": [
+        {
+          "id": "a4ea433249d94a40bea5b65d8376e12b",
+          "statement": "萨巴伦卡在第二盘第一局实现破发",
+          "status": "verified",
+          "evidence": [
+            {
+              "source_id": "1298c05791cd40e7868c9f3883bb1a8b",
+              "stance": "supports",
+              "origin": "www.nbcsports.com",
+              "url": "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+              "published_at": "2024-01-27T11:50:31.372",
+              "snapshot_hash": "004a58110b6a9bfe3a1771f7e4eec2dfaf50e7930589d9f488233d28cb93c073",
+              "quote_sha256": "6667b6a2ce1721a055a8901ca62823048403b5e80dce466c8a3e139c16a8e45e"
+            },
+            {
+              "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+              "stance": "supports",
+              "origin": "www.the-independent.com",
+              "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+              "published_at": "2024-01-27T13:49:10.000Z",
+              "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+              "quote_sha256": "ab54444c4e8920753039ed12bc1406f553dde80d3e7a7b7208af74b1cfa87a4a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": "这是自2013年以来，首位成功卫冕澳网女单冠军的选手。",
+      "fact_ids": [
+        "F3"
+      ],
+      "claims": [
+        {
+          "id": "be1495651d944df7915d84d0731ac3c9",
+          "statement": "萨巴伦卡是自2013年以来首位成功卫冕澳网女单冠军的选手",
+          "status": "verified",
+          "evidence": [
+            {
+              "source_id": "1dd2e926b7384697874c7b03ed003a47",
+              "stance": "supports",
+              "origin": "wta tennis",
+              "url": "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+              "published_at": "2024-01-27T10:02:00Z",
+              "snapshot_hash": "cec1e0284f5f1604465e4bc58626742b1ba98e2f4fcfec3a76cc2fd84a8c6db6",
+              "quote_sha256": "0d2f93dbc0bfc1629de253448258d326830218729cd2499e9e7219bcf732b6fd"
+            },
+            {
+              "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+              "stance": "supports",
+              "origin": "the independent",
+              "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+              "published_at": "2024-01-27T13:49:10.000Z",
+              "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+              "quote_sha256": "e326d1dca80aca07822bb1467ceb4d2cecf3c97d7588b03179ed5699fbe211a1"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "research_gaps": {
+    "skill": "sports",
+    "skill_instruction": "核实赛事名称、阶段、日期、对手和最终比分，再核实分局或过程。不同轮次和总比分不得混淆；奖项与里程碑须单独有证据。",
+    "verified_count": 5,
+    "distinct_verified_count": 3,
+    "core_result_verified": true,
+    "distinct_cited_count": 3,
+    "core_result_narrated": true,
+    "historical_record_gaps": [],
+    "temporal_scope_valid": true,
+    "conflict_count": 1,
+    "unverified_count": 22,
+    "script_chars": 75,
+    "target_chars": 228,
+    "missing": [
+      "核对冲突事实的原始出处与发布时间",
+      "为尚未核实的关键事实寻找独立来源，无法核实则舍弃",
+      "查找已有报道中遗漏的独立、可核实过程或后续进展；不要重复同一结果"
+    ],
+    "unresolved_claims": [
+      "郑钦文是首次进入大满贯决赛的选手",
+      "萨巴伦卡在2024年澳网女单决赛中以6-3, 6-2战胜郑钦文",
+      "萨巴伦卡在首盘比赛中实现破发",
+      "郑钦文在首盘比赛中挽救了前四个赛点",
+      "萨巴伦卡在第二盘比赛中挽救了破发点",
+      "萨巴伦卡在首盘比赛中赢得15个一发得分点中的15个",
+      "萨巴伦卡在一发得分率上达到67%",
+      "萨巴伦卡在首盘第二局实现破发",
+      "郑钦文成为自2014年以来首位进入大满贯决赛的中国选手",
+      "萨巴伦卡在第二盘第五局实现破发",
+      "郑钦文在第二盘比赛中送出三个双误",
+      "萨巴伦卡以6-3, 6-2战胜郑钦文，夺得2024年澳网女单冠军"
+    ],
+    "covered_claims": [
+      "萨巴伦卡以6-3, 6-2战胜郑钦文，夺得澳网女单冠军",
+      "萨巴伦卡是自2013年以来首位成功卫冕澳网女单冠军的选手",
+      "萨巴伦卡在第二盘第一局实现破发"
+    ],
+    "cited_claims": [
+      "萨巴伦卡以6-3, 6-2战胜郑钦文，夺得澳网女单冠军",
+      "萨巴伦卡在第二盘第一局实现破发",
+      "萨巴伦卡是自2013年以来首位成功卫冕澳网女单冠军的选手"
+    ],
+    "needs_followup": true
+  },
+  "editorial_audit": {
+    "brief": {
+      "topic": "2024年澳网女单决赛萨巴伦卡对郑钦文",
+      "style": "flash",
+      "duration_seconds": 60,
+      "angle": "萨巴伦卡成功卫冕澳网女单冠军",
+      "beats": [
+        {
+          "purpose": "导语",
+          "fact_ids": [
+            "F2"
+          ]
+        },
+        {
+          "purpose": "背景",
+          "fact_ids": [
+            "F3"
+          ]
+        },
+        {
+          "purpose": "经过",
+          "fact_ids": [
+            "F5"
+          ]
+        }
+      ],
+      "omitted_fact_ids": [
+        "F1",
+        "F4"
+      ]
+    },
+    "writing": {
+      "model_response": {
+        "sentences": [
+          {
+            "text": "萨巴伦卡以6-3, 6-2战胜郑钦文，夺得澳网女单冠军。",
+            "fact_ids": [
+              "F2"
+            ]
+          },
+          {
+            "text": "这是自2013年以来，首位成功卫冕澳网女单冠军的选手。",
+            "fact_ids": [
+              "F3"
+            ]
+          },
+          {
+            "text": "比赛中，萨巴伦卡在第二盘第一局实现破发。",
+            "fact_ids": [
+              "F5"
+            ]
+          }
+        ]
+      },
+      "semantic_verdict": {
+        "decisions": [
+          {
+            "index": 1,
+            "supported": true,
+            "reason": "句子中的断言'自2013年以来，首位成功卫冕澳网女单冠军的选手'与已核实事实一致。"
+          },
+          {
+            "index": 2,
+            "supported": true,
+            "reason": "句子中的断言'萨巴伦卡在第二盘第一局实现破发'与已核实事实一致。"
+          }
+        ]
+      },
+      "rejected": []
+    },
+    "polish": {
+      "changed": [],
+      "rejected": [],
+      "model_response": {
+        "sentences": [
+          {
+            "index": 0,
+            "text": "萨巴伦卡以6-3, 6-2战胜郑钦文，夺得澳网女单冠军。"
+          },
+          {
+            "index": 1,
+            "text": "比赛中，萨巴伦卡在第二盘第一局实现破发。"
+          },
+          {
+            "index": 2,
+            "text": "这是自2013年以来，首位成功卫冕澳网女单冠军的选手。"
+          },
+          {
+            "index": 3,
+            "text": "萨巴伦卡在澳网女单决赛中以6-3, 6-2战胜郑钦文。"
+          }
+        ]
+      },
+      "removed_restatements": 1
+    },
+    "checked_sentences": [
+      {
+        "text": "萨巴伦卡以6-3, 6-2战胜郑钦文，夺得澳网女单冠军。",
+        "fact_id": "F2",
+        "fact_ids": [
+          "F2"
+        ],
+        "source_ids": [
+          "1298c05791cd40e7868c9f3883bb1a8b",
+          "1dd2e926b7384697874c7b03ed003a47",
+          "e8ab5e671a7d4dc6b8f3769b7bf6ef51"
+        ],
+        "fallback_fact": true
+      },
+      {
+        "text": "比赛中，萨巴伦卡在第二盘第一局实现破发。",
+        "fact_id": "F5",
+        "fact_ids": [
+          "F5"
+        ],
+        "source_ids": [
+          "1298c05791cd40e7868c9f3883bb1a8b",
+          "e8ab5e671a7d4dc6b8f3769b7bf6ef51"
+        ],
+        "fallback_fact": true,
+        "validation": {
+          "mode": "model_entailment",
+          "supported": true,
+          "text_sha256": "ed6804d754338eecf4415907bf76957f66d4cf91629cef92676ef33ac1ccf704",
+          "facts_sha256": "cb5060e981d198293698d68c6b98ba1cef3c3dfef643c080a6f610f4038891a0",
+          "reason": "句子中的断言'萨巴伦卡在第二盘第一局实现破发'与已核实事实一致。"
+        }
+      },
+      {
+        "text": "这是自2013年以来，首位成功卫冕澳网女单冠军的选手。",
+        "fact_id": "F3",
+        "fact_ids": [
+          "F3"
+        ],
+        "source_ids": [
+          "1dd2e926b7384697874c7b03ed003a47",
+          "e8ab5e671a7d4dc6b8f3769b7bf6ef51"
+        ],
+        "fallback_fact": true,
+        "validation": {
+          "mode": "model_entailment",
+          "supported": true,
+          "text_sha256": "8a09075582c213114fb347c2f8b916a4c577ba327157826fe54a2f48b5fa79cd",
+          "facts_sha256": "20e7e4c0327be3828c4ecf03c15f029dc956ab5b8e89d6b46d2d3a34c5553990",
+          "reason": "句子中的断言'自2013年以来，首位成功卫冕澳网女单冠军的选手'与已核实事实一致。"
+        }
+      }
+    ]
+  }
+}

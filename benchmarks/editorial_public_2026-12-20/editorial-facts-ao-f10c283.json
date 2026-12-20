@@ -1,0 +1,595 @@
+{
+  "schema": 1,
+  "kind": "editorial_fact_lock",
+  "created_utc": "2026-12-20T15:32:31.761554+00:00",
+  "source_revision_id": "af271438407a49b1849770e8d0bb20f2",
+  "topic": "2024年澳网女单决赛萨巴伦卡对郑钦文",
+  "style": "flash",
+  "duration": 60,
+  "claims": [
+    {
+      "id": "4f5d052db2ba4d9992772ca7607efb1b",
+      "statement": "萨巴伦卡在澳网女单决赛中以6-3, 6-2战胜郑钦文",
+      "status": "verified",
+      "evidence": [
+        {
+          "source_id": "1298c05791cd40e7868c9f3883bb1a8b",
+          "stance": "supports",
+          "origin": "associated press",
+          "url": "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+          "published_at": "2024-01-27T11:50:31.372",
+          "snapshot_hash": "004a58110b6a9bfe3a1771f7e4eec2dfaf50e7930589d9f488233d28cb93c073",
+          "quote_sha256": "4bfbf614ae0b0432099fd00138a34e282f2fe765d9cdaf0a12832e36e9267ead"
+        },
+        {
+          "source_id": "1dd2e926b7384697874c7b03ed003a47",
+          "stance": "supports",
+          "origin": "wta staff",
+          "url": "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+          "published_at": "2024-01-27T10:02:00Z",
+          "snapshot_hash": "cec1e0284f5f1604465e4bc58626742b1ba98e2f4fcfec3a76cc2fd84a8c6db6",
+          "quote_sha256": "dfe4976e5251111865f6a3ac289b65d2437152c92dfe774328be08ba26a8c436"
+        },
+        {
+          "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+          "stance": "supports",
+          "origin": "www.the-independent.com",
+          "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+          "published_at": "2024-01-27T13:49:10.000Z",
+          "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+          "quote_sha256": "b4e11a401ed70eb6d8b9dd224a41536895e21490995bc6b9723babf4b4941b9c"
+        }
+      ]
+    },
+    {
+      "id": "7ff5c51e862b42c98334bd2ceab84d01",
+      "statement": "萨巴伦卡以6-3, 6-2战胜郑钦文，夺得澳网女单冠军",
+      "status": "verified",
+      "evidence": [
+        {
+          "source_id": "1298c05791cd40e7868c9f3883bb1a8b",
+          "stance": "supports",
+          "origin": "associated press",
+          "url": "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+          "published_at": "2024-01-27T11:50:31.372",
+          "snapshot_hash": "004a58110b6a9bfe3a1771f7e4eec2dfaf50e7930589d9f488233d28cb93c073",
+          "quote_sha256": "4bfbf614ae0b0432099fd00138a34e282f2fe765d9cdaf0a12832e36e9267ead"
+        },
+        {
+          "source_id": "1dd2e926b7384697874c7b03ed003a47",
+          "stance": "supports",
+          "origin": "wta staff",
+          "url": "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+          "published_at": "2024-01-27T10:02:00Z",
+          "snapshot_hash": "cec1e0284f5f1604465e4bc58626742b1ba98e2f4fcfec3a76cc2fd84a8c6db6",
+          "quote_sha256": "dfe4976e5251111865f6a3ac289b65d2437152c92dfe774328be08ba26a8c436"
+        },
+        {
+          "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+          "stance": "supports",
+          "origin": "www.the-independent.com",
+          "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+          "published_at": "2024-01-27T13:49:10.000Z",
+          "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+          "quote_sha256": "b4e11a401ed70eb6d8b9dd224a41536895e21490995bc6b9723babf4b4941b9c"
+        }
+      ]
+    },
+    {
+      "id": "2eb15c421cff407bb7c8fdecc4c5db22",
+      "statement": "萨巴伦卡在2024年澳网女单决赛中以6-3, 6-2战胜郑钦文",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "a474c72b957540cba612da551e1c1510",
+      "statement": "郑钦文是首次进入大满贯决赛的选手",
+      "status": "conflict",
+      "evidence": [
+        {
+          "source_id": "1298c05791cd40e7868c9f3883bb1a8b",
+          "stance": "supports",
+          "origin": "associated press",
+          "url": "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+          "published_at": "2024-01-27T11:50:31.372",
+          "snapshot_hash": "004a58110b6a9bfe3a1771f7e4eec2dfaf50e7930589d9f488233d28cb93c073",
+          "quote_sha256": "e260026e9894840be188968b258d9d0e91151cfa73537e5d283420a866937c3b"
+        },
+        {
+          "source_id": "1dd2e926b7384697874c7b03ed003a47",
+          "stance": "contradicts",
+          "origin": "wta staff",
+          "url": "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+          "published_at": "2024-01-27T10:02:00Z",
+          "snapshot_hash": "cec1e0284f5f1604465e4bc58626742b1ba98e2f4fcfec3a76cc2fd84a8c6db6",
+          "quote_sha256": "dcad49023a78f0890b8a49eaad19f8d1406604a73f550e79ffab48986b349065"
+        },
+        {
+          "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+          "stance": "supports",
+          "origin": "the independent",
+          "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+          "published_at": "2024-01-27T13:49:10.000Z",
+          "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+          "quote_sha256": "58d2362e86d5e208276fd27ab9dd48d134ab9ee255025c9b26de201cbf04caba"
+        },
+        {
+          "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+          "stance": "supports",
+          "origin": "www.the-independent.com",
+          "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+          "published_at": "2024-01-27T13:49:10.000Z",
+          "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+          "quote_sha256": "4e051ab7eb6c8150601a2febdbd48dceb3bbdcd3829ce463333bafd27dcea25b"
+        }
+      ]
+    },
+    {
+      "id": "be1495651d944df7915d84d0731ac3c9",
+      "statement": "萨巴伦卡是自2013年以来首位成功卫冕澳网女单冠军的选手",
+      "status": "verified",
+      "evidence": [
+        {
+          "source_id": "1dd2e926b7384697874c7b03ed003a47",
+          "stance": "supports",
+          "origin": "wta tennis",
+          "url": "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+          "published_at": "2024-01-27T10:02:00Z",
+          "snapshot_hash": "cec1e0284f5f1604465e4bc58626742b1ba98e2f4fcfec3a76cc2fd84a8c6db6",
+          "quote_sha256": "0d2f93dbc0bfc1629de253448258d326830218729cd2499e9e7219bcf732b6fd"
+        },
+        {
+          "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+          "stance": "supports",
+          "origin": "the independent",
+          "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+          "published_at": "2024-01-27T13:49:10.000Z",
+          "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+          "quote_sha256": "e326d1dca80aca07822bb1467ceb4d2cecf3c97d7588b03179ed5699fbe211a1"
+        }
+      ]
+    },
+    {
+      "id": "0a38c93c7a8a41dbaba3cea0a3a60027",
+      "statement": "萨巴伦卡在首盘比赛中实现破发",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+          "stance": "supports",
+          "origin": "www.the-independent.com",
+          "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+          "published_at": "2024-01-27T13:49:10.000Z",
+          "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+          "quote_sha256": "f44b865437ecb04de8bf2f1f0ba4ad7790207183dcd113e519ffdd493966ed9c"
+        }
+      ]
+    },
+    {
+      "id": "84761640a1d84944bfa3055cd2cd666a",
+      "statement": "萨巴伦卡在第二盘比赛中实现破发",
+      "status": "verified",
+      "evidence": [
+        {
+          "source_id": "1298c05791cd40e7868c9f3883bb1a8b",
+          "stance": "supports",
+          "origin": "www.nbcsports.com",
+          "url": "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+          "published_at": "2024-01-27T11:50:31.372",
+          "snapshot_hash": "004a58110b6a9bfe3a1771f7e4eec2dfaf50e7930589d9f488233d28cb93c073",
+          "quote_sha256": "0869d6abbfa0d4b75017d4983d723f8aa655ec33426e5cb670aa922694a6c5e5"
+        },
+        {
+          "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+          "stance": "supports",
+          "origin": "www.the-independent.com",
+          "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+          "published_at": "2024-01-27T13:49:10.000Z",
+          "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+          "quote_sha256": "c53ad2ebd18ced13236b0be93e487e6560860bc0d72f1b0280ce58a786565ce2"
+        }
+      ]
+    },
+    {
+      "id": "904686d2da0847ca8fb307497ed7edff",
+      "statement": "郑钦文在首盘比赛中挽救了前四个赛点",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "1dd2e926b7384697874c7b03ed003a47",
+          "stance": "supports",
+          "origin": "wta staff",
+          "url": "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+          "published_at": "2024-01-27T10:02:00Z",
+          "snapshot_hash": "cec1e0284f5f1604465e4bc58626742b1ba98e2f4fcfec3a76cc2fd84a8c6db6",
+          "quote_sha256": "08278ac75e6f8b7599f039943d85936fd529bdfda6c6fc723f6b688b1f560f77"
+        }
+      ]
+    },
+    {
+      "id": "7e28595a53894b6b9b57a1538c4445d4",
+      "statement": "萨巴伦卡在第二盘比赛中挽救了破发点",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "d33ebd145c3f4061995b92cf8a4df15c",
+      "statement": "萨巴伦卡在首盘比赛中赢得15个一发得分点中的15个",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+          "stance": "supports",
+          "origin": "www.the-independent.com",
+          "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+          "published_at": "2024-01-27T13:49:10.000Z",
+          "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+          "quote_sha256": "1bab6e558cabc79cbfba3eea26f4b80f27af7d7f68ed1bb8b76716f568fbe5fb"
+        }
+      ]
+    },
+    {
+      "id": "bffc82a832764d2a84b5a658abb5e7e9",
+      "statement": "萨巴伦卡在一发得分率上达到67%",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "1dd2e926b7384697874c7b03ed003a47",
+          "stance": "supports",
+          "origin": "www.wtatennis.com",
+          "url": "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+          "published_at": "2024-01-27T10:02:00Z",
+          "snapshot_hash": "cec1e0284f5f1604465e4bc58626742b1ba98e2f4fcfec3a76cc2fd84a8c6db6",
+          "quote_sha256": "86ad9c01af14be6c490d0281cd51b0e7198b17227fe296bb88aadc971d660228"
+        }
+      ]
+    },
+    {
+      "id": "e4a20750287d4666acb767a0e06ac332",
+      "statement": "萨巴伦卡在首盘第二局实现破发",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "1298c05791cd40e7868c9f3883bb1a8b",
+          "stance": "supports",
+          "origin": "associated press",
+          "url": "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+          "published_at": "2024-01-27T11:50:31.372",
+          "snapshot_hash": "004a58110b6a9bfe3a1771f7e4eec2dfaf50e7930589d9f488233d28cb93c073",
+          "quote_sha256": "6a38900fb8a09097d3534aaac4715453c32d0943bcd429e06700a12d4c47cd7a"
+        }
+      ]
+    },
+    {
+      "id": "302617ee4543416fb80947eb7b98d3eb",
+      "statement": "郑钦文成为自2014年以来首位进入大满贯决赛的中国选手",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "1dd2e926b7384697874c7b03ed003a47",
+          "stance": "supports",
+          "origin": "www.wtatennis.com",
+          "url": "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+          "published_at": "2024-01-27T10:02:00Z",
+          "snapshot_hash": "cec1e0284f5f1604465e4bc58626742b1ba98e2f4fcfec3a76cc2fd84a8c6db6",
+          "quote_sha256": "dcad49023a78f0890b8a49eaad19f8d1406604a73f550e79ffab48986b349065"
+        }
+      ]
+    },
+    {
+      "id": "a4ea433249d94a40bea5b65d8376e12b",
+      "statement": "萨巴伦卡在第二盘第一局实现破发",
+      "status": "verified",
+      "evidence": [
+        {
+          "source_id": "1298c05791cd40e7868c9f3883bb1a8b",
+          "stance": "supports",
+          "origin": "www.nbcsports.com",
+          "url": "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+          "published_at": "2024-01-27T11:50:31.372",
+          "snapshot_hash": "004a58110b6a9bfe3a1771f7e4eec2dfaf50e7930589d9f488233d28cb93c073",
+          "quote_sha256": "6667b6a2ce1721a055a8901ca62823048403b5e80dce466c8a3e139c16a8e45e"
+        },
+        {
+          "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+          "stance": "supports",
+          "origin": "www.the-independent.com",
+          "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+          "published_at": "2024-01-27T13:49:10.000Z",
+          "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+          "quote_sha256": "ab54444c4e8920753039ed12bc1406f553dde80d3e7a7b7208af74b1cfa87a4a"
+        }
+      ]
+    },
+    {
+      "id": "f8e7b48998ba4c3ab47fb18f285edd7c",
+      "statement": "萨巴伦卡在第二盘第五局实现破发",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "7ac47bb686de4a13961ec0c9411bdfe8",
+      "statement": "郑钦文在第二盘比赛中送出三个双误",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "1dd2e926b7384697874c7b03ed003a47",
+          "stance": "supports",
+          "origin": "www.wtatennis.com",
+          "url": "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+          "published_at": "2024-01-27T10:02:00Z",
+          "snapshot_hash": "cec1e0284f5f1604465e4bc58626742b1ba98e2f4fcfec3a76cc2fd84a8c6db6",
+          "quote_sha256": "dca6be27507aec924bbf2b4802e7392fa24aa3ca54890d4b98f7dc60ecefda69"
+        }
+      ]
+    },
+    {
+      "id": "a516e72f27994d3fb528cc1e77d71776",
+      "statement": "萨巴伦卡以6-3, 6-2战胜郑钦文，夺得2024年澳网女单冠军",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "4a67b6cd171e49689d6b7c8bdc7e1a0f",
+      "statement": "萨巴伦卡在决赛中未丢一盘，成为自2000年以来第五位在澳网夺冠时未失一盘的选手",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "1298c05791cd40e7868c9f3883bb1a8b",
+          "stance": "supports",
+          "origin": "associated press",
+          "url": "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+          "published_at": "2024-01-27T11:50:31.372",
+          "snapshot_hash": "004a58110b6a9bfe3a1771f7e4eec2dfaf50e7930589d9f488233d28cb93c073",
+          "quote_sha256": "42539e02fbbb880af69a387a1ab578b7dfcd37fd03d2de38378d3410ad132149"
+        }
+      ]
+    },
+    {
+      "id": "f28ef306043243c29f50ebd675467687",
+      "statement": "萨巴伦卡是自2012年维多利亚·阿扎伦卡以来首位实现澳网女单卫冕的选手",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "1298c05791cd40e7868c9f3883bb1a8b",
+          "stance": "supports",
+          "origin": "associated press",
+          "url": "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+          "published_at": "2024-01-27T11:50:31.372",
+          "snapshot_hash": "004a58110b6a9bfe3a1771f7e4eec2dfaf50e7930589d9f488233d28cb93c073",
+          "quote_sha256": "f601ef810eff68f9e5d31cc89c1b23cae937fa18f01dccd2ad3bc22d8cb01437"
+        }
+      ]
+    },
+    {
+      "id": "e4e638d1ba90480a8a43002b7d76f8a6",
+      "statement": "郑钦文首次参加大满贯决赛，是自2014年李娜之后第二位进入大满贯决赛的中国选手",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "edaec57887154eb48e13fc7e6ef08f08",
+      "statement": "萨巴伦卡在决赛中两次破发郑钦文，分别在第一盘第二局和第二盘第一局",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "7f3797a6f1dc497c8186c62dd5143644",
+      "statement": "萨巴伦卡在第二盘第三局因一名抗议者高声喊叫而中断比赛，随后比赛恢复进行",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "1298c05791cd40e7868c9f3883bb1a8b",
+          "stance": "supports",
+          "origin": "associated press",
+          "url": "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+          "published_at": "2024-01-27T11:50:31.372",
+          "snapshot_hash": "004a58110b6a9bfe3a1771f7e4eec2dfaf50e7930589d9f488233d28cb93c073",
+          "quote_sha256": "a98b6d43d102b086667a9b5fe78f831119ba154a1b842d9f579b1ccf86213dad"
+        }
+      ]
+    },
+    {
+      "id": "da1c98ef184c4c00a1c790cd29d1bb57",
+      "statement": "萨巴伦卡在决胜盘中曾三次获得赛点，但均未能成功，最终在第五次赛点上以正手斜线制胜分结束比赛",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "635aeeb43a9b4e278510d727f91ad9b1",
+      "statement": "萨巴伦卡在决赛中一发得分率达到67%，仅丢6分",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "1dd2e926b7384697874c7b03ed003a47",
+          "stance": "supports",
+          "origin": "wta staff",
+          "url": "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+          "published_at": "2024-01-27T10:02:00Z",
+          "snapshot_hash": "cec1e0284f5f1604465e4bc58626742b1ba98e2f4fcfec3a76cc2fd84a8c6db6",
+          "quote_sha256": "86ad9c01af14be6c490d0281cd51b0e7198b17227fe296bb88aadc971d660228"
+        }
+      ]
+    },
+    {
+      "id": "45ec9f1addae467b9ce6a72973a10cae",
+      "statement": "郑钦文在决赛中出现6次双误，其中在第二盘第一局和第五局各出现3次双误",
+      "status": "unverified",
+      "evidence": [
+        {
+          "source_id": "1dd2e926b7384697874c7b03ed003a47",
+          "stance": "supports",
+          "origin": "www.wtatennis.com",
+          "url": "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+          "published_at": "2024-01-27T10:02:00Z",
+          "snapshot_hash": "cec1e0284f5f1604465e4bc58626742b1ba98e2f4fcfec3a76cc2fd84a8c6db6",
+          "quote_sha256": "56a9ee923c863118cd8310d164127ab30ec404687d536f973acfb3d4a1356dd5"
+        }
+      ]
+    },
+    {
+      "id": "6694f1995ad04cd58d147164c54ab407",
+      "statement": "萨巴伦卡在决赛中正手得分19次，郑钦文正手得分14次",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "40e5967c1b664b788d3b505a9d06545e",
+      "statement": "萨巴伦卡在决赛中发出6记ACE球，郑钦文发出3记ACE球",
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "5715c8291cf24f12b91b7812ebf6f43f",
+      "statement": "萨巴伦卡在决赛中挽救了4次破发点，其中在第一盘中挽救了3次破发点",
+      "status": "unverified",
+      "evidence": []
+    }
+  ],
+  "facts": [
+    {
+      "id": "F1",
+      "claim_id": "4f5d052db2ba4d9992772ca7607efb1b",
+      "fact": "萨巴伦卡在澳网女单决赛中以6-3, 6-2战胜郑钦文",
+      "evidence": [
+        {
+          "source_id": "1298c05791cd40e7868c9f3883bb1a8b",
+          "stance": "supports",
+          "origin": "associated press",
+          "url": "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+          "published_at": "2024-01-27T11:50:31.372",
+          "snapshot_hash": "004a58110b6a9bfe3a1771f7e4eec2dfaf50e7930589d9f488233d28cb93c073",
+          "quote_sha256": "4bfbf614ae0b0432099fd00138a34e282f2fe765d9cdaf0a12832e36e9267ead"
+        },
+        {
+          "source_id": "1dd2e926b7384697874c7b03ed003a47",
+          "stance": "supports",
+          "origin": "wta staff",
+          "url": "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+          "published_at": "2024-01-27T10:02:00Z",
+          "snapshot_hash": "cec1e0284f5f1604465e4bc58626742b1ba98e2f4fcfec3a76cc2fd84a8c6db6",
+          "quote_sha256": "dfe4976e5251111865f6a3ac289b65d2437152c92dfe774328be08ba26a8c436"
+        },
+        {
+          "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+          "stance": "supports",
+          "origin": "www.the-independent.com",
+          "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+          "published_at": "2024-01-27T13:49:10.000Z",
+          "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+          "quote_sha256": "b4e11a401ed70eb6d8b9dd224a41536895e21490995bc6b9723babf4b4941b9c"
+        }
+      ]
+    },
+    {
+      "id": "F2",
+      "claim_id": "7ff5c51e862b42c98334bd2ceab84d01",
+      "fact": "萨巴伦卡以6-3, 6-2战胜郑钦文，夺得澳网女单冠军",
+      "evidence": [
+        {
+          "source_id": "1298c05791cd40e7868c9f3883bb1a8b",
+          "stance": "supports",
+          "origin": "associated press",
+          "url": "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+          "published_at": "2024-01-27T11:50:31.372",
+          "snapshot_hash": "004a58110b6a9bfe3a1771f7e4eec2dfaf50e7930589d9f488233d28cb93c073",
+          "quote_sha256": "4bfbf614ae0b0432099fd00138a34e282f2fe765d9cdaf0a12832e36e9267ead"
+        },
+        {
+          "source_id": "1dd2e926b7384697874c7b03ed003a47",
+          "stance": "supports",
+          "origin": "wta staff",
+          "url": "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+          "published_at": "2024-01-27T10:02:00Z",
+          "snapshot_hash": "cec1e0284f5f1604465e4bc58626742b1ba98e2f4fcfec3a76cc2fd84a8c6db6",
+          "quote_sha256": "dfe4976e5251111865f6a3ac289b65d2437152c92dfe774328be08ba26a8c436"
+        },
+        {
+          "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+          "stance": "supports",
+          "origin": "www.the-independent.com",
+          "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+          "published_at": "2024-01-27T13:49:10.000Z",
+          "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+          "quote_sha256": "b4e11a401ed70eb6d8b9dd224a41536895e21490995bc6b9723babf4b4941b9c"
+        }
+      ]
+    },
+    {
+      "id": "F3",
+      "claim_id": "be1495651d944df7915d84d0731ac3c9",
+      "fact": "萨巴伦卡是自2013年以来首位成功卫冕澳网女单冠军的选手",
+      "evidence": [
+        {
+          "source_id": "1dd2e926b7384697874c7b03ed003a47",
+          "stance": "supports",
+          "origin": "wta tennis",
+          "url": "https://www.wtatennis.com/news/3868599/sabalenka-overpowers-zheng-qinwen-to-defend-australian-open-title",
+          "published_at": "2024-01-27T10:02:00Z",
+          "snapshot_hash": "cec1e0284f5f1604465e4bc58626742b1ba98e2f4fcfec3a76cc2fd84a8c6db6",
+          "quote_sha256": "0d2f93dbc0bfc1629de253448258d326830218729cd2499e9e7219bcf732b6fd"
+        },
+        {
+          "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+          "stance": "supports",
+          "origin": "the independent",
+          "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+          "published_at": "2024-01-27T13:49:10.000Z",
+          "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+          "quote_sha256": "e326d1dca80aca07822bb1467ceb4d2cecf3c97d7588b03179ed5699fbe211a1"
+        }
+      ]
+    },
+    {
+      "id": "F4",
+      "claim_id": "84761640a1d84944bfa3055cd2cd666a",
+      "fact": "萨巴伦卡在第二盘比赛中实现破发",
+      "evidence": [
+        {
+          "source_id": "1298c05791cd40e7868c9f3883bb1a8b",
+          "stance": "supports",
+          "origin": "www.nbcsports.com",
+          "url": "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+          "published_at": "2024-01-27T11:50:31.372",
+          "snapshot_hash": "004a58110b6a9bfe3a1771f7e4eec2dfaf50e7930589d9f488233d28cb93c073",
+          "quote_sha256": "0869d6abbfa0d4b75017d4983d723f8aa655ec33426e5cb670aa922694a6c5e5"
+        },
+        {
+          "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+          "stance": "supports",
+          "origin": "www.the-independent.com",
+          "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+          "published_at": "2024-01-27T13:49:10.000Z",
+          "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+          "quote_sha256": "c53ad2ebd18ced13236b0be93e487e6560860bc0d72f1b0280ce58a786565ce2"
+        }
+      ]
+    },
+    {
+      "id": "F5",
+      "claim_id": "a4ea433249d94a40bea5b65d8376e12b",
+      "fact": "萨巴伦卡在第二盘第一局实现破发",
+      "evidence": [
+        {
+          "source_id": "1298c05791cd40e7868c9f3883bb1a8b",
+          "stance": "supports",
+          "origin": "www.nbcsports.com",
+          "url": "https://www.nbcsports.com/olympics/news/aryna-sabalenka-australian-open-final-zheng-qinwen",
+          "published_at": "2024-01-27T11:50:31.372",
+          "snapshot_hash": "004a58110b6a9bfe3a1771f7e4eec2dfaf50e7930589d9f488233d28cb93c073",
+          "quote_sha256": "6667b6a2ce1721a055a8901ca62823048403b5e80dce466c8a3e139c16a8e45e"
+        },
+        {
+          "source_id": "e8ab5e671a7d4dc6b8f3769b7bf6ef51",
+          "stance": "supports",
+          "origin": "www.the-independent.com",
+          "url": "https://www.the-independent.com/sport/tennis/aryna-sabalenka-australian-open-qinwen-zheng-result-b2485879.html",
+          "published_at": "2024-01-27T13:49:10.000Z",
+          "snapshot_hash": "e964a43ea757ff6b87e0d25bc290f16123366da762fe06414aef52ebb6196a04",
+          "quote_sha256": "ab54444c4e8920753039ed12bc1406f553dde80d3e7a7b7208af74b1cfa87a4a"
+        }
+      ]
+    }
+  ],
+  "classification": "fixed_claims_not_source_approval"
+}

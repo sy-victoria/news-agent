@@ -1,0 +1,421 @@
+{
+  "schema": 1,
+  "kind": "editorial_replay_result",
+  "classification": "fixed_claims_editorial_only_not_unattended_acceptance",
+  "lock_sha256": "d4808eb1dd612cc2104b012356bfd69d048fc1ed3bb59b2f14ef40a2b43392dc",
+  "lock_path": "/home/sunyue/news-agent-agent-experiment/runs/editorial-facts-climate-f10c283.json",
+  "source_revision_id": "93801181d7fb4252b4e5fa0a8009d185",
+  "locked_fact_count": 8,
+  "code": {
+    "commit": "f10c283190e5447d7f47ee91f138fb7f9199bb26",
+    "dirty": false
+  },
+  "model": {
+    "research_model": "openai:news-qwen14",
+    "openai_model": "news-qwen14"
+  },
+  "created_utc": "2026-12-20T15:33:34.495152+00:00",
+  "status": "writing_gate_failed",
+  "script": [
+    {
+      "text": "这是自1880年以来地球最热的一年。",
+      "fact_ids": [
+        "F1"
+      ],
+      "claims": [
+        {
+          "id": "bbdb97f33dac4482afb6a117e1e2c79c",
+          "statement": "2023年是自1880年以来地球最热的一年",
+          "status": "verified",
+          "evidence": [
+            {
+              "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+              "stance": "supports",
+              "origin": "berkeleyearth.org",
+              "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+              "published_at": "2024-01-12T16:00:00+00:00",
+              "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+              "quote_sha256": "e5e555e02107c7f8e047c24ae21e43dbc656d2c8e8ef81124fe8b6fc2bd59587"
+            },
+            {
+              "source_id": "4b94c5a84730420ebba4413dac02c8be",
+              "stance": "supports",
+              "origin": "nasa",
+              "url": "https://science.nasa.gov/earth/2023-was-the-hottest-year-on-record/",
+              "published_at": "2024-01-12T14:09:00-05:00",
+              "snapshot_hash": "47043fd03ef2f2b3660e324951c8e843cb6198f72293149d172b939bfdcb57aa",
+              "quote_sha256": "d0dd365b21833d9a5f7e5cae5837f2cf09885982efa73c6e8f3e0d7e547c8b52"
+            },
+            {
+              "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+              "stance": "supports",
+              "origin": "www.ncei.noaa.gov",
+              "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+              "published_at": "2024-01-11T16:22:51-0500",
+              "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+              "quote_sha256": "b06fd294cc175fc1b0c350f0b1b4f9d7e33cbbe577b4b56e977276cd6d58056b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": "成为有直接观测以来最热的一年。",
+      "fact_ids": [
+        "F6"
+      ],
+      "claims": [
+        {
+          "id": "99cb2c77a94e492f8ba1113551c2660c",
+          "statement": "2023年是直接观测到的最热一年",
+          "status": "verified",
+          "evidence": [
+            {
+              "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+              "stance": "supports",
+              "origin": "berkeleyearth.org",
+              "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+              "published_at": "2024-01-12T16:00:00+00:00",
+              "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+              "quote_sha256": "68edc1892ff1c0a5a0de062bedc0c5d73cde1ff8db63f3003ed0eebb3634dca7"
+            },
+            {
+              "source_id": "4b94c5a84730420ebba4413dac02c8be",
+              "stance": "supports",
+              "origin": "science.nasa.gov",
+              "url": "https://science.nasa.gov/earth/2023-was-the-hottest-year-on-record/",
+              "published_at": "2024-01-12T14:09:00-05:00",
+              "snapshot_hash": "47043fd03ef2f2b3660e324951c8e843cb6198f72293149d172b939bfdcb57aa",
+              "quote_sha256": "ee178a8172703f59e17e99b1786400c776128d57935d39f52d12240c8fc4062b"
+            },
+            {
+              "source_id": "93ec76f609834d39b883730a670edf28",
+              "stance": "supports",
+              "origin": "climate.copernicus.eu",
+              "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+              "published_at": null,
+              "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+              "quote_sha256": "b34eb74eb9faa8447f9c897438024516de75e5aa51102ce65abb9b6a78e394ee"
+            },
+            {
+              "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+              "stance": "supports",
+              "origin": "www.ncei.noaa.gov",
+              "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+              "published_at": "2024-01-11T16:22:51-0500",
+              "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+              "quote_sha256": "b06fd294cc175fc1b0c350f0b1b4f9d7e33cbbe577b4b56e977276cd6d58056b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": "全球气温超过1850-1900年平均水平1.5摄氏度。",
+      "fact_ids": [
+        "F8"
+      ],
+      "claims": [
+        {
+          "id": "92d43fba0ed549e7a5f13f6c85cc9b1b",
+          "statement": "2023年全球气温超过1850-1900年平均水平1.5摄氏度",
+          "status": "verified",
+          "evidence": [
+            {
+              "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+              "stance": "supports",
+              "origin": "berkeleyearth.org",
+              "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+              "published_at": "2024-01-12T16:00:00+00:00",
+              "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+              "quote_sha256": "3862bf9c3fdaaa5ac4017a16abd1948e35b454f97edcc68b579c9155e00d60f5"
+            },
+            {
+              "source_id": "93ec76f609834d39b883730a670edf28",
+              "stance": "supports",
+              "origin": "climate.copernicus.eu",
+              "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+              "published_at": null,
+              "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+              "quote_sha256": "b052323a423108b740e1188d681f7a55f0315130dc3345a94ef118a27644b43d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": "南极海冰在冬季达到历史最低水平。",
+      "fact_ids": [
+        "F5"
+      ],
+      "claims": [
+        {
+          "id": "33c225c364a6454dbef95db990b6cf1a",
+          "statement": "南极海冰在冬季达到历史最低水平",
+          "status": "verified",
+          "evidence": [
+            {
+              "source_id": "08f96b81106f44b4aeb9f5fdc8afa887",
+              "stance": "supports",
+              "origin": "berkeleyearth.org",
+              "url": "https://berkeleyearth.org/global-temperature-report-for-2023/",
+              "published_at": "2024-01-12T16:00:00+00:00",
+              "snapshot_hash": "182eecd52d6adec3ad4479ea6b073b85a22ddf86fe419b4421cac4e79ea86cd7",
+              "quote_sha256": "965691aa9fd11cff4334f8ff9342841ab329427f5419c314c40e96687d7f301b"
+            },
+            {
+              "source_id": "93ec76f609834d39b883730a670edf28",
+              "stance": "supports",
+              "origin": "climate.copernicus.eu",
+              "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+              "published_at": null,
+              "snapshot_hash": "ccc7750fcfd9352d4dc804a1de61b896299bc94b63f7d9ee5fcc05807c2e1523",
+              "quote_sha256": "fa1dfe0ad897b47fb943659e739e58f59d522037b17f2a7db8f7898c0a455de0"
+            },
+            {
+              "source_id": "e7a3f44efb3b443ba4799af7dbeea3a9",
+              "stance": "supports",
+              "origin": "www.ncei.noaa.gov",
+              "url": "https://www.ncei.noaa.gov/news/global-climate-202312",
+              "published_at": "2024-01-11T16:22:51-0500",
+              "snapshot_hash": "8817856dfb902c64c9ecca1ad52cf34d48afd172c7dd7df360b160031cbbd827",
+              "quote_sha256": "bb71654702efa288c7bf7fad82c97c6f104ce2702e09f45747e27dc4dd5321c3"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "research_gaps": {
+    "skill": "statistics",
+    "skill_instruction": "核实指标定义、统计口径、发布机构、时间范围和单位。比较数据时核对基期；不得把相关性写成因果。旧年度的动态纪录须核实报告发布时间，不能冒充当前纪录。",
+    "verified_count": 8,
+    "distinct_verified_count": 4,
+    "core_result_verified": true,
+    "distinct_cited_count": 4,
+    "core_result_narrated": true,
+    "historical_record_gaps": [
+      "2023年是自1880年以来地球最热的一年",
+      "2023年是直接观测到的最热一年"
+    ],
+    "temporal_scope_valid": false,
+    "conflict_count": 1,
+    "unverified_count": 15,
+    "script_chars": 76,
+    "target_chars": 228,
+    "missing": [
+      "核对冲突事实的原始出处与发布时间",
+      "为尚未核实的关键事实寻找独立来源，无法核实则舍弃",
+      "查找已有报道中遗漏的独立、可核实过程或后续进展；不要重复同一结果",
+      "历史年度纪录须在口播注明有来源支持的报告发布时间，不能写成当前仍成立的纪录"
+    ],
+    "unresolved_claims": [
+      "2023年全球气温比2016年高出0.15摄氏度",
+      "2023年全球气温比20世纪平均水平高出1.18摄氏度",
+      "2023年全球气温比1850-1900年平均水平高出1.5摄氏度",
+      "2023年是首次超过1.5摄氏度阈值的一年",
+      "2023年全球气温比2016年高出0.17摄氏度",
+      "2023年出现强厄尔尼诺现象",
+      "2023年是首个超过1.5摄氏度阈值的一年",
+      "2023年全球表面温度比20世纪平均水平高出2.12°F（1.18°C）",
+      "2023年全球表面温度是1850年至2023年间最高的，比第二热的2016年高出0.27°F（0.15°C）",
+      "2023年全球海洋上层2000米的热量含量达到历史最高水平",
+      "2023年南极海冰范围是历史最低的",
+      "2023年全球表面温度比1850-1900年平均水平高出2.43°F（1.35°C）"
+    ],
+    "covered_claims": [
+      "2023年是自1880年以来地球最热的一年",
+      "南极海冰在冬季达到历史最低水平",
+      "2023年是直接观测到的最热一年",
+      "2023年全球气温超过1850-1900年平均水平1.5摄氏度"
+    ],
+    "cited_claims": [
+      "2023年是自1880年以来地球最热的一年",
+      "2023年是直接观测到的最热一年",
+      "2023年全球气温超过1850-1900年平均水平1.5摄氏度",
+      "南极海冰在冬季达到历史最低水平"
+    ],
+    "needs_followup": true
+  },
+  "editorial_audit": {
+    "brief": {
+      "topic": "2023年全球气温与历史纪录",
+      "style": "flash",
+      "duration_seconds": 60,
+      "angle": "2023年全球气温刷新历史纪录，成为有直接观测以来最热的一年",
+      "beats": [
+        {
+          "purpose": "导语",
+          "fact_ids": [
+            "F6"
+          ]
+        },
+        {
+          "purpose": "背景",
+          "fact_ids": [
+            "F1"
+          ]
+        },
+        {
+          "purpose": "影响",
+          "fact_ids": [
+            "F5",
+            "F8"
+          ]
+        }
+      ],
+      "omitted_fact_ids": [
+        "F2",
+        "F3",
+        "F4",
+        "F7"
+      ]
+    },
+    "writing": {
+      "model_response": {
+        "sentences": [
+          {
+            "text": "2023年成为有直接观测以来最热的一年。",
+            "fact_ids": [
+              "F6"
+            ]
+          },
+          {
+            "text": "这是自1880年以来地球最热的一年。",
+            "fact_ids": [
+              "F1"
+            ]
+          },
+          {
+            "text": "南极海冰在冬季达到历史最低水平。",
+            "fact_ids": [
+              "F5"
+            ]
+          },
+          {
+            "text": "2023年全球气温超过1850-1900年平均水平1.5摄氏度。",
+            "fact_ids": [
+              "F8"
+            ]
+          }
+        ]
+      },
+      "semantic_verdict": {
+        "decisions": [
+          {
+            "index": 0,
+            "supported": true,
+            "reason": "句子中的断言'2023年成为有直接观测以来最热的一年'与已核实事实'2023年是直接观测到的最热一年'一致。"
+          },
+          {
+            "index": 1,
+            "supported": true,
+            "reason": "句子中的断言'这是自1880年以来地球最热的一年'与已核实事实'2023年是自1880年以来地球最热的一年'一致。"
+          }
+        ]
+      },
+      "rejected": []
+    },
+    "polish": {
+      "changed": [
+        1,
+        2,
+        4
+      ],
+      "rejected": [],
+      "model_response": {
+        "sentences": [
+          {
+            "index": 0,
+            "text": "这是自1880年以来地球最热的一年。"
+          },
+          {
+            "index": 1,
+            "text": "成为有直接观测以来最热的一年。"
+          },
+          {
+            "index": 2,
+            "text": "全球气温超过1850-1900年平均水平1.5摄氏度。"
+          },
+          {
+            "index": 3,
+            "text": "南极海冰在冬季达到历史最低水平。"
+          },
+          {
+            "index": 4,
+            "text": "全球气温达到历史最高纪录。"
+          }
+        ]
+      },
+      "removed_restatements": 1
+    },
+    "checked_sentences": [
+      {
+        "text": "这是自1880年以来地球最热的一年。",
+        "fact_id": "F1",
+        "fact_ids": [
+          "F1"
+        ],
+        "source_ids": [
+          "08f96b81106f44b4aeb9f5fdc8afa887",
+          "4b94c5a84730420ebba4413dac02c8be",
+          "e7a3f44efb3b443ba4799af7dbeea3a9"
+        ],
+        "fallback_fact": true,
+        "validation": {
+          "mode": "model_entailment",
+          "supported": true,
+          "text_sha256": "4474b5f1b3cce03faac5856ea002f03abfd1f05e2ab099f149c7f367b33e1e55",
+          "facts_sha256": "7c58df085ccd41f832144425f7a20e2903db1be659508cc32b0e03ef76194504",
+          "reason": "句子中的断言'这是自1880年以来地球最热的一年'与已核实事实'2023年是自1880年以来地球最热的一年'一致。"
+        }
+      },
+      {
+        "text": "成为有直接观测以来最热的一年。",
+        "fact_id": "F6",
+        "fact_ids": [
+          "F6"
+        ],
+        "source_ids": [
+          "08f96b81106f44b4aeb9f5fdc8afa887",
+          "4b94c5a84730420ebba4413dac02c8be",
+          "93ec76f609834d39b883730a670edf28",
+          "e7a3f44efb3b443ba4799af7dbeea3a9"
+        ],
+        "fallback_fact": true,
+        "validation": {
+          "mode": "model_entailment",
+          "supported": true,
+          "text_sha256": "2c68dcc063f7250bc4692d72202504658e9de3f7ef4383060a51b6201cb01fde",
+          "facts_sha256": "6dd4bacaea49af20315e2ff871cded6a00abbeaae0f6c0e29ef44c8ccfb7a68e",
+          "reason": "依据已核实事实：'2023年是直接观测到的最热一年'，与句子'成为有直接观测以来最热的一年。'一致"
+        }
+      },
+      {
+        "text": "全球气温超过1850-1900年平均水平1.5摄氏度。",
+        "fact_id": "F8",
+        "fact_ids": [
+          "F8"
+        ],
+        "source_ids": [
+          "08f96b81106f44b4aeb9f5fdc8afa887",
+          "93ec76f609834d39b883730a670edf28"
+        ],
+        "fallback_fact": true
+      },
+      {
+        "text": "南极海冰在冬季达到历史最低水平。",
+        "fact_id": "F5",
+        "fact_ids": [
+          "F5"
+        ],
+        "source_ids": [
+          "08f96b81106f44b4aeb9f5fdc8afa887",
+          "93ec76f609834d39b883730a670edf28",
+          "e7a3f44efb3b443ba4799af7dbeea3a9"
+        ],
+        "fallback_fact": true
+      }
+    ]
+  }
+}
