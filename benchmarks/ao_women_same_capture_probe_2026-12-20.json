@@ -28,8 +28,25 @@
       "distinct_verified_facts": 2,
       "script_chars": 58,
       "status": "insufficient_evidence"
+    },
+    {
+      "code_commit": "944734db17f3242e5124a0ec002b999b14dcf9e5",
+      "runs_dir": "runs/ao-women-current-code-v3",
+      "machine_verified_rows": 6,
+      "distinct_verified_facts": 5,
+      "script_chars": 105,
+      "status": "short_script_needs_research"
+    },
+    {
+      "code_commit": "944734db17f3242e5124a0ec002b999b14dcf9e5",
+      "runs_dir": "runs/ao-women-current-code-v3b",
+      "machine_verified_rows": 7,
+      "distinct_verified_facts": 6,
+      "script_chars": 116,
+      "status": "short_script_needs_research",
+      "editorial_issue": "One sentence added an unsupported causal bridge claiming an early break laid the foundation for victory."
     }
   ],
-  "decision": "Early semantic deduplication before the 28-claim budget did not improve distinct verified facts in this single same-capture comparison; revert the change.",
+  "decision": "Revert early semantic deduplication. Keep atomic paired-source prompting for further evaluation because two same-capture runs yielded five and six distinct verified facts; add a deterministic guard for the unsupported causal bridge seen in the second run.",
   "limits": "Model sampling varies; neither run is an approved news draft. Source screenshots still require editorial review. These runs do not establish a success rate."
 }

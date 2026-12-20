@@ -81,6 +81,9 @@ class EditorialTests(unittest.TestCase):
         candidate = "这使得取代2016年成为有记录以来最热的年份。"
         self.assertFalse(semantic_surface_guard(candidate, fact))
         self.assertFalse(rewrite_supported_by_fact(candidate, fact))
+        match_fact = "萨巴伦卡在首盘比赛中实现破发"
+        unsupported_bridge = "萨巴伦卡在首盘比赛中实现破发，为最终胜利奠定了基础。"
+        self.assertFalse(semantic_surface_guard(unsupported_bridge, match_fact))
 
     def test_editorial_path_removes_contained_podium_restatement(self):
         from news_agent.editorial import editorial_draft
