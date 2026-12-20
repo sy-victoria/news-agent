@@ -76,6 +76,19 @@ class AgentPolicyTests(unittest.TestCase):
         manifest["sentences"][0]["text"] = "根据2024年发布的报告，2023年全球气温是自1850年以来最热的一年。"
         self.assertTrue(draft_gate(assess_gaps("2023年全球气温报告", manifest, 20, as_of_year=2026)))
 
+    def test_topic_scope_catches_yearless_historical_record_sentence(self):
+        claim = {"id": "C1", "status": "verified",
+                 "statement": "2023年取代2016年成为有记录以来最热的年份",
+                 "evidence": [{"stance": "supports", "published_at": "2024-01-12"}]}
+        polar = {"id": "C2", "status": "verified",
+                 "statement": "2023年南极海冰面积创下最低纪录"}
+        manifest = {"claims": [claim, polar], "sentences": [
+            {"text": "这使得取代2016年成为有记录以来最热的年份。", "claims": [claim]},
+            {"text": "2023年南极海冰面积创下最低纪录。", "claims": [polar]},
+        ]}
+        gaps = assess_gaps("2024年发布的2023年全球气温报告", manifest, 0, as_of_year=2026)
+        self.assertEqual(gaps["historical_record_gaps"], [claim["statement"]])
+
     def test_followup_selects_usable_draft_and_stops_on_unrelated_unverified_claims(self):
         short = {"verified_count": 7, "conflict_count": 0,
                  "script_chars": 49, "target_chars": 228}

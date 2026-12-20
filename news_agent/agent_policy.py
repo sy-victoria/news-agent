@@ -91,7 +91,7 @@ def core_result_verified(topic: str, statements: list[str], skill: str) -> bool:
                and (not named_subject or named_subject in statement) for statement in statements)
 
 
-def historical_record_gaps(manifest: dict, as_of_year: int) -> list[str]:
+def historical_record_gaps(topic: str, manifest: dict, as_of_year: int) -> list[str]:
     """Require a sourced reporting date when an old annual record is narrated."""
     gaps = []
     for sentence in manifest["sentences"]:
@@ -100,9 +100,10 @@ def historical_record_gaps(manifest: dict, as_of_year: int) -> list[str]:
                 continue
             statement = claim["statement"]
             record = re.search(r"(?<!\d)(20\d{2})年.{0,65}(?:最热|最暖|最高|纪录|记录)", statement)
-            if (not record or int(record[1]) >= as_of_year
-                    or not re.search(r"全球|地球|自18\d{2}年以来", statement)
-                    or re.search(r"陆地|海洋|海面|地区|国家", statement)):
+            global_scope = (re.search(r"全球|地球|自18\d{2}年以来", statement)
+                            or re.search(r"全球|地球", topic))
+            if (not record or int(record[1]) >= as_of_year or not global_scope
+                    or re.search(r"陆地|海洋|海面|地区|国家|南极|北极|海冰", statement)):
                 continue
             publication_years = {int(match[1]) for evidence in claim.get("evidence", [])
                                  if evidence.get("stance") == "supports"
@@ -128,7 +129,7 @@ def assess_gaps(topic: str, manifest: dict, target_chars: int,
     distinct = distinct_verified_statements([claim["statement"] for claim in verified], skill)
     core_result = core_result_verified(topic, [claim["statement"] for claim in verified], skill)
     historical_gaps = historical_record_gaps(
-        manifest, as_of_year or datetime.now(timezone.utc).year) if skill == "statistics" else []
+        topic, manifest, as_of_year or datetime.now(timezone.utc).year) if skill == "statistics" else []
     cited = list({claim.get("id", claim["statement"]): claim
                   for sentence in manifest["sentences"]
                   for claim in sentence.get("claims", [])
