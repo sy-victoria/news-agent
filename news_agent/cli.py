@@ -16,6 +16,7 @@ from .corpus import validate_corpus, write_inventory
 from .jobs import JobStore, run_once
 from .episode import EpisodeStore
 from .production import render_revision, render_auto_imagery
+from .antigravity_visual import generate_candidate
 from .replay import replay_captures
 from .research import run as run_research
 from .research_tools import capture_directory, extract_article, news_search
@@ -61,6 +62,12 @@ def parser() -> argparse.ArgumentParser:
     auto_img.add_argument("revision_id")
     auto_img.add_argument("--duration", type=int, default=90)
     auto_img.add_argument("--voice", default="zh-CN-XiaoxiaoNeural")
+
+    visual = commands.add_parser("visual-candidate", help="Generate a review-only Antigravity illustration")
+    visual.add_argument("revision_id")
+    visual.add_argument("--position", type=int, required=True, help="1-based checked script sentence")
+    visual.add_argument("--agy-cli", type=Path, required=True, help="Path to authenticated Antigravity CLI")
+    visual.add_argument("--asset-id", help="Optional approved and licensed reference image ID")
 
     asset_add = commands.add_parser("asset-add", help="Register a licensed still image for an episode")
     asset_add.add_argument("episode_id")
@@ -316,6 +323,12 @@ def main(argv: list[str] | None = None) -> int:
             video_path, n_matched = render_auto_imagery(
                 store, arguments.revision_id, topic, arguments.duration, arguments.voice)
             print(json.dumps({"video": str(video_path), "photo_sentences": n_matched},
+                             ensure_ascii=False))
+        elif arguments.command == "visual-candidate":
+            candidate = generate_candidate(store, arguments.revision_id, arguments.position,
+                                           arguments.agy_cli, arguments.asset_id)
+            print(json.dumps({key: candidate[key] for key in
+                              ("candidate_id", "image", "image_sha256", "width", "height", "review_status")},
                              ensure_ascii=False))
         elif arguments.command == "asset-add":
             if not arguments.path.is_file():

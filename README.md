@@ -10,6 +10,16 @@
 4. `review` 提供有密码保护的审核页，查看原文链接、发布时间、采集时间、截图、证据段落和成片，逐句确认或驳回稿件，并复核来源与原始出处，再批准具体版本。批准时默认要求引用来源在过去 24 小时内采集，可用 `NEWS_AGENT_MAX_CAPTURE_AGE_HOURS` 调整。
 5. `export` 导出已批准版本，包含 `script.md`、`verification.md`、`manifest.json`、`subtitles.srt`、`news.mp4` 及该版渲染时登记的镜头图片。可从清单中的稿句查到事实、原文段落、镜头、图片与制作来源。导出时核对成片、字幕和图片哈希。来源或素材被驳回后，已批准版本失效。
 
+### Antigravity 画面候选（实验阶段）
+
+已登录 Antigravity CLI 时，可为已标记 `mark-checked` 的草稿稿句生成一张抽象编辑插画：
+
+```powershell
+python -m news_agent --runs-dir runs visual-candidate REVISION_ID --position 1 --agy-cli "D:\Users\20425\Downloads\agy-install\agy.exe"
+```
+
+可选 `--asset-id ASSET_ID`，但输入图片必须先在证据库登记许可并获审核批准。候选图片及 `request.json`、`result.json` 存于该版本的 `visual_candidates/<candidate_id>/`；记录稿句、事实和来源 ID、提示词、许可、图片哈希及 CLI 返回的会话与用量。CLI 不报告生图模型版本时明确记为未知。候选状态始终为 `pending`，目前不会自动进入镜头或成片；编辑仍需检查画面，正式成片也须逐帧标注“AI 生成画面 · 示意”并显示证据来源。内置生图工具可能把 JPG 写入自己的 artifact 目录，程序只从该目录导入图片。单图实测约需 1 分钟，因此当前方案按镜头制作关键画面，不逐帧请求生图模型。
+
 ## 安装与验证
 
 需要 Python 3.10+、FFmpeg 和 FFprobe。安装依赖：
