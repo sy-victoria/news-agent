@@ -166,6 +166,9 @@ class AgentPolicyTests(unittest.TestCase):
                    "2023年是直接观测到的最热一年",
                    "2023年全球气温超过1850-1900年平均水平1.5摄氏度"]
         self.assertEqual(len(distinct_verified_statements(climate, "statistics")), 2)
+        ice = ["南极海冰范围是记录以来最低的", "南极海冰在冬季达到历史最低水平",
+               "南极海冰全年平均范围达到历史最低水平"]
+        self.assertEqual(distinct_verified_statements(ice, "statistics"), ice[1:])
 
     def test_champion_title_needs_verified_champion_result(self):
         statements = ["肯尼斯·贝德纳雷克以19.62秒获得银牌",

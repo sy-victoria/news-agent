@@ -130,11 +130,31 @@ def observation_span_supported(statement: str, quote: str) -> bool:
     return span is None or bool(re.search(rf"(?<!\d){re.escape(span[1])}(?!\d)", quote))
 
 
+def annual_temperature_threshold_supported(statement: str, quote: str) -> bool:
+    """Daily threshold crossings cannot prove an annual mean threshold."""
+    if not (re.search(r"20\d{2}年", statement) and "全球气温" in statement
+            and "1.5" in statement and re.search(r"1850.?1900|工业化前", statement)
+            and re.search(r"高出|超过", statement)):
+        return True
+    for sentence in re.split(r"(?<=[.!?])\s+", quote):
+        temperatures = [float(value) for value in re.findall(
+            r"(?<!\d)(1\.\d+)\s*°?\s*C\b", sentence, re.I)]
+        if not any(value >= 1.5 for value in temperatures):
+            continue
+        if re.search(r"\b(?:days?|daily)\b", sentence, re.I) and not re.search(
+                r"annual\s+(?:mean|average)|calendar\s+year", sentence, re.I):
+            continue
+        if re.search(r"\b(?:annual|year|2023)\b", sentence, re.I):
+            return True
+    return False
+
+
 def explicit_quote_scope_supported(statement: str, quote: str) -> bool:
     return (forecast_quote_supports_claim(statement, quote)
             and explicit_transition_supported(statement, quote)
             and previous_year_supported(statement, quote)
-            and observation_span_supported(statement, quote))
+            and observation_span_supported(statement, quote)
+            and annual_temperature_threshold_supported(statement, quote))
 
 
 def independently_supported(evidence: list[dict], urls: dict[str, str],

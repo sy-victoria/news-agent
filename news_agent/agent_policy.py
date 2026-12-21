@@ -33,6 +33,12 @@ def distinct_fact_key(statement: str, skill: str) -> str:
     """Collapse narrow, equivalent result claims while retaining separate milestones."""
     normalized = re.sub(r"\W+", "", statement).casefold()
     if skill == "statistics":
+        if "南极" in statement and "海冰" in statement and re.search(r"最低|低位|纪录低", statement):
+            scope = ("winter" if re.search(r"冬季|冬天|冬季最大", statement) else
+                     "annual" if re.search(r"年度|全年|年平均|平均", statement) else
+                     "february" if re.search(r"2月|二月", statement) else "generic")
+            year = re.search(r"(20\d{2})年", statement)
+            return f"antarctic-sea-ice-low:{year[1] if year else 'unspecified'}:{scope}"
         year = re.search(r"(20\d{2})年", statement)
         annual_record = re.search(r"最热|最暖|打破.{0,16}纪录|打破.{0,16}记录|达到历史最高纪录|达到破纪录的高水平", statement)
         global_scope = (re.search(r"全球|地球", statement)
@@ -93,6 +99,13 @@ def distinct_verified_statements(statements: list[str], skill: str) -> list[str]
         result = [statement for statement in result if not (
             (match := re.fullmatch(r"([\u3400-\u9fff]{2,6})在(首盘|第[一二三四五]盘|第二盘)比赛中实现破发[。.]?", statement))
             and (match[1], match[2]) in specific)]
+    if skill == "statistics":
+        specific_ice_years = {key.split(":")[1] for key in seen
+                              if key.startswith("antarctic-sea-ice-low:")
+                              and not key.endswith(":generic")}
+        result = [statement for statement in result if not (
+            (key := distinct_fact_key(statement, skill)).startswith("antarctic-sea-ice-low:")
+            and key.endswith(":generic") and key.split(":")[1] in specific_ice_years)]
     return result
 
 

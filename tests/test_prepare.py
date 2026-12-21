@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from news_agent.episode import (EpisodeStore, explicit_quote_scope_supported,
+from news_agent.episode import (EpisodeStore, annual_temperature_threshold_supported,
+                                explicit_quote_scope_supported,
                                 forecast_quote_supports_claim, independently_supported)
 from news_agent.app import (batch_source_evidence, canonical_source_quote, common_ground_claims,
                             common_ground_proposals,
@@ -15,6 +16,15 @@ from news_agent.prepare import MAX_SOURCE_CONTEXT_CHARS, model_source_text, prep
 
 
 class PrepareTests(unittest.TestCase):
+    def test_daily_temperature_exceedance_is_not_annual_exceedance(self):
+        claim = "2023年全球气温比1850-1900年平均水平高出1.5°C以上"
+        self.assertFalse(annual_temperature_threshold_supported(
+            claim, "Close to 50% of days in 2023 were in excess of 1.5°C warmer than 1850-1900."))
+        self.assertFalse(annual_temperature_threshold_supported(
+            claim, "The 2023 annual mean was 1.45 °C above the 1850-1900 average."))
+        self.assertTrue(annual_temperature_threshold_supported(
+            claim, "The global annual average for 2023 was 1.54 °C above 1850-1900."))
+
     def test_candidate_budget_skips_annual_record_restatements(self):
         proposals = [
             "2023年是全球有记录以来最热的一年",
