@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from news_agent.episode import EpisodeStore
+from news_agent.episode import EpisodeStore, independently_supported
 from news_agent.app import (batch_source_evidence, canonical_source_quote, common_ground_claims,
                             common_ground_proposals,
                             extract_claims, focused_source_excerpt, paired_passages,
@@ -28,6 +28,10 @@ class PrepareTests(unittest.TestCase):
         ]
         finding = {"quote": forecast, "stance": "supports", "origin": "climate.example"}
         self.assertIsNone(validated_finding({"fact": claim}, sources[0], finding))
+        self.assertFalse(independently_supported([
+            {"source_id": "S1", **finding},
+            {"source_id": "S2", "quote": observed, "stance": "supports", "origin": "NOAA"}],
+            {source["id"]: source["url"] for source in sources}, claim))
         checked = verify([{"fact": claim, "evidence": [
             {"source_id": "S1", **finding},
             {"source_id": "S2", "quote": observed, "stance": "supports", "origin": "NOAA"}]}], sources)

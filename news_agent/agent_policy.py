@@ -34,7 +34,7 @@ def distinct_fact_key(statement: str, skill: str) -> str:
     normalized = re.sub(r"\W+", "", statement).casefold()
     if skill == "statistics":
         year = re.search(r"(20\d{2})年", statement)
-        annual_record = re.search(r"最热|最暖|打破.{0,16}纪录|打破.{0,16}记录|达到历史最高纪录", statement)
+        annual_record = re.search(r"最热|最暖|打破.{0,16}纪录|打破.{0,16}记录|达到历史最高纪录|达到破纪录的高水平", statement)
         global_scope = (re.search(r"全球|地球", statement)
                         or re.match(r"^20\d{2}年是自(?:18|19|20)\d{2}年以来最热", statement)
                         or re.fullmatch(r"20\d{2}年是直接观测到的最热一年[。.]?", statement))

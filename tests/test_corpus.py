@@ -10,6 +10,44 @@ from tests.image_fixture import screenshot_png
 
 
 class CorpusTests(unittest.TestCase):
+    def test_policy_drift_invalidates_old_verified_forecast_evidence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            runs = root / "runs"
+            store = EpisodeStore(runs)
+            try:
+                episode, revision = store.new_episode("2023年全球气温报告")
+                sources = []
+                passages = [
+                    "NOAAGlobalTempv5 is expected to report 2023 as the warmest year on record.",
+                    "NOAA ranks 2023 as the warmest year in its global temperature record.",
+                ]
+                for index, passage in enumerate(passages):
+                    html = root / f"source{index}.html"
+                    html.write_text(passage, encoding="utf-8")
+                    html.with_suffix(".png").write_bytes(screenshot_png())
+                    sources.append(store.add_source(episode, {
+                        "url": f"https://agency{index}.example/report",
+                        "paragraphs": [{"id": "P1", "text": passage}]},
+                        html, file_sha256(html)))
+                claim = store.add_claim(revision, "NOAA将2023年列为有记录以来最热的一年", [
+                    {"source_id": source, "passage_id": "P1", "quote": passage,
+                     "stance": "supports", "origin": f"agency{index}"}
+                    for index, (source, passage) in enumerate(zip(sources, passages))], "legacy")
+                store.connection.execute("UPDATE claim SET status='verified' WHERE id=?", (claim,))
+                store.connection.commit()
+            finally:
+                store.close()
+            record = inventory(runs)[0]
+            self.assertEqual(record["policy_drift_claims"], 1)
+            self.assertFalse(record["ready_for_freeze"])
+            case = {"id": "climate_legacy", "event_key": "climate_2023", "split": "development",
+                    "category": "statistics", "runs_dir": str(runs), "revision_id": revision,
+                    "evidence_sha256": record["evidence_sha256"],
+                    "source_urls": [f"https://agency{index}.example/report" for index in range(2)]}
+            with self.assertRaisesRegex(ValueError, "fail current evidence policy"):
+                validate_corpus([case], strict=False, base_dir=root)
+
     def test_review_queue_deduplicates_artifacts_but_keeps_each_source_decision(self):
         gap = {"url": "https://example.org/story", "snapshot_sha256_actual": "a" * 64,
                "screenshot_sha256_actual": "b" * 64, "reason": "capture_review_required",
@@ -229,7 +267,7 @@ class CorpusTests(unittest.TestCase):
                     "revision_id": revision, "evidence_sha256": record["evidence_sha256"],
                     "source_urls": ["https://www.ncei.noaa.gov/story",
                                     "https://www.weather.gov/story"]}
-            with self.assertRaisesRegex(ValueError, "three verified claims"):
+            with self.assertRaisesRegex(ValueError, "fail current evidence policy"):
                 validate_corpus([case], strict=False, base_dir=root)
 
 

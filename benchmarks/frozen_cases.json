@@ -14,21 +14,5 @@
     ],
     "duration": 60,
     "style": "flash"
-  },
-  {
-    "id": "statistics_global_temperature_2023",
-    "event_key": "global_temperature_2023_annual_reports_2024_01",
-    "split": "development",
-    "category": "statistics",
-    "runs_dir": "../runs/replay-climate-2023-v6",
-    "revision_id": "83facd722c6a4576a4227ed325aef5c5",
-    "evidence_sha256": "9c3ddf516c6ba4778a020ab269a1fd42c79bb94b176f68f7a40cac3cf3ab65df",
-    "source_urls": [
-      "https://berkeleyearth.org/global-temperature-report-for-2023/",
-      "https://climate.copernicus.eu/global-climate-highlights-2023",
-      "https://www.ncei.noaa.gov/news/global-climate-202312"
-    ],
-    "duration": 60,
-    "style": "flash"
   }
 ]

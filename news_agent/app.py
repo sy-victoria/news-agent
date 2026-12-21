@@ -19,7 +19,7 @@ from xml.etree import ElementTree
 import requests
 from bs4 import BeautifulSoup
 from .agent_policy import choose_skill, core_result_verified
-from .episode import independently_supported
+from .episode import forecast_quote_supports_claim, independently_supported
 from .telemetry import phase, record
 
 USER_AGENT = "news-agent/1.0 (research and attribution)"
@@ -473,17 +473,6 @@ def causal_attribution_supported(statement: str, quote: str) -> bool:
         r"predecessor|precursor|slow-moving front|stalled front|先行|先前|前期|前置天气",
         quote.casefold())
     return not (starts_effect and precursor)
-
-
-def forecast_quote_supports_claim(statement: str, quote: str) -> bool:
-    """A prediction that an agency will report a result is not that report."""
-    if re.search(r"预计|预测|预期|可能|概率|有望|或将|\b(?:expected|forecast|projected|predicted|likely|may|might)\b",
-                 statement, re.I):
-        return True
-    return not re.search(
-        r"\b(?:is|are|was|were)(?:\s+\w+){0,2}\s+(?:expected|projected|forecast|predicted)\s+to\b"
-        r"|\b(?:will|would)\s+(?:report|rank|reach|become|find|show)\b",
-        quote, re.I)
 
 
 def explicit_detail_supported(statement: str, quote: str) -> bool:

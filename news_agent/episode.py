@@ -96,6 +96,17 @@ def same_passage_text(left: str, right: str) -> bool:
     return SequenceMatcher(None, left, right, autojunk=False).ratio() >= 0.8
 
 
+def forecast_quote_supports_claim(statement: str, quote: str) -> bool:
+    """A prediction that an agency will report a result is not that report."""
+    if re.search(r"预计|预测|预期|可能|概率|有望|或将|\b(?:expected|forecast|projected|predicted|likely|may|might)\b",
+                 statement, re.I):
+        return True
+    return not re.search(
+        r"\b(?:is|are|was|were)(?:\s+\w+){0,2}\s+(?:expected|projected|forecast|predicted)\s+to\b"
+        r"|\b(?:will|would)\s+(?:report|rank|reach|become|find|show)\b",
+        quote, re.I)
+
+
 def independently_supported(evidence: list[dict], urls: dict[str, str],
                             statement: str = "") -> bool:
     # Magnitude, depth and seismic intensity are agency measurements. A wire
@@ -117,6 +128,7 @@ def independently_supported(evidence: list[dict], urls: dict[str, str],
                         or host.endswith((".noaa.gov", ".weather.gov")) else
                         "nasa" if host == "nasa.gov" or host.endswith(".nasa.gov") else url)
         if (item["stance"] != "supports" or not url or not origin
+                or not forecast_quote_supports_claim(statement, item.get("quote", ""))
                 or re.fullmatch(r"(?:source\s*|s)\d+|unknown|n/a|未知|不明", origin)):
             continue
         passage = normalized_passage(item.get("passage_text") or item.get("quote", ""))

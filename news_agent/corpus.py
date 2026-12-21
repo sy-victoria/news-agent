@@ -126,6 +126,7 @@ def inventory(root: Path) -> list[dict]:
                 claims = connection.execute("""SELECT id, status FROM claim
                     WHERE revision_id=?""", (revision["id"],)).fetchall()
                 verified, current_urls = currently_supported_evidence(connection, revision["id"])
+                stale_verified = sum(row["status"] == "verified" for row in claims) - len(verified)
                 statements = [connection.execute("SELECT statement FROM claim WHERE id=?", (claim_id,))
                               .fetchone()[0] for claim_id in verified]
                 unique_count = len(distinct_verified_statements(
@@ -139,6 +140,7 @@ def inventory(root: Path) -> list[dict]:
                                 "topic": revision["topic"], "category": choose_skill(revision["topic"]),
                                 "created_at": revision["created_at"],
                                 "verified_claims": len(verified),
+                                "policy_drift_claims": stale_verified,
                                 "distinct_verified_claims": unique_count,
                                 "conflicts": sum(row["status"] == "conflict" for row in claims),
                                 "source_urls": urls, "script_sentences": len(sentences),
@@ -146,7 +148,7 @@ def inventory(root: Path) -> list[dict]:
                                 "evidence_sha256": evidence_fingerprint(connection, revision["id"]),
                                 "source_review_gaps": review_gaps,
                                 "candidate": unique_count >= 3 and len(urls) >= 2,
-                                "ready_for_freeze": unique_count >= 3 and len(urls) >= 2
+                                "ready_for_freeze": stale_verified == 0 and unique_count >= 3 and len(urls) >= 2
                                 and not review_gaps})
         finally:
             connection.close()
@@ -206,6 +208,10 @@ def validate_corpus(cases: list[dict], *, strict: bool = True,
                 if inferred_category != "general" and inferred_category != category:
                     raise ValueError(f"Category differs from saved topic for {identifier}")
                 verified, saved_urls = currently_supported_evidence(connection, case["revision_id"])
+                saved_verified = connection.execute("""SELECT count(*) FROM claim
+                    WHERE revision_id=? AND status='verified'""", (case["revision_id"],)).fetchone()[0]
+                if len(verified) != saved_verified:
+                    raise ValueError(f"Saved verified claims fail current evidence policy for {identifier}")
                 statements = [connection.execute("SELECT statement FROM claim WHERE id=?", (claim_id,))
                               .fetchone()[0] for claim_id in verified]
                 if len(distinct_verified_statements(statements, category)) < 3:
