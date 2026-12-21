@@ -15,6 +15,17 @@ from tests.image_fixture import screenshot_png
 
 
 class EpisodeTests(unittest.TestCase):
+    def test_global_surface_record_does_not_prove_land_record(self):
+        from news_agent.episode import surface_metric_scope_supported
+
+        statement = "2024年全球陆地表面成为有记录以来最热的一年"
+        self.assertFalse(surface_metric_scope_supported(
+            statement, "Earth's average surface temperature in 2024 was the warmest on record"))
+        self.assertTrue(surface_metric_scope_supported(
+            statement, "On land, 2024 was the warmest year directly observed"))
+        self.assertFalse(surface_metric_scope_supported(
+            "2024年全球海洋表面最热", "Global surface temperature was the warmest on record"))
+
     def test_nearby_temperature_estimate_is_not_exact_confirmation(self):
         claim = "2024年全球平均气温比基准值高出约1.28摄氏度"
         self.assertFalse(stated_celsius_value_supported(

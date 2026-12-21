@@ -161,13 +161,23 @@ def stated_celsius_value_supported(statement: str, quote: str) -> bool:
     return stated <= quoted
 
 
+def surface_metric_scope_supported(statement: str, quote: str) -> bool:
+    """A whole-Earth surface result cannot establish a land or ocean result."""
+    if re.search(r"(?:全球|地球)?陆地(?:表面)?", statement):
+        return bool(re.search(r"\bland\b|陆地", quote, re.I))
+    if re.search(r"(?:全球|地球)?海洋(?:表面)?", statement):
+        return bool(re.search(r"\bocean\b|\bsea\s+surface\b|海洋|海面", quote, re.I))
+    return True
+
+
 def explicit_quote_scope_supported(statement: str, quote: str) -> bool:
     return (forecast_quote_supports_claim(statement, quote)
             and explicit_transition_supported(statement, quote)
             and previous_year_supported(statement, quote)
             and observation_span_supported(statement, quote)
             and annual_temperature_threshold_supported(statement, quote)
-            and stated_celsius_value_supported(statement, quote))
+            and stated_celsius_value_supported(statement, quote)
+            and surface_metric_scope_supported(statement, quote))
 
 
 def independently_supported(evidence: list[dict], urls: dict[str, str],
