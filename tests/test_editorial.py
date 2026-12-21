@@ -231,6 +231,8 @@ class EditorialTests(unittest.TestCase):
     def test_surface_guard_rejects_implied_lead_and_new_score(self):
         basis = "樊振东在第四局以11比8获胜。"
         self.assertFalse(semantic_surface_guard("樊振东扩大领先优势。", basis))
+        self.assertFalse(semantic_surface_guard("全球气温进一步加剧了气候异常。", "2023年全球气温比2022年上升。"))
+        self.assertFalse(semantic_surface_guard("厄尔尼诺对全球气候产生显著影响。", "2023年从拉尼娜转为厄尔尼诺。"))
         self.assertFalse(semantic_surface_guard("樊振东以12比8获胜。", basis))
         self.assertTrue(semantic_surface_guard("第四局，樊振东以11比8获胜。", basis))
 

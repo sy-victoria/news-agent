@@ -5,15 +5,36 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from news_agent.episode import EpisodeStore, independently_supported
+from news_agent.episode import (EpisodeStore, explicit_quote_scope_supported,
+                                forecast_quote_supports_claim, independently_supported)
 from news_agent.app import (batch_source_evidence, canonical_source_quote, common_ground_claims,
                             common_ground_proposals,
                             extract_claims, focused_source_excerpt, paired_passages,
-                            forecast_quote_supports_claim, stage_supported, validated_finding, verify)
+                            stage_supported, validated_finding, verify)
 from news_agent.prepare import MAX_SOURCE_CONTEXT_CHARS, model_source_text, prepare_episode
 
 
 class PrepareTests(unittest.TestCase):
+    def test_transition_prior_year_and_observation_span_need_explicit_quotes(self):
+        self.assertFalse(explicit_quote_scope_supported(
+            "2023年从拉尼娜现象转为厄尔尼诺现象",
+            "In 2023, an emerging El Niño event contributed to warmth."))
+        self.assertTrue(explicit_quote_scope_supported(
+            "2023年从拉尼娜现象转为厄尔尼诺现象",
+            "A transition from La Niña to El Niño occurred in 2023."))
+        self.assertFalse(explicit_quote_scope_supported(
+            "2023年全球气温比前一年显著上升",
+            "2023 exceeded the previous warmest year, 2016."))
+        self.assertTrue(explicit_quote_scope_supported(
+            "2023年全球气温比前一年显著上升",
+            "The year-to-year increase from 2022 to 2023 was large."))
+        self.assertFalse(explicit_quote_scope_supported(
+            "2023年是174年观测记录中最热的一年",
+            "2023 is the warmest year on record."))
+        self.assertTrue(explicit_quote_scope_supported(
+            "2023年是174年观测记录中最热的一年",
+            "2023 was the warmest year in the 174-year observational record."))
+
     def test_forecast_of_agency_report_does_not_verify_completed_report(self):
         claim = "NOAA将2023年列为有记录以来最热的一年"
         forecast = ("Other routinely examined datasets (Berkeley Earth, GISTEMPv4, "

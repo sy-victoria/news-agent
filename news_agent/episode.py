@@ -107,6 +107,36 @@ def forecast_quote_supports_claim(statement: str, quote: str) -> bool:
         quote, re.I)
 
 
+def explicit_transition_supported(statement: str, quote: str) -> bool:
+    """A stated change between two named states needs both states in a quote."""
+    if "拉尼娜" in statement and "厄尔尼诺" in statement:
+        return bool(re.search(r"La Ni[ñn]a|拉尼娜", quote, re.I)
+                    and re.search(r"El Ni[ñn]o|厄尔尼诺", quote, re.I))
+    return True
+
+
+def previous_year_supported(statement: str, quote: str) -> bool:
+    """A record versus 2016 does not establish a rise versus 2022."""
+    if "前一年" not in statement:
+        return True
+    year = re.search(r"(?<!\d)(20\d{2})年", statement)
+    return bool(re.search(r"\b(?:previous|prior|preceding)\s+year\b|\byear.to.year\b", quote, re.I)
+                or year and str(int(year[1]) - 1) in quote)
+
+
+def observation_span_supported(statement: str, quote: str) -> bool:
+    """Do not infer a precise observation count from an unqualified record."""
+    span = re.search(r"(?<!\d)(\d{2,4})年(?:的)?观测记录", statement)
+    return span is None or bool(re.search(rf"(?<!\d){re.escape(span[1])}(?!\d)", quote))
+
+
+def explicit_quote_scope_supported(statement: str, quote: str) -> bool:
+    return (forecast_quote_supports_claim(statement, quote)
+            and explicit_transition_supported(statement, quote)
+            and previous_year_supported(statement, quote)
+            and observation_span_supported(statement, quote))
+
+
 def independently_supported(evidence: list[dict], urls: dict[str, str],
                             statement: str = "") -> bool:
     # Magnitude, depth and seismic intensity are agency measurements. A wire
@@ -128,7 +158,7 @@ def independently_supported(evidence: list[dict], urls: dict[str, str],
                         or host.endswith((".noaa.gov", ".weather.gov")) else
                         "nasa" if host == "nasa.gov" or host.endswith(".nasa.gov") else url)
         if (item["stance"] != "supports" or not url or not origin
-                or not forecast_quote_supports_claim(statement, item.get("quote", ""))
+                or not explicit_quote_scope_supported(statement, item.get("quote", ""))
                 or re.fullmatch(r"(?:source\s*|s)\d+|unknown|n/a|未知|不明", origin)):
             continue
         passage = normalized_passage(item.get("passage_text") or item.get("quote", ""))

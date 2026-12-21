@@ -18,7 +18,8 @@ from .agent_policy import choose_skill, distinct_fact_key, distinct_verified_sta
 GUARDED_WORDING = ("领先", "优势", "逆转", "扳平", "追平", "锁定胜局", "夺冠", "晋级",
                    "淘汰", "赛点", "纪录", "首次", "首位", "突破", "原因", "导致",
                    "因此", "使得", "促使", "奠定", "证明", "显示", "意味着", "关键", "压力", "反击",
-                   "实力", "碾压", "完胜", "压倒性", "表现顽强")
+                   "实力", "碾压", "完胜", "压倒性", "表现顽强",
+                   "加剧", "气候异常", "显著影响")
 
 
 def make_brief(topic: str, style: str, duration: int, approved: list[dict]) -> dict:

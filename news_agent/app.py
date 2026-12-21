@@ -19,7 +19,7 @@ from xml.etree import ElementTree
 import requests
 from bs4 import BeautifulSoup
 from .agent_policy import choose_skill, core_result_verified
-from .episode import forecast_quote_supports_claim, independently_supported
+from .episode import explicit_quote_scope_supported, independently_supported
 from .telemetry import phase, record
 
 USER_AGENT = "news-agent/1.0 (research and attribution)"
@@ -556,7 +556,7 @@ def validated_finding(claim: dict, source: dict, finding: dict) -> dict | None:
             or not isinstance(quote_text, str) or len(quote_text.strip()) < 4
             or canonical_quote is None
             or not causal_attribution_supported(claim["fact"], quote_text)
-            or not forecast_quote_supports_claim(claim["fact"], quote_text)
+            or not explicit_quote_scope_supported(claim["fact"], quote_text)
             or not explicit_detail_supported(claim["fact"], quote_text)
             or (stance == "contradicts" and not contradiction_scope_compatible(claim["fact"], quote_text))
             or not stage_supported(claim["fact"], quote_text, source)
@@ -833,7 +833,7 @@ def verify(claims: list[dict], sources: list[dict]) -> list[dict]:
             quote_text = item.get("quote", "").strip()
             if (not source or len(quote_text) < 4 or saved_source_quote(source, quote_text) is None
                     or not causal_attribution_supported(claim["fact"], quote_text)
-                    or not forecast_quote_supports_claim(claim["fact"], quote_text)
+                    or not explicit_quote_scope_supported(claim["fact"], quote_text)
                     or not explicit_detail_supported(claim["fact"], quote_text)
                      or not stage_supported(claim["fact"], quote_text, source)
                       or not record_scope_supported(claim["fact"], quote_text)
