@@ -5,6 +5,13 @@ from news_agent.agent_policy import (assess_gaps, choose_skill, distinct_verifie
 
 
 class AgentPolicyTests(unittest.TestCase):
+    def test_full_and_short_athlete_names_share_one_podium_result(self):
+        statements = [
+            "诺亚·莱尔斯以19.70秒的成绩获得铜牌。",
+            "莱尔斯在决赛中以19.70秒的成绩获得铜牌。",
+        ]
+        self.assertEqual(len(distinct_verified_statements(statements, "sports")), 1)
+
     def test_equivalent_tennis_title_defenses_count_once(self):
         from news_agent.agent_policy import distinct_verified_statements
 

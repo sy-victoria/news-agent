@@ -69,13 +69,15 @@ def distinct_fact_key(statement: str, skill: str) -> str:
     if skill != "sports" or re.search(r"首次|首位|连续|纪录|record|first", statement, re.I):
         return normalized
     athlete = (re.search(r"[A-Za-zÀ-ÿ]+(?:[- ][A-Za-zÀ-ÿ]+)+", statement)
-               or re.search(r"[\u3400-\u9fff]{1,4}(?:·[\u3400-\u9fff]{1,4})+", statement))
+               or re.search(r"[\u3400-\u9fff]{1,6}(?:·[\u3400-\u9fff]{1,6})+(?=在|以|的|获|夺|摘|，|。|$)", statement)
+               or re.match(r"[\u3400-\u9fff]{2,4}(?=在|以|的)", statement))
     time = re.search(r"(?<!\d)(\d+\.\d{2})\s*秒", statement)
     medal = re.search(r"金牌|银牌|铜牌|冠军|亚军|季军", statement)
     if athlete and time and medal:
         placing = {"金牌": 1, "冠军": 1, "银牌": 2, "亚军": 2,
                    "铜牌": 3, "季军": 3}[medal[0]]
-        return f"podium:{athlete[0].casefold()}:{time[1]}:{placing}"
+        surname = athlete[0].casefold().split("·")[-1]
+        return f"podium:{surname}:{time[1]}:{placing}"
     return normalized
 
 

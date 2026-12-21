@@ -10,6 +10,29 @@ from news_agent.episode import EpisodeStore
 
 
 class EditorialTests(unittest.TestCase):
+    def test_composite_podium_line_prevents_repeating_single_medal(self):
+        from news_agent.editorial import editorial_draft
+
+        facts = [
+            {"id": "F1", "fact": "肯尼斯·贝德纳雷克以19.62秒的成绩获得银牌。", "evidence": []},
+            {"id": "F2", "fact": "诺亚·莱尔斯以19.70秒的成绩获得铜牌。", "evidence": []},
+            {"id": "F3", "fact": "莱尔斯在决赛中以19.70秒的成绩获得铜牌。", "evidence": []},
+        ]
+        lines = [
+            {"text": "贝德纳雷克获得银牌，莱尔斯获得铜牌。",
+             "fact_id": "F1", "fact_ids": ["F1", "F2"]},
+            {"text": facts[2]["fact"], "fact_id": "F3", "fact_ids": ["F3"]},
+        ]
+        with patch("news_agent.editorial.make_brief", return_value={"beats": []}), \
+             patch("news_agent.editorial.write_from_brief", return_value=(lines, {})), \
+             patch("news_agent.editorial.check_script", return_value=lines), \
+             patch("news_agent.editorial.merge_repeated_lead", side_effect=lambda script, _: script), \
+             patch("news_agent.editorial.polish_checked_script", return_value=(lines, {})):
+            script, audit = editorial_draft("巴黎奥运会男子200米决赛", "flash", 60, facts)
+        self.assertEqual(len(script), 1)
+        self.assertEqual(script[0]["fact_ids"], ["F1", "F2"])
+        self.assertEqual(audit["polish"]["removed_restatements"], 1)
+
     def test_tennis_title_defense_is_narrated_once(self):
         from news_agent.editorial import editorial_draft
 

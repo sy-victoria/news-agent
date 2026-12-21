@@ -10,7 +10,7 @@ import hashlib
 import re
 
 from .app import (NARRATION_CHARS_PER_SECOND, check_script, collapse_contained_sentences,
-                  collapse_duplicate_world_records, draft, model_json,
+                  collapse_duplicate_world_records, collapse_repeated_podium_claims, draft, model_json,
                   rewrite_supported_by_fact, same_match_result)
 from .agent_policy import choose_skill, distinct_fact_key, distinct_verified_statements
 
@@ -243,6 +243,7 @@ def editorial_draft(topic: str, style: str, duration: int, approved: list[dict])
                 seen_milestones.add(milestone)
             unique_script.append(sentence)
         script = unique_script
+        script = collapse_repeated_podium_claims(script, approved)
     script = anchor_deictic_lead(promote_core_statistic_lead(script, topic, by_id), by_id)
     polish_audit["removed_restatements"] = before_deduplication - len(script)
     return script, {"brief": brief, "writing": audit,

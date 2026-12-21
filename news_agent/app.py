@@ -1080,6 +1080,7 @@ def finish_script(sentences: list[dict], approved: list[dict], target_chars: int
     sentences = retain_key_outcome(sentences, approved)
     sentences = collapse_repeated_awards(sentences)
     sentences = add_uncovered_facts(sentences, approved, target_chars)
+    sentences = collapse_repeated_podium_claims(sentences, approved)
     sentences = collapse_repeated_awards(sentences)
     sentences = retain_key_context(sentences, approved)
     sentences = retain_earlier_round(sentences, approved)
@@ -1093,6 +1094,23 @@ def collapse_contained_sentences(sentences: list[dict]) -> list[dict]:
     return [sentence for index, sentence in enumerate(sentences)
             if not any(index != other and len(text) > len(content[index])
                        and content[index] in text for other, text in enumerate(content))]
+
+
+def collapse_repeated_podium_claims(sentences: list[dict], approved: list[dict]) -> list[dict]:
+    """Drop a standalone medal line already covered by a checked composite line."""
+    by_id = {claim["id"]: claim for claim in approved}
+    keys = []
+    for sentence in sentences:
+        ids = sentence.get("fact_ids", [sentence["fact_id"]])
+        keys.append({distinct_fact_key(by_id[i]["fact"], "sports") for i in ids if i in by_id})
+    selected, covered = set(), set()
+    for index in sorted(range(len(sentences)), key=lambda i: (-len(keys[i]), i)):
+        podium_only = keys[index] and all(key.startswith("podium:") for key in keys[index])
+        if podium_only and keys[index] <= covered:
+            continue
+        selected.add(index)
+        covered.update(key for key in keys[index] if key.startswith("podium:"))
+    return [sentence for index, sentence in enumerate(sentences) if index in selected]
 
 
 def collapse_duplicate_world_records(sentences: list[dict]) -> list[dict]:
