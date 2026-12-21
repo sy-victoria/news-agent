@@ -10,6 +10,38 @@ from tests.image_fixture import screenshot_png
 
 
 class CorpusTests(unittest.TestCase):
+    def test_policy_drift_rejects_african_record_as_world_record(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            runs = root / "runs"
+            store = EpisodeStore(runs)
+            try:
+                episode, revision = store.new_episode("巴黎奥运会男子200米决赛")
+                sources = []
+                passages = [
+                    "| 1 | Letsile TEBOGO | BOT | 19.46 AR | 0.162 |",
+                    "Tebogo won in an African record time of 19.46.",
+                ]
+                for index, passage in enumerate(passages):
+                    html = root / f"source{index}.html"
+                    html.write_text(passage, encoding="utf-8")
+                    html.with_suffix(".png").write_bytes(screenshot_png())
+                    sources.append(store.add_source(episode, {
+                        "url": f"https://results{index}.example/200m",
+                        "paragraphs": [{"id": "P1", "text": passage}]},
+                        html, file_sha256(html)))
+                claim = store.add_claim(revision, "特博戈以19.46秒打破世界纪录", [
+                    {"source_id": source, "passage_id": "P1", "quote": passage,
+                     "stance": "supports", "origin": f"results{index}"}
+                    for index, (source, passage) in enumerate(zip(sources, passages))], "legacy")
+                store.connection.execute("UPDATE claim SET status='verified' WHERE id=?", (claim,))
+                store.connection.commit()
+            finally:
+                store.close()
+            record = inventory(runs)[0]
+            self.assertEqual(record["policy_drift_claims"], 1)
+            self.assertFalse(record["ready_for_freeze"])
+
     def test_policy_drift_invalidates_old_verified_forecast_evidence(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

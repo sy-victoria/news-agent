@@ -10,6 +10,7 @@ from collections import Counter
 from pathlib import Path
 
 from .agent_policy import choose_skill, distinct_verified_statements
+from .app import record_scope_supported
 from .episode import file_sha256, independently_supported, validate_source_artifacts
 
 
@@ -46,7 +47,8 @@ def currently_supported_evidence(connection: sqlite3.Connection,
             continue
         evidence = [{"source_id": row[0], "stance": row[1], "origin": row[2],
                      "quote": row[3], "passage_text": row[4]}
-                    for row in rows if row[3] in row[4]]
+                     for row in rows if row[3] in row[4]
+                     and record_scope_supported(statement, row[3])]
         source_urls = {row[0]: row[5] for row in rows}
         if independently_supported(evidence, source_urls, statement):
             accepted.append(claim_id)
