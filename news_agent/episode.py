@@ -192,6 +192,10 @@ def independently_supported(evidence: list[dict], urls: dict[str, str],
         origin = (item.get("origin") or "").strip().casefold()
         origin = {"ap": "associated press", "the associated press": "associated press",
                   "afp": "agence france-presse"}.get(origin, origin)
+        if re.search(r"\bntsb\b|national transportation safety board", origin):
+            origin = "ntsb"
+        elif re.search(r"\buscg\b|u\.?s\.? coast guard|united states coast guard", origin):
+            origin = "us coast guard"
         url = urls.get(item["source_id"])
         host = urlparse(url).hostname or url if url else ""
         if seismic_measurement and not any(host == domain or host.endswith("." + domain)
@@ -199,7 +203,9 @@ def independently_supported(evidence: list[dict], urls: dict[str, str],
             continue
         source_group = ("noaa" if host in {"noaa.gov", "weather.gov"}
                         or host.endswith((".noaa.gov", ".weather.gov")) else
-                        "nasa" if host == "nasa.gov" or host.endswith(".nasa.gov") else url)
+                         "nasa" if host == "nasa.gov" or host.endswith(".nasa.gov") else
+                         "ntsb" if host == "ntsb.gov" or host.endswith(".ntsb.gov") else
+                         "us coast guard" if host == "uscg.mil" or host.endswith(".uscg.mil") else url)
         if (item["stance"] != "supports" or not url or not origin
                 or not explicit_quote_scope_supported(statement, item.get("quote", ""))
                 or re.fullmatch(r"(?:source\s*|s)\d+|unknown|n/a|未知|不明", origin)):

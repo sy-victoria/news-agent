@@ -15,6 +15,17 @@ from tests.image_fixture import screenshot_png
 
 
 class EpisodeTests(unittest.TestCase):
+    def test_ntsb_full_name_and_acronym_are_one_origin(self):
+        evidence = [
+            {"source_id": "a", "stance": "supports", "origin": "National Transportation Safety Board (NTSB)",
+             "quote": "The collision occurred on March 26, 2024."},
+            {"source_id": "b", "stance": "supports", "origin": "NTSB",
+             "quote": "The Dali struck the bridge on March 26, 2024."},
+        ]
+        urls = {"a": "https://www.ntsb.gov/news/report-a",
+                "b": "https://www.ntsb.gov/investigations/report-b"}
+        self.assertFalse(independently_supported(evidence, urls, "事故发生在2024年3月26日"))
+
     def test_global_surface_record_does_not_prove_land_record(self):
         from news_agent.episode import surface_metric_scope_supported
 

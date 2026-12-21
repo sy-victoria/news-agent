@@ -39,7 +39,8 @@ def currently_supported_evidence(connection: sqlite3.Connection,
         "SELECT id, statement FROM claim WHERE revision_id=? AND status='verified'", (revision_id,)))
     for claim_id, statement in claims:
         rows = connection.execute("""SELECT evidence.source_id, evidence.stance,
-            evidence.origin, evidence.quote, passage.text, source.url
+            evidence.origin, evidence.quote, passage.text, source.url,
+            source.capture_review
             FROM evidence JOIN source ON source.id=evidence.source_id
             JOIN passage ON passage.source_id=evidence.source_id
                 AND passage.id=evidence.passage_id
@@ -49,6 +50,7 @@ def currently_supported_evidence(connection: sqlite3.Connection,
         evidence = [{"source_id": row[0], "stance": row[1], "origin": row[2],
                      "quote": row[3], "passage_text": row[4]}
                      for row in rows if row[3] in row[4]
+                     and row[6] != "rejected"
                      and record_scope_supported(statement, row[3])
                      and explicit_quote_scope_supported(statement, row[3])]
         source_urls = {row[0]: row[5] for row in rows}

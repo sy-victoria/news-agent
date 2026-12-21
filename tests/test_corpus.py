@@ -10,6 +10,34 @@ from tests.image_fixture import screenshot_png
 
 
 class CorpusTests(unittest.TestCase):
+    def test_rejected_capture_does_not_support_old_verified_claim(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            runs = root / "runs"
+            store = EpisodeStore(runs)
+            try:
+                episode, revision = store.new_episode("桥梁坍塌")
+                sources = []
+                for index in range(2):
+                    html = root / f"source{index}.html"
+                    html.write_text("The bridge collapsed.", encoding="utf-8")
+                    html.with_suffix(".png").write_bytes(screenshot_png())
+                    sources.append(store.add_source(episode, {
+                        "url": f"https://agency{index}.example/bridge",
+                        "paragraphs": [{"id": "P1", "text": "The bridge collapsed."}]},
+                        html, file_sha256(html)))
+                claim = store.add_claim(revision, "桥梁坍塌", [
+                    {"source_id": source, "passage_id": "P1", "quote": "The bridge collapsed.",
+                     "stance": "supports", "origin": f"agency{index}"}
+                    for index, source in enumerate(sources)], "legacy")
+                self.assertEqual(store.manifest(revision)["claims"][0]["status"], "verified")
+                store.review_capture(sources[1], False, "Screenshot showed an access challenge")
+            finally:
+                store.close()
+            record = inventory(runs)[0]
+            self.assertEqual(record["policy_drift_claims"], 1)
+            self.assertFalse(record["ready_for_freeze"])
+
     def test_policy_drift_rejects_mismatched_temperature_estimate(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
