@@ -18,7 +18,7 @@ from xml.etree import ElementTree
 
 import requests
 from bs4 import BeautifulSoup
-from .agent_policy import choose_skill, core_result_verified
+from .agent_policy import choose_skill, core_result_verified, distinct_fact_key
 from .episode import explicit_quote_scope_supported, independently_supported
 from .telemetry import phase, record
 
@@ -312,14 +312,34 @@ def common_ground_proposals(sources: list[dict], topic: str,
                         evidence.append({"source_id": source["id"], "quote": passage,
                                          "stance": "supports", "origin": origin.strip()})
                 proposed.append({"fact": fact.strip(), "evidence": evidence})
-    unique, by_fact = [], {}
+    unique, by_fact, seen_keys = [], {}, set()
     for item in proposed:
         if item["fact"] not in by_fact:
-            unique.append(item)
-            by_fact[item["fact"]] = item
+            key = distinct_fact_key(item["fact"], choose_skill(topic))
+            if key not in seen_keys:
+                unique.append(item)
+                seen_keys.add(key)
+                by_fact[item["fact"]] = item
         else:
             by_fact[item["fact"]]["evidence"].extend(item["evidence"])
     return unique
+
+
+def unique_claim_texts(proposals: list[str], skill: str, limit: int = 28) -> list[str]:
+    """Reserve the bounded verification budget for different candidate facts."""
+    selected, seen = [], set()
+    for proposal in proposals:
+        if not isinstance(proposal, str) or not proposal.strip():
+            continue
+        text = proposal.strip()
+        key = distinct_fact_key(text, skill)
+        if key in seen:
+            continue
+        seen.add(key)
+        selected.append(text)
+        if len(selected) == limit:
+            break
+    return selected
 
 
 def common_ground_claims(sources: list[dict], topic: str,
@@ -731,8 +751,7 @@ def extract_claims(sources: list[dict], topic: str = "", already_covered: list[s
                             and re.search(r"(?:19|20)\d{2}年", fact)
                             and len(re.findall(r"[0-7](?:-|比|:|：)[0-7]", fact)) >= 2]
         proposed = yearless_results + proposed
-    statements = list(dict.fromkeys(text.strip() for text in proposed
-                                    if isinstance(text, str) and text.strip()))[:28]
+    statements = unique_claim_texts(proposed, choose_skill(topic))
     claims = [{"fact": text, "key": True, "evidence": []} for text in statements]
     if not claims:
         return []

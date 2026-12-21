@@ -10,11 +10,22 @@ from news_agent.episode import (EpisodeStore, explicit_quote_scope_supported,
 from news_agent.app import (batch_source_evidence, canonical_source_quote, common_ground_claims,
                             common_ground_proposals,
                             extract_claims, focused_source_excerpt, paired_passages,
-                            stage_supported, validated_finding, verify)
+                            stage_supported, unique_claim_texts, validated_finding, verify)
 from news_agent.prepare import MAX_SOURCE_CONTEXT_CHARS, model_source_text, prepare_episode
 
 
 class PrepareTests(unittest.TestCase):
+    def test_candidate_budget_skips_annual_record_restatements(self):
+        proposals = [
+            "2023年是全球有记录以来最热的一年",
+            "2023年是自1850年以来最热的一年",
+            "2023年全球气温达到破纪录的高水平",
+            "2023年南极海冰达到历史最低水平",
+            "2023年全球海洋热含量达到历史最高水平",
+        ]
+        self.assertEqual(unique_claim_texts(proposals, "statistics", limit=3),
+                         [proposals[0], proposals[3], proposals[4]])
+
     def test_transition_prior_year_and_observation_span_need_explicit_quotes(self):
         self.assertFalse(explicit_quote_scope_supported(
             "2023年从拉尼娜现象转为厄尔尼诺现象",
