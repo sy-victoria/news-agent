@@ -643,6 +643,7 @@ def retry_missing_second_source(claims: list[dict], sources: list[dict], limit: 
                  "have", "into", "more", "over", "that", "their", "there", "these",
                  "this", "those", "through", "with", "would"}
     calls = 0
+    targeted_calls = 0
     # Under a fixed model-call budget, check claims without precise measurements
     # first. Independently reported measurements often differ by baseline or
     # method, whereas a shared outcome can still have a second exact quote.
@@ -709,6 +710,40 @@ def retry_missing_second_source(claims: list[dict], sources: list[dict], limit: 
                     claim["evidence"].append(evidence)
                     accepted = True
                     break
+            if not accepted and targeted_calls < 2:
+                # Retry one exact candidate paragraph in isolation. A broad
+                # matcher may miss a relevant late passage; the second model
+                # must also identify the original observer so independent
+                # publisher checks do not mistake a reprint for a new source.
+                year = re.search(r"\b(?:19|20)\d{2}年", claim["fact"])
+                metric_record = ("陆地" in claim["fact"] or "海洋" in claim["fact"])
+                metric_record &= bool(re.search(r"最热|最高|纪录|记录", claim["fact"]))
+                metric_record &= not bool(re.search(r"\d+[.,]\d+", claim["fact"]))
+                focused = next((passage for passage in candidates
+                                if year and metric_record and year[0][:-1] in passage
+                                and len(passage) <= 2000
+                                and explicit_quote_scope_supported(claim["fact"], passage)), None)
+                if focused:
+                    targeted_calls += 1
+                    try:
+                        decision = model_json(
+                            "Does this one saved paragraph directly entail the WHOLE Chinese claim? "
+                            "Do not infer a record start year, measurement, or metric from elsewhere. "
+                            "If supported, name the ORIGINAL observing or reporting organization, "
+                            "not the reprinting website. Return only JSON "
+                            '{"supported":true|false,"origin":"organization if true"}.',
+                            {"claim": claim["fact"], "source_url": source["url"],
+                             "publisher": source.get("publisher"), "paragraph": focused})
+                    except ValueError:
+                        decision = {}
+                        record("evidence_retry", "invalid_targeted_json", count=1)
+                    if decision.get("supported") is True and isinstance(decision.get("origin"), str):
+                        evidence = validated_finding(claim, source, {
+                            "quote": focused, "stance": "supports", "origin": decision["origin"]})
+                        if evidence is not None:
+                            claim["evidence"].append(evidence)
+                            accepted = True
+                            record("evidence_retry", "targeted_candidate", count=1)
             if not accepted and str(urlparse(source["url"]).hostname).endswith(".gov"):
                 # On an agency's own site, a bilingual matcher can miss an
                 # obvious metric record in a long paragraph. This only adds a

@@ -143,6 +143,39 @@ class VerificationTests(unittest.TestCase):
             retry_missing_second_source([claim], sources)
         self.assertEqual(len(claim["evidence"]), 1)
 
+    def test_targeted_second_source_requires_model_origin_and_exact_paragraph(self):
+        from news_agent.app import retry_missing_second_source
+
+        anchor = "On the ocean surface, 2024 was the warmest year directly observed."
+        passage = "On the ocean surface, 2024 was also the warmest year directly observed."
+        sources = [
+            {"id": "S1", "url": "https://agency.gov/report", "text": anchor,
+             "passages": [{"text": anchor}]},
+            {"id": "S2", "url": "https://earth.example/report", "publisher": "Earth Institute",
+             "text": passage, "passages": [{"text": passage}]},
+        ]
+        claim = {"fact": "2024年全球海洋表面温度为有记录以来最高", "evidence": [
+            {"source_id": "S1", "quote": anchor, "stance": "supports", "origin": "Agency"}]}
+
+        def answer(system, payload):
+            if "one saved paragraph" in system:
+                self.assertEqual(payload["paragraph"], passage)
+                return {"supported": True, "origin": "Earth Institute"}
+            return {"evidence": []}
+
+        with patch("news_agent.app.model_json", side_effect=answer) as model:
+            retry_missing_second_source([claim], sources)
+        self.assertEqual(model.call_count, 2)
+        self.assertEqual([item["source_id"] for item in claim["evidence"]], ["S1", "S2"])
+        self.assertEqual(verify([claim], sources)[0]["status"], "verified")
+
+        claim["evidence"] = claim["evidence"][:1]
+        with patch("news_agent.app.model_json", side_effect=lambda system, payload: (
+                {"supported": True, "origin": ""} if "one saved paragraph" in system
+                else {"evidence": []})):
+            retry_missing_second_source([claim], sources)
+        self.assertEqual(len(claim["evidence"]), 1)
+
     def test_partial_quote_cannot_support_event_year_or_worker_role(self):
         from news_agent.app import explicit_detail_supported
 
