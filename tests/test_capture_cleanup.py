@@ -58,6 +58,32 @@ class CaptureCleanupTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 reprocess_saved_capture(old_json, output)
 
+    def test_corrects_only_a_date_visible_beside_the_heading(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            source.mkdir()
+            url = "https://agency.example/report"
+            body = "The annual report describes observed temperatures and sea ice. " * 5
+            html = f"<h1>Annual report</h1><div>19 March 2024</div><article>{body}</article>"
+            source_id = hashlib.sha256((url + html).encode("utf-8")).hexdigest()[:16]
+            original = source / f"{source_id}.json"
+            (source / f"{source_id}.html").write_text(html, encoding="utf-8")
+            image = Image.new("RGB", (100, 60), "white")
+            ImageDraw.Draw(image).text((4, 4), "Annual report", fill="black")
+            image.save(source / f"{source_id}.png")
+            original.write_text(json.dumps({"id": source_id, "url": url, "method": "http",
+                "published": "2024-03-15", "paragraphs": [{"id": "P1", "text": body}]}),
+                encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "not visible"):
+                reprocess_saved_capture(original, root / "wrong", published="2024-03-20")
+            result = reprocess_saved_capture(original, root / "corrected", published="2024-03-19")
+            revised = json.loads(Path(result["snapshot"]).read_text(encoding="utf-8"))
+            self.assertEqual(revised["published"], "2024-03-19")
+            self.assertEqual(revised["original_published"], "2024-03-15")
+            self.assertEqual(revised["visible_publication_evidence"], "19 March 2024")
+            self.assertEqual(json.loads(original.read_text(encoding="utf-8"))["published"], "2024-03-15")
+
 
 if __name__ == "__main__":
     unittest.main()

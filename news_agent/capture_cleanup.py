@@ -6,13 +6,35 @@ import argparse
 import hashlib
 import json
 import shutil
+from datetime import date
 from pathlib import Path
+
+from bs4 import BeautifulSoup, NavigableString
 
 from .article_filter import clean_article_paragraphs
 from .episode import file_sha256, validate_source_artifacts
 
 
-def reprocess_saved_capture(snapshot_path: Path, output_dir: Path) -> dict:
+def visible_publication_evidence(html_text: str, published: str) -> str:
+    """Accept a corrected ISO date only when printed near the article heading."""
+    day = date.fromisoformat(published)
+    soup = BeautifulSoup(html_text, "html.parser")
+    heading = soup.find("h1")
+    if heading is None:
+        raise ValueError("Publication correction requires a visible article heading")
+    nearby = " ".join(str(node).strip() for node in heading.next_elements
+                      if isinstance(node, NavigableString) and str(node).strip())[:700]
+    choices = (f"{day.day} {day.strftime('%B')} {day.year}",
+               f"{day.strftime('%B')} {day.day}, {day.year}",
+               day.isoformat())
+    match = next((value for value in choices if value in nearby), None)
+    if match is None:
+        raise ValueError("Corrected publication date is not visible near the article heading")
+    return match
+
+
+def reprocess_saved_capture(snapshot_path: Path, output_dir: Path,
+                            *, published: str | None = None) -> dict:
     """Derive a separate candidate from a saved page, never modifying its original."""
     snapshot_path, output_dir = snapshot_path.resolve(), output_dir.resolve()
     snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
@@ -26,9 +48,14 @@ def reprocess_saved_capture(snapshot_path: Path, output_dir: Path) -> dict:
     if hashlib.sha256((snapshot["url"] + html.read_text(encoding="utf-8")).encode("utf-8")).hexdigest()[:16] != snapshot["id"]:
         raise ValueError("Saved article URL and HTML do not match the snapshot ID")
     cleaned, removed = clean_article_paragraphs(snapshot["paragraphs"])
-    if not removed:
-        raise ValueError("No known UI passages found; keep the original capture")
-    if len(cleaned) < 2 or sum(len(item["text"]) for item in cleaned) < 200:
+    date_evidence = None
+    if published is not None:
+        if published == snapshot.get("published"):
+            raise ValueError("Corrected publication date must differ from the original")
+        date_evidence = visible_publication_evidence(html.read_text(encoding="utf-8"), published)
+    if not removed and date_evidence is None:
+        raise ValueError("No known UI passages or supported publication correction found")
+    if len(cleaned) < (1 if date_evidence else 2) or sum(len(item["text"]) for item in cleaned) < 200:
         raise ValueError("Cleanup would leave too little article text")
     if output_dir.exists():
         raise FileExistsError(f"Output directory already exists: {output_dir}")
@@ -40,20 +67,27 @@ def reprocess_saved_capture(snapshot_path: Path, output_dir: Path) -> dict:
     revised = {**snapshot, "paragraphs": cleaned,
                "derived_from_json_sha256": file_sha256(snapshot_path),
                "removed_ui_passage_ids": removed}
+    if date_evidence is not None:
+        revised["original_published"] = snapshot.get("published")
+        revised["published"] = published
+        revised["visible_publication_evidence"] = date_evidence
     new_json = output_dir / snapshot_path.name
     new_json.write_text(json.dumps(revised, ensure_ascii=False, indent=2), encoding="utf-8")
     validate_source_artifacts(output_dir / html.name, file_sha256(html))
     return {"snapshot": str(new_json), "original_json_sha256": revised["derived_from_json_sha256"],
             "new_json_sha256": file_sha256(new_json), "removed_ui_passage_ids": removed,
-            "retained_passages": len(cleaned)}
+            "retained_passages": len(cleaned), "published": revised.get("published"),
+            "visible_publication_evidence": date_evidence}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--snapshot", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--published", help="ISO date visibly printed near the article heading")
     args = parser.parse_args()
-    print(json.dumps(reprocess_saved_capture(args.snapshot, args.output_dir), ensure_ascii=False))
+    print(json.dumps(reprocess_saved_capture(args.snapshot, args.output_dir,
+                                             published=args.published), ensure_ascii=False))
 
 
 if __name__ == "__main__":
