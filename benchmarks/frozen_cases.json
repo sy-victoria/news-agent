@@ -14,5 +14,20 @@
     ],
     "duration": 60,
     "style": "flash"
+  },
+  {
+    "id": "sports_paris_mens_200m_2024",
+    "event_key": "paris_2024_mens_200m_final",
+    "split": "development",
+    "category": "sports",
+    "runs_dir": "../runs/replay-tebogo-200m-v7",
+    "revision_id": "d435bd95aa874b12911a5572272a3db3",
+    "evidence_sha256": "d5c17b02b2a98c85696eae4eca1b37d677cbd5f325ff492119006b204f7e82c5",
+    "source_urls": [
+      "https://www.olympedia.org/results/2013518",
+      "https://www.watchathletics.com/page/5847/men-s-200m-results-paris-olympic-games-2024-athletics"
+    ],
+    "duration": 60,
+    "style": "flash"
   }
 ]
