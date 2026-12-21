@@ -142,6 +142,8 @@ python -m news_agent evaluate-unattended --manifest benchmarks/cases.json --outp
 ```
 
 对固定来源进行模型改动复验时，可用 `replay-captures` 从已保存的多个采集目录复制 JSON、HTML 和截图，再生成新的证据版本。它不会重新访问网页，也不会替代正式新闻调查；`replay_inputs.json` 记录输入文件及哈希，重复 URL 和缺少截图的输入会被拒绝。
+
+早期 PDF 采集如果缺少逐页图像哈希，先用 `python -m news_agent.pdf_capture_migrate --source-dir OLD_EVIDENCE --source-id ID --output NEW_EVIDENCE` 派生符合当前格式的采集目录。迁移会核对原 PDF 哈希、全部页图和原 HTML 中的抽取段落，保留旧文件不变，并在新 JSON 记录旧 JSON/HTML 哈希；迁移不代表来源或事实已获人工批准。
 跨题材开发回放用 `replay_matrix` 先锁定全部输入文件（JSON、HTML、截图、PDF 与页图、结构化原始响应），再对每个事件单独重放。锁文件创建后不能覆盖；运行前会核对全部来源，若输入变化，在调用模型前拒绝整批实验。每例结果与失败原因逐项写入 `summary.json`，记录代码提交、模型别名和锁文件哈希。结果仅代表固定来源写稿回放，不计入无人值守研究、来源正式审阅或 30 例验收。
 
 ```bash
