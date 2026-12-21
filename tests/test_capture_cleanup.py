@@ -11,6 +11,15 @@ from news_agent.capture_cleanup import reprocess_saved_capture
 
 
 class CaptureCleanupTests(unittest.TestCase):
+    def test_visible_published_box_after_article_can_correct_date(self):
+        from news_agent.capture_cleanup import visible_publication_evidence
+
+        html = ("<h1>Annual report</h1><article>" + "Report body. " * 100 +
+                "</article><aside><div><h3>Published</h3><div>January 10, 2025</div></div></aside>")
+        self.assertEqual(visible_publication_evidence(html, "2025-01-10"), "January 10, 2025")
+        with self.assertRaisesRegex(ValueError, "not visible"):
+            visible_publication_evidence(html, "2025-01-11")
+
     def test_preserves_crlf_when_validating_capture_identity(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

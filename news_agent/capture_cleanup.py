@@ -29,6 +29,17 @@ def visible_publication_evidence(html_text: str, published: str) -> str:
                day.isoformat())
     match = next((value for value in choices if value in nearby), None)
     if match is None:
+        # Some article layouts place the visible publication box after the
+        # entire article in DOM order, although it appears beside the heading.
+        for label in soup.find_all(["h2", "h3", "h4", "strong"]):
+            if label.get_text(" ", strip=True).casefold() not in {"published", "publication date"}:
+                continue
+            box = label.parent
+            visible = box.get_text(" ", strip=True)[:200] if box else ""
+            match = next((value for value in choices if value in visible), None)
+            if match:
+                break
+    if match is None:
         raise ValueError("Corrected publication date is not visible near the article heading")
     return match
 
