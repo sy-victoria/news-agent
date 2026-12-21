@@ -643,13 +643,22 @@ def retry_missing_second_source(claims: list[dict], sources: list[dict], limit: 
                  "have", "into", "more", "over", "that", "their", "there", "these",
                  "this", "those", "through", "with", "would"}
     calls = 0
-    for claim in claims:
+    # Under a fixed model-call budget, check claims without precise measurements
+    # first. Independently reported measurements often differ by baseline or
+    # method, whereas a shared outcome can still have a second exact quote.
+    prioritized = sorted(claims, key=lambda claim: bool(re.search(
+        r"\d+(?:[.,]\d+)?\s*(?:°\s*[CF]|[％%])|\d+[.,]\d+", claim["fact"])))
+    for claim in prioritized:
         supporting = [item for item in claim["evidence"] if item["stance"] == "supports"]
         if len({item["source_id"] for item in supporting}) != 1:
             continue
         anchor = max(supporting, key=lambda item: len(item["quote"]))["quote"]
         tokens = {token for token in re.findall(r"[a-z0-9]+", anchor.casefold())
                   if len(token) >= 4 and token not in stopwords}
+        dimensions = {term for term in ("land", "ocean")
+                      if re.search(rf"\b{term}\b", anchor, re.I)
+                      and ((term == "land" and "陆地" in claim["fact"])
+                           or (term == "ocean" and "海洋" in claim["fact"]))}
         if len(tokens) < 2:
             continue
         for source in sources:
@@ -659,6 +668,7 @@ def retry_missing_second_source(claims: list[dict], sources: list[dict], limit: 
                 return
             passages = [item["text"] for item in source.get("passages", [])]
             ranked = sorted(passages, key=lambda passage: (
+                -sum(bool(re.search(rf"\b{term}\b", passage, re.I)) for term in dimensions),
                 -len(tokens & set(re.findall(r"[a-z0-9]+", passage.casefold()))),
                 len(passage)))
             candidates = [passage for passage in ranked[:6] if

@@ -66,6 +66,36 @@ class VerificationTests(unittest.TestCase):
             retry_missing_second_source([claim], sources)
         self.assertEqual(len(claim["evidence"]), 1)
 
+    def test_retry_prioritizes_shared_outcome_and_metric_passage(self):
+        from news_agent.app import retry_missing_second_source
+
+        ocean = "On the ocean surface, 2024 was the warmest year directly observed."
+        noaa = "In 2024, it was the warmest year on record for the ocean surface."
+        decoys = [f"The 2024 annual climate report compares warmest regions in {year}."
+                  for year in range(2018, 2024)]
+        sources = [
+            {"id": "S1", "url": "https://berkeleyearth.org/report", "publisher": "Berkeley Earth",
+             "text": ocean, "passages": [{"text": ocean}]},
+            {"id": "S2", "url": "https://noaa.gov/report", "publisher": "NOAA",
+             "text": "\n".join([*decoys, noaa]),
+             "passages": [{"text": text} for text in [*decoys, noaa]]},
+        ]
+        measurement = {"fact": "2024年海洋表面温度高出1.15°C", "evidence": [
+            {"source_id": "S1", "quote": ocean, "stance": "supports", "origin": "Berkeley Earth"}]}
+        record = {"fact": "2024年全球海洋表面温度为有记录以来最高", "evidence": [
+            {"source_id": "S1", "quote": ocean, "stance": "supports", "origin": "Berkeley Earth"}]}
+
+        def answer(_system, payload):
+            self.assertEqual(payload["claim"], record["fact"])
+            self.assertIn(noaa, payload["source"]["passages"])
+            return {"evidence": [{"quote": noaa, "stance": "supports", "origin": "NOAA"}]}
+
+        with patch("news_agent.app.model_json", side_effect=answer) as model:
+            retry_missing_second_source([measurement, record], sources, limit=1)
+        self.assertEqual(model.call_count, 1)
+        self.assertEqual([item["source_id"] for item in record["evidence"]], ["S1", "S2"])
+        self.assertEqual(len(measurement["evidence"]), 1)
+
     def test_partial_quote_cannot_support_event_year_or_worker_role(self):
         from news_agent.app import explicit_detail_supported
 
