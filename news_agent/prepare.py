@@ -30,6 +30,12 @@ def shared_context_terms(snapshots: list[dict]) -> set[str]:
     return {term for term, count in counts.items() if count >= 2}
 
 
+def topic_focus_terms(topic: str) -> set[str]:
+    """Translate explicit metric dimensions so late English passages stay visible."""
+    dimensions = {"陆地": "land", "海洋": "ocean"}
+    return {english for chinese, english in dimensions.items() if chinese in topic}
+
+
 def model_source_text(paragraphs: list[dict], terms: set[str] | None = None) -> str:
     """Keep article lead and event passages within a bounded model context."""
     if not paragraphs:
@@ -92,7 +98,8 @@ def prepare_episode(topic: str, capture_dir: Path, store: EpisodeStore,
         captures.append((snapshot, html_path, hashlib.sha256(body).hexdigest()))
     if not captures:
         raise ValueError("Research produced no saved article captures")
-    context_terms = shared_context_terms([snapshot for snapshot, _html, _digest in captures])
+    context_terms = (shared_context_terms([snapshot for snapshot, _html, _digest in captures])
+                     | topic_focus_terms(topic))
 
     if reserved_revision_id is not None:
         if episode_id is None:

@@ -12,10 +12,21 @@ from news_agent.app import (batch_source_evidence, canonical_source_quote, commo
                             common_ground_proposals,
                             extract_claims, focused_source_excerpt, paired_passages,
                             stage_supported, unique_claim_texts, validated_finding, verify)
-from news_agent.prepare import MAX_SOURCE_CONTEXT_CHARS, model_source_text, prepare_episode
+from news_agent.prepare import (MAX_SOURCE_CONTEXT_CHARS, model_source_text,
+                                prepare_episode, topic_focus_terms)
 
 
 class PrepareTests(unittest.TestCase):
+    def test_topic_dimensions_keep_late_land_and_ocean_evidence_in_pair_window(self):
+        terms = topic_focus_terms("2024年全球、陆地与海洋表面气温报告")
+        self.assertEqual(terms, {"land", "ocean"})
+        paragraphs = [{"text": "Global surface temperature was highest. " * 180},
+                      {"text": "On land, 2024 was the warmest year directly observed."},
+                      {"text": "On the ocean surface, 2024 was the warmest year directly observed."}]
+        excerpt = focused_source_excerpt(model_source_text(paragraphs, terms), terms)
+        self.assertIn("On land, 2024", excerpt)
+        self.assertIn("On the ocean surface, 2024", excerpt)
+
     def test_daily_temperature_exceedance_is_not_annual_exceedance(self):
         claim = "2023年全球气温比1850-1900年平均水平高出1.5°C以上"
         self.assertFalse(annual_temperature_threshold_supported(
