@@ -45,14 +45,15 @@ def reprocess_saved_capture(snapshot_path: Path, output_dir: Path,
     if snapshot.get("id") != snapshot_path.stem:
         raise ValueError("Snapshot ID differs from filename")
     validate_source_artifacts(html, file_sha256(html))
-    if hashlib.sha256((snapshot["url"] + html.read_text(encoding="utf-8")).encode("utf-8")).hexdigest()[:16] != snapshot["id"]:
+    original_html = html.read_bytes().decode("utf-8")
+    if hashlib.sha256((snapshot["url"] + original_html).encode("utf-8")).hexdigest()[:16] != snapshot["id"]:
         raise ValueError("Saved article URL and HTML do not match the snapshot ID")
     cleaned, removed = clean_article_paragraphs(snapshot["paragraphs"])
     date_evidence = None
     if published is not None:
         if published == snapshot.get("published"):
             raise ValueError("Corrected publication date must differ from the original")
-        date_evidence = visible_publication_evidence(html.read_text(encoding="utf-8"), published)
+        date_evidence = visible_publication_evidence(original_html, published)
     if not removed and date_evidence is None:
         raise ValueError("No known UI passages or supported publication correction found")
     if len(cleaned) < (1 if date_evidence else 2) or sum(len(item["text"]) for item in cleaned) < 200:

@@ -11,6 +11,28 @@ from news_agent.capture_cleanup import reprocess_saved_capture
 
 
 class CaptureCleanupTests(unittest.TestCase):
+    def test_preserves_crlf_when_validating_capture_identity(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            source.mkdir()
+            url = "https://agency.example/report"
+            body = "Observed annual temperatures were reported. " * 8
+            html = f"<h1>Annual report</h1>\r\n<div>January 10, 2025</div><article>{body}</article>"
+            source_id = hashlib.sha256((url + html).encode("utf-8")).hexdigest()[:16]
+            (source / f"{source_id}.html").write_bytes(html.encode("utf-8"))
+            image = Image.new("RGB", (100, 60), "white")
+            ImageDraw.Draw(image).text((4, 4), "Report", fill="black")
+            image.save(source / f"{source_id}.png")
+            original = source / f"{source_id}.json"
+            original.write_text(json.dumps({"id": source_id, "url": url, "method": "http",
+                "published": "2025-01-09", "paragraphs": [{"id": "P1", "text": body}]}),
+                encoding="utf-8")
+            result = reprocess_saved_capture(original, root / "corrected", published="2025-01-10")
+            self.assertEqual(result["visible_publication_evidence"], "January 10, 2025")
+            self.assertEqual((root / "corrected" / f"{source_id}.html").read_bytes(),
+                             html.encode("utf-8"))
+
     def test_removes_only_exact_ui_lines(self):
         paragraphs = [
             {"id": "P1", "text": "- Bookmark"},
