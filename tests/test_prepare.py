@@ -66,6 +66,12 @@ class PrepareTests(unittest.TestCase):
         self.assertTrue(explicit_quote_scope_supported(
             "2023年是174年观测记录中最热的一年",
             "2023 was the warmest year in the 174-year observational record."))
+        self.assertFalse(explicit_quote_scope_supported(
+            "2024年全球海洋表面温度是自1850年以来最高的",
+            "On the ocean surface, 2024 was the warmest year directly observed."))
+        self.assertTrue(explicit_quote_scope_supported(
+            "2024年是自1850年以来最热的一年",
+            "We conclude that 2024 was the warmest year on Earth since 1850."))
 
     def test_forecast_of_agency_report_does_not_verify_completed_report(self):
         claim = "NOAA将2023年列为有记录以来最热的一年"

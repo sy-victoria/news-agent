@@ -127,7 +127,12 @@ def previous_year_supported(statement: str, quote: str) -> bool:
 def observation_span_supported(statement: str, quote: str) -> bool:
     """Do not infer a precise observation count from an unqualified record."""
     span = re.search(r"(?<!\d)(\d{2,4})年(?:的)?观测记录", statement)
-    return span is None or bool(re.search(rf"(?<!\d){re.escape(span[1])}(?!\d)", quote))
+    if span and not re.search(rf"(?<!\d){re.escape(span[1])}(?!\d)", quote):
+        return False
+    start = re.search(r"自((?:18|19|20)\d{2})年以来", statement)
+    if start and not re.search(rf"(?<!\d){re.escape(start[1])}(?!\d)", quote):
+        return False
+    return True
 
 
 def annual_temperature_threshold_supported(statement: str, quote: str) -> bool:
