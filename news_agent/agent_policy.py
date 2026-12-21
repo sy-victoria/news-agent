@@ -40,7 +40,9 @@ def distinct_fact_key(statement: str, skill: str) -> str:
             year = re.search(r"(20\d{2})年", statement)
             return f"antarctic-sea-ice-low:{year[1] if year else 'unspecified'}:{scope}"
         year = re.search(r"(20\d{2})年", statement)
-        annual_record = re.search(r"最热|最暖|打破.{0,16}纪录|打破.{0,16}记录|达到历史最高纪录|达到破纪录的高水平", statement)
+        annual_record = re.search(
+            r"最热|最暖|打破.{0,16}纪录|打破.{0,16}记录|达到历史最高纪录|"
+            r"达到破纪录的高水平|(?:气温|温度).{0,24}(?:最高|峰值)", statement)
         global_scope = (re.search(r"全球|地球", statement)
                         or re.match(r"^20\d{2}年是自(?:18|19|20)\d{2}年以来最热", statement)
                         or re.match(r"^20\d{2}年(?:是|取代).{0,35}最热.{0,8}(?:一年|自然年)", statement)

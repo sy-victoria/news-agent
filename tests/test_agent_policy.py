@@ -5,6 +5,16 @@ from news_agent.agent_policy import (assess_gaps, choose_skill, distinct_verifie
 
 
 class AgentPolicyTests(unittest.TestCase):
+    def test_global_warmest_year_wording_does_not_count_as_three_facts(self):
+        statements = [
+            "2024年是自1850年以来最热的一年",
+            "NOAA将2024年列为自1850年以来全球温度最高的年份",
+            "2024年地球表面温度为有记录以来最高",
+            "2024年全球陆地表面是有记录以来最热的一年",
+            "2024年全球海洋表面是有记录以来最热的一年",
+        ]
+        self.assertEqual(len(distinct_verified_statements(statements, "statistics")), 3)
+
     def test_full_and_short_athlete_names_share_one_podium_result(self):
         statements = [
             "诺亚·莱尔斯以19.70秒的成绩获得铜牌。",
