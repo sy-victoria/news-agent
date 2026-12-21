@@ -65,22 +65,27 @@ def migrate(source_dir: Path, source_id: str, output_dir: Path) -> dict:
         "".join(f'<p data-id="{p["id"]}" data-page="{p["page"]}">'
                 f'{html.escape(p["text"])}</p>' for p in extracted) +
         '</article></body></html>')
-    derived = {**snapshot, "pdf_pages_sha256": page_hash,
+    derived_id = sha256((snapshot["url"] + derived_html).encode("utf-8"))[:16]
+    derived_names = [f"{derived_id}.png"] + [f"{derived_id}-page-{n:03d}.png"
+                                               for n in range(2, pages + 1)]
+    derived = {**snapshot, "id": derived_id, "page_images": derived_names,
+               "pdf_pages_sha256": page_hash, "legacy_source_id": source_id,
                "legacy_json_sha256": sha256(original_json),
                "legacy_html_sha256": sha256(original_html)}
     output_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output_dir.parent) as temporary:
         staging = Path(temporary) / "capture"
         staging.mkdir()
-        shutil.copyfile(source_dir / f"{source_id}.pdf", staging / f"{source_id}.pdf")
-        for name in names:
-            shutil.copyfile(source_dir / name, staging / name)
-        (staging / f"{source_id}.html").write_text(derived_html, encoding="utf-8")
-        (staging / f"{source_id}.json").write_text(
+        shutil.copyfile(source_dir / f"{source_id}.pdf", staging / f"{derived_id}.pdf")
+        for old_name, new_name in zip(names, derived_names):
+            shutil.copyfile(source_dir / old_name, staging / new_name)
+        (staging / f"{derived_id}.html").write_text(derived_html, encoding="utf-8")
+        (staging / f"{derived_id}.json").write_text(
             json.dumps(derived, ensure_ascii=False, indent=2), encoding="utf-8")
-        validate_pdf_capture(derived, staging / f"{source_id}.html")
+        validate_pdf_capture(derived, staging / f"{derived_id}.html")
         staging.rename(output_dir)
-    return {"id": source_id, "output": str(output_dir), "pages": pages,
+    return {"id": derived_id, "legacy_source_id": source_id,
+            "output": str(output_dir), "pages": pages,
             "pdf_sha256": pdf_hash, "pdf_pages_sha256": page_hash,
             "legacy_json_sha256": derived["legacy_json_sha256"]}
 
