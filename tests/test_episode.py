@@ -36,6 +36,9 @@ class EpisodeTests(unittest.TestCase):
             statement, "On land, 2024 was the warmest year directly observed"))
         self.assertFalse(surface_metric_scope_supported(
             "2024年全球海洋表面最热", "Global surface temperature was the warmest on record"))
+        self.assertFalse(surface_metric_scope_supported(
+            "2024年全球海洋表面温度为有记录以来最高",
+            "Ocean temperatures were warm in 2024. The land surface had its warmest year on record."))
 
     def test_nearby_temperature_estimate_is_not_exact_confirmation(self):
         claim = "2024年全球平均气温比基准值高出约1.28摄氏度"

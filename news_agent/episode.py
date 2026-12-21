@@ -163,10 +163,19 @@ def stated_celsius_value_supported(statement: str, quote: str) -> bool:
 
 def surface_metric_scope_supported(statement: str, quote: str) -> bool:
     """A whole-Earth surface result cannot establish a land or ocean result."""
+    dimension = None
     if re.search(r"(?:全球|地球)?陆地(?:表面)?", statement):
-        return bool(re.search(r"\bland\b|陆地", quote, re.I))
-    if re.search(r"(?:全球|地球)?海洋(?:表面)?", statement):
-        return bool(re.search(r"\bocean\b|\bsea\s+surface\b|海洋|海面", quote, re.I))
+        dimension = r"\bland\b|陆地"
+    elif re.search(r"(?:全球|地球)?海洋(?:表面)?", statement):
+        dimension = r"\bocean\b|\bsea\s+surface\b|海洋|海面"
+    if dimension:
+        if not re.search(dimension, quote, re.I):
+            return False
+        if re.search(r"最热|最高|纪录|记录", statement):
+            return any(re.search(dimension, sentence, re.I)
+                       and re.search(r"warmest|hottest|highest|record|最热|最高|纪录|记录",
+                                     sentence, re.I)
+                       for sentence in re.split(r"(?<=[.!?。！？])\s+", quote))
     return True
 
 

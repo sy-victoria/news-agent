@@ -709,6 +709,29 @@ def retry_missing_second_source(claims: list[dict], sources: list[dict], limit: 
                     claim["evidence"].append(evidence)
                     accepted = True
                     break
+            if not accepted and str(urlparse(source["url"]).hostname).endswith(".gov"):
+                # On an agency's own site, a bilingual matcher can miss an
+                # obvious metric record in a long paragraph. This only adds a
+                # candidate quote: the independent entailment pass below can
+                # still discard it. Never infer a measurement or an origin for
+                # a syndicated/non-agency article this way.
+                year = re.search(r"\b(?:19|20)\d{2}年", claim["fact"])
+                metric_record = ("陆地" in claim["fact"] or "海洋" in claim["fact"])
+                metric_record &= bool(re.search(r"最热|最高|纪录|记录", claim["fact"]))
+                metric_record &= not bool(re.search(r"\d+[.,]\d+", claim["fact"]))
+                if year and metric_record:
+                    for passage in candidates:
+                        if (year[0][:-1] in passage
+                                and explicit_quote_scope_supported(claim["fact"], passage)
+                                and re.search(r"warmest|hottest|highest|record", passage, re.I)):
+                            evidence = validated_finding(claim, source, {
+                                "quote": passage, "stance": "supports",
+                                "origin": source.get("publisher") or urlparse(source["url"]).hostname})
+                            if evidence is not None:
+                                claim["evidence"].append(evidence)
+                                accepted = True
+                                record("evidence_retry", "agency_quote_candidate", count=1)
+                                break
             record("evidence_retry", "accepted" if accepted else "no_valid_quote", count=1)
 
 

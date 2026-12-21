@@ -117,6 +117,32 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(claim["evidence"][-1]["quote"], paragraph)
         self.assertEqual(verify([claim], sources)[0]["status"], "verified")
 
+    def test_official_record_paragraph_can_survive_empty_matcher_response(self):
+        from news_agent.app import retry_missing_second_source
+
+        anchor = "On the ocean surface, 2024 was the warmest year directly observed."
+        official = ("The ocean surface was warmer than average in 2024. "
+                    "Overall, it was the warmest year on record for the ocean surface.")
+        sources = [
+            {"id": "S1", "url": "https://earth.example/report", "text": anchor,
+             "passages": [{"text": anchor}]},
+            {"id": "S2", "url": "https://www.agency.gov/report", "publisher": "www.agency.gov",
+             "text": official, "passages": [{"text": official}]},
+        ]
+        claim = {"fact": "2024年全球海洋表面温度为有记录以来最高", "evidence": [
+            {"source_id": "S1", "quote": anchor, "stance": "supports", "origin": "Earth"}]}
+        with patch("news_agent.app.model_json", return_value={"evidence": []}):
+            retry_missing_second_source([claim], sources)
+        self.assertEqual(claim["evidence"][-1]["quote"], official)
+        self.assertEqual(verify([claim], sources)[0]["status"], "verified")
+
+        claim["evidence"] = claim["evidence"][:1]
+        sources[1]["text"] = official.replace("ocean surface.", "land surface.")
+        sources[1]["passages"] = [{"text": sources[1]["text"]}]
+        with patch("news_agent.app.model_json", return_value={"evidence": []}):
+            retry_missing_second_source([claim], sources)
+        self.assertEqual(len(claim["evidence"]), 1)
+
     def test_partial_quote_cannot_support_event_year_or_worker_role(self):
         from news_agent.app import explicit_detail_supported
 
