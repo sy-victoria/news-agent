@@ -674,6 +674,7 @@ def retry_missing_second_source(claims: list[dict], sources: list[dict], limit: 
             candidates = [passage for passage in ranked[:6] if
                           len(tokens & set(re.findall(r"[a-z0-9]+", passage.casefold()))) >= 2]
             if not candidates:
+                record("evidence_retry", "no_candidate", count=1)
                 continue
             calls += 1
             try:
@@ -693,11 +694,22 @@ def retry_missing_second_source(claims: list[dict], sources: list[dict], limit: 
                 # model produces malformed JSON for an individual retry.
                 record("evidence_retry", "invalid_model_json", count=1)
                 continue
+            accepted = False
             for item in finding.get("evidence", []) if isinstance(finding, dict) else []:
-                evidence = validated_finding(claim, source, item)
+                # The model may return only the conclusion sentence although
+                # the year or subject is stated earlier in the same paragraph.
+                # Restore the immutable paragraph before scope validation.
+                quote = item.get("quote") if isinstance(item, dict) else None
+                passage = next((text for text in candidates
+                                if isinstance(quote, str) and len(quote) >= 20
+                                and quote in text and len(text) <= 2000), None)
+                candidate = {**item, "quote": passage} if passage else item
+                evidence = validated_finding(claim, source, candidate)
                 if evidence is not None and evidence["stance"] == "supports":
                     claim["evidence"].append(evidence)
+                    accepted = True
                     break
+            record("evidence_retry", "accepted" if accepted else "no_valid_quote", count=1)
 
 
 def extract_claims(sources: list[dict], topic: str = "", already_covered: list[str] | None = None,

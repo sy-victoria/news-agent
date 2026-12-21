@@ -96,6 +96,27 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual([item["source_id"] for item in record["evidence"]], ["S1", "S2"])
         self.assertEqual(len(measurement["evidence"]), 1)
 
+    def test_retry_restores_year_from_same_saved_paragraph(self):
+        from news_agent.app import retry_missing_second_source
+
+        anchor = "On land, 2024 was the warmest year directly observed."
+        paragraph = ("Temperatures over the land surface were high in 2024. "
+                     "Overall, it was the warmest year on record for land as a whole.")
+        conclusion = "Overall, it was the warmest year on record for land as a whole."
+        sources = [
+            {"id": "S1", "url": "https://a.example/report", "text": anchor,
+             "passages": [{"text": anchor}]},
+            {"id": "S2", "url": "https://b.example/report", "text": paragraph,
+             "passages": [{"text": paragraph}]},
+        ]
+        claim = {"fact": "2024年全球陆地表面温度为有记录以来最高", "evidence": [
+            {"source_id": "S1", "quote": anchor, "stance": "supports", "origin": "Source A"}]}
+        with patch("news_agent.app.model_json", return_value={"evidence": [
+                {"quote": conclusion, "stance": "supports", "origin": "Source B"}]}):
+            retry_missing_second_source([claim], sources)
+        self.assertEqual(claim["evidence"][-1]["quote"], paragraph)
+        self.assertEqual(verify([claim], sources)[0]["status"], "verified")
+
     def test_partial_quote_cannot_support_event_year_or_worker_role(self):
         from news_agent.app import explicit_detail_supported
 
