@@ -149,12 +149,25 @@ def annual_temperature_threshold_supported(statement: str, quote: str) -> bool:
     return False
 
 
+def stated_celsius_value_supported(statement: str, quote: str) -> bool:
+    """A nearby but different Celsius estimate is not a second confirmation."""
+    from decimal import Decimal
+
+    value_pattern = r"(?<!\d)(\d+(?:\.\d+)?)\s*(?:°\s*C\b|degrees?\s+Celsius\b|摄氏度)"
+    stated = {Decimal(value) for value in re.findall(value_pattern, statement, re.I)}
+    if not stated:
+        return True
+    quoted = {Decimal(value) for value in re.findall(value_pattern, quote, re.I)}
+    return stated <= quoted
+
+
 def explicit_quote_scope_supported(statement: str, quote: str) -> bool:
     return (forecast_quote_supports_claim(statement, quote)
             and explicit_transition_supported(statement, quote)
             and previous_year_supported(statement, quote)
             and observation_span_supported(statement, quote)
-            and annual_temperature_threshold_supported(statement, quote))
+            and annual_temperature_threshold_supported(statement, quote)
+            and stated_celsius_value_supported(statement, quote))
 
 
 def independently_supported(evidence: list[dict], urls: dict[str, str],

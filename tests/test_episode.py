@@ -7,13 +7,21 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from news_agent.episode import EpisodeStore, independently_supported
+from news_agent.episode import (EpisodeStore, independently_supported,
+                                stated_celsius_value_supported)
 from news_agent.delivery import export_revision
 from news_agent.production import render_revision
 from tests.image_fixture import screenshot_png
 
 
 class EpisodeTests(unittest.TestCase):
+    def test_nearby_temperature_estimate_is_not_exact_confirmation(self):
+        claim = "2024年全球平均气温比基准值高出约1.28摄氏度"
+        self.assertFalse(stated_celsius_value_supported(
+            claim, "global surface temperature was 1.29°C above the average"))
+        self.assertTrue(stated_celsius_value_supported(
+            claim, "Global temperatures were around 1.28 degrees Celsius above the baseline"))
+
     def test_ap_and_associated_press_are_one_reporting_origin(self):
         evidence = [{"source_id": "a", "stance": "supports", "origin": "AP",
                      "quote": "The final ended 6-3, 6-2."},

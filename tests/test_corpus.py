@@ -10,6 +10,37 @@ from tests.image_fixture import screenshot_png
 
 
 class CorpusTests(unittest.TestCase):
+    def test_policy_drift_rejects_mismatched_temperature_estimate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            runs = root / "runs"
+            store = EpisodeStore(runs)
+            try:
+                episode, revision = store.new_episode("2024年全球平均气温")
+                passages = [
+                    "NOAA reports 1.29°C above its 20th-century average.",
+                    "NASA reports 1.28 degrees Celsius above its baseline.",
+                ]
+                evidence = []
+                for index, passage in enumerate(passages):
+                    html = root / f"source{index}.html"
+                    html.write_text(passage, encoding="utf-8")
+                    html.with_suffix(".png").write_bytes(screenshot_png())
+                    source = store.add_source(episode, {
+                        "url": f"https://agency{index}.example/climate",
+                        "paragraphs": [{"id": "P1", "text": passage}]},
+                        html, file_sha256(html))
+                    evidence.append({"source_id": source, "passage_id": "P1",
+                                     "quote": passage, "stance": "supports", "origin": f"agency{index}"})
+                claim = store.add_claim(revision, "2024年全球气温高出基准值1.28摄氏度", evidence, "legacy")
+                store.connection.execute("UPDATE claim SET status='verified' WHERE id=?", (claim,))
+                store.connection.commit()
+            finally:
+                store.close()
+            record = inventory(runs)[0]
+            self.assertEqual(record["policy_drift_claims"], 1)
+            self.assertFalse(record["ready_for_freeze"])
+
     def test_policy_drift_rejects_african_record_as_world_record(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
