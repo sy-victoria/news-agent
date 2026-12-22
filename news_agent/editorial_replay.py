@@ -117,7 +117,8 @@ def run_editorial_lock(lock_path: Path, output: Path) -> dict:
               "locked_fact_count": len(facts),
               "code": _git_identity(),
               "model": {"research_model": os.getenv("NEWS_AGENT_RESEARCH_MODEL"),
-                        "openai_model": os.getenv("OPENAI_MODEL")},
+                        "openai_model": os.getenv("OPENAI_MODEL"),
+                        "writer_model": os.getenv("NEWS_AGENT_WRITER_MODEL")},
               "created_utc": datetime.now(timezone.utc).isoformat(),
               "status": "writing_gate_met" if draft_gate(gaps) else "writing_gate_failed",
               "script": sentences, "research_gaps": gaps, "editorial_audit": audit}

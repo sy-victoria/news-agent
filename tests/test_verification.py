@@ -207,6 +207,39 @@ class VerificationTests(unittest.TestCase):
                 model_json("check", {})
             self.assertEqual(post.call_count, 2)
 
+    def test_writer_uses_separate_gpt_profile_and_never_falls_back(self):
+        from news_agent.app import model_json, writer_model_json
+
+        local = {"OPENAI_API_KEY": "local-placeholder", "OPENAI_MODEL": "news-qwen14",
+                 "OPENAI_BASE_URL": "http://127.0.0.1:28744/v1",
+                 "NEWS_AGENT_DISABLE_MODEL_THINKING": "1"}
+        with patch.dict("os.environ", local, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "NEWS_AGENT_WRITER_API_KEY"):
+                writer_model_json("Return JSON", {})
+            with patch("news_agent.app.requests.post") as post:
+                post.return_value.status_code = 200
+                post.return_value.json.return_value = {"choices": [{
+                    "message": {"content": '{"ok":true}'}, "finish_reason": "stop"}]}
+                self.assertEqual(model_json("Return JSON", {}), {"ok": True})
+                self.assertEqual(post.call_args.args[0], "http://127.0.0.1:28744/v1/chat/completions")
+
+        writer = {**local, "NEWS_AGENT_WRITER_API_KEY": "gpt-test-key",
+                  "NEWS_AGENT_WRITER_MODEL": "gpt-test-writer"}
+        with patch.dict("os.environ", writer, clear=True), patch("news_agent.app.requests.post") as post:
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = {"choices": [{
+                "message": {"content": '{"sentences":[]}'}, "finish_reason": "stop"}]}
+            self.assertEqual(writer_model_json("Return JSON", {}), {"sentences": []})
+            self.assertEqual(post.call_args.args[0], "https://api.openai.com/v1/chat/completions")
+            self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer gpt-test-key")
+            body = post.call_args.kwargs["json"]
+            self.assertEqual(body["model"], "gpt-test-writer")
+            self.assertNotIn("temperature", body)
+            self.assertNotIn("chat_template_kwargs", body)
+        with patch.dict("os.environ", {**writer, "NEWS_AGENT_WRITER_MODEL": "news-qwen14"}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "不能与本地核查模型相同"):
+                writer_model_json("Return JSON", {})
+
     def test_local_model_can_disable_thinking_and_bound_output(self):
         from news_agent.app import model_json
 

@@ -15,6 +15,8 @@ class ResearchRunSpecTests(unittest.TestCase):
             with patch.dict("os.environ", {"OPENAI_API_KEY": "private-token",
                                         "OPENAI_BASE_URL": "https://key:private@model.example/v1",
                                         "OPENAI_MODEL": "news-model",
+                                         "NEWS_AGENT_WRITER_API_KEY": "writer-private-token",
+                                         "NEWS_AGENT_WRITER_MODEL": "gpt-writer",
                                         "TAVILY_API_KEY": "search-token"}):
                 spec = research_run_spec("Flood report", style="flash", duration=90,
                                          search_api="tavily",
@@ -25,12 +27,13 @@ class ResearchRunSpecTests(unittest.TestCase):
                                          source_urls=["https://publisher.example/report"],
                                          source_file=source)
             raw = json.dumps(spec)
-            for forbidden in ("private-token", "search-token", "private@", "Private supplied article",
+            for forbidden in ("private-token", "writer-private-token", "search-token", "private@", "Private supplied article",
                               "https://publisher.example/report", "Flood report"):
                 self.assertNotIn(forbidden, raw)
             self.assertEqual(spec, same)
             self.assertEqual(spec["schema_version"], 2)
             self.assertEqual(spec["editorial_model"], "news-model")
+            self.assertEqual(spec["writer_model"], "gpt-writer")
             self.assertEqual(len(spec["policy_sha256"]), 4)
             self.assertTrue(verify_run_spec(spec))
             self.assertFalse(verify_run_spec({**spec, "style": "analysis"}))

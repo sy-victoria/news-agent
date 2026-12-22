@@ -29,7 +29,7 @@ def compare_drafts(store: EpisodeStore, revision_id: str, output: Path,
     editorial, audit = editorial_draft(topic, style, duration, approved)
     result = {"topic": topic, "episode_id": episode_id, "revision_id": revision_id,
               "duration_seconds": duration, "style": style, "target_chars": target,
-              "model": os.environ.get("OPENAI_MODEL", ""),
+              "model": os.environ.get("NEWS_AGENT_WRITER_MODEL", ""),
               "evidence_sha256": evidence_fingerprint(store.connection, revision_id),
               "facts": [{"id": item["id"], "ledger_claim_id": item["ledger_claim_id"],
                          "fact": item["fact"], "evidence": item["evidence"]} for item in approved],

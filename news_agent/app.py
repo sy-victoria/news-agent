@@ -11,6 +11,7 @@ import os
 import re
 import sys
 import unicodedata
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote, urlparse
@@ -25,6 +26,7 @@ from .telemetry import phase, record
 USER_AGENT = "news-agent/1.0 (research and attribution)"
 TIMEOUT = 20
 NARRATION_CHARS_PER_SECOND = 3.8
+_writer_request: ContextVar[bool] = ContextVar("news_agent_writer_request", default=False)
 
 
 def now() -> str:
@@ -75,26 +77,41 @@ def read_source(url: str, number: int) -> dict:
 
 
 def model_json(system: str, payload: dict) -> dict:
-    key = os.environ.get("OPENAI_API_KEY")
-    model = os.environ.get("OPENAI_MODEL")
-    if not key or not model:
-        raise RuntimeError("请设置 OPENAI_API_KEY 和 OPENAI_MODEL")
-    timeout = float(os.environ.get("NEWS_AGENT_MODEL_TIMEOUT_SECONDS", "120"))
+    writer = _writer_request.get()
+    if writer:
+        key = os.environ.get("NEWS_AGENT_WRITER_API_KEY")
+        model = os.environ.get("NEWS_AGENT_WRITER_MODEL")
+        if not key or not model:
+            raise RuntimeError("新闻稿需设置 NEWS_AGENT_WRITER_API_KEY 和 NEWS_AGENT_WRITER_MODEL；不会回退到本地模型")
+        if model == os.environ.get("OPENAI_MODEL"):
+            raise RuntimeError("新闻稿模型不能与本地核查模型相同")
+        timeout = float(os.environ.get("NEWS_AGENT_WRITER_TIMEOUT_SECONDS", "300"))
+        base_url = os.environ.get("NEWS_AGENT_WRITER_BASE_URL", "https://api.openai.com/v1")
+    else:
+        key = os.environ.get("OPENAI_API_KEY")
+        model = os.environ.get("OPENAI_MODEL")
+        if not key or not model:
+            raise RuntimeError("请设置 OPENAI_API_KEY 和 OPENAI_MODEL")
+        timeout = float(os.environ.get("NEWS_AGENT_MODEL_TIMEOUT_SECONDS", "120"))
+        base_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
     if not 0 < timeout <= 900:
         raise ValueError("Model timeout must be between 0 and 900 seconds")
-    url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
+    url = base_url.rstrip("/") + "/chat/completions"
     request_body = {
-        "model": model, "temperature": 0, "response_format": {"type": "json_object"},
+        "model": model, "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": system},
                      {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]}
-    if os.environ.get("NEWS_AGENT_DISABLE_MODEL_THINKING") == "1":
+    if not writer:
+        request_body["temperature"] = 0
+    if not writer and os.environ.get("NEWS_AGENT_DISABLE_MODEL_THINKING") == "1":
         request_body["chat_template_kwargs"] = {"enable_thinking": False}
-    output_limit = os.environ.get("NEWS_AGENT_MODEL_MAX_TOKENS")
+    output_limit = (os.environ.get("NEWS_AGENT_WRITER_MAX_OUTPUT_TOKENS") if writer
+                    else os.environ.get("NEWS_AGENT_MODEL_MAX_TOKENS"))
     if output_limit is not None:
         output_limit = int(output_limit)
         if not 1 <= output_limit <= 8192:
             raise ValueError("Model output token limit must be between 1 and 8192")
-        request_body["max_tokens"] = output_limit
+        request_body["max_completion_tokens" if writer else "max_tokens"] = output_limit
     last_failure = "unknown"
     for _attempt in range(2):
         with phase("model_api_request"):
@@ -112,6 +129,10 @@ def model_json(system: str, payload: dict) -> dict:
             choice = response_body["choices"][0]
             content = choice["message"]["content"]
             finish_reason = str(choice.get("finish_reason") or "unknown")[:32]
+            if finish_reason in {"length", "content_filter"} or choice["message"].get("refusal"):
+                last_failure = f"incomplete_or_refused:{finish_reason}"
+                record("model_api_request", "invalid_response", error_type=last_failure)
+                continue
             if not isinstance(content, str) or not content.strip():
                 last_failure = f"empty_content:{finish_reason}"
                 record("model_api_request", "invalid_response", error_type=last_failure)
@@ -127,6 +148,15 @@ def model_json(system: str, payload: dict) -> dict:
             last_failure = "invalid_json_or_response"
         record("model_api_request", "invalid_response", error_type=last_failure)
     raise ValueError(f"Model API returned empty or invalid JSON twice ({last_failure})")
+
+
+def writer_model_json(system: str, payload: dict) -> dict:
+    """Use the separate GPT writer profile without mutating process environment."""
+    token = _writer_request.set(True)
+    try:
+        return model_json(system, payload)
+    finally:
+        _writer_request.reset(token)
 
 
 def paired_passages(sources: list[dict], limit: int = 16) -> list[tuple[str, str]]:
@@ -973,7 +1003,7 @@ def write_report(path: Path, topic: str, checked: str, claims: list[dict], sourc
 
 
 def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[dict]:
-    result = model_json("你是客观中立的中文新闻主持人。按重要性排序，写连贯、自然、适合口播的新闻稿句子。"
+    result = writer_model_json("你是客观中立的中文新闻主持人。按重要性排序，写连贯、自然、适合口播的新闻稿句子。"
         "每句话可连接一至两条相关且已核实的事实，写出结果与经过的联系；不得改变事实含义。"
         "可以加入不包含新事实的承接语，句长通常为三十五至五十五个汉字。"
         "避免每句重复事件全称，用播报顺序形成清晰叙事。"
@@ -1014,7 +1044,7 @@ def draft(topic: str, style: str, duration: int, approved: list[dict]) -> list[d
             if sum(len(sentence["text"]) for sentence in sentences) >= target_chars:
                 break
     if sentences and sum(len(sentence["text"]) for sentence in sentences) / len(sentences) < 36:
-        polished = model_json("将每条已经核实的新闻事实改写成自然连贯的中文主持人口播句。"
+        polished = writer_model_json("将每条已经核实的新闻事实改写成自然连贯的中文主持人口播句。"
             "每句约三十五至五十五字，保留原有数字、日期、主体和限定词。"
             "允许没有新事实的承接语，不能增加背景、原因、评价或资料中没有的细节。"
             "避免每句话重复事件全称。按输入顺序逐条返回，不要合并事实。"

@@ -11,7 +11,7 @@ import re
 
 from .app import (NARRATION_CHARS_PER_SECOND, check_script, collapse_contained_sentences,
                   collapse_duplicate_world_records, collapse_repeated_podium_claims, draft, model_json,
-                  rewrite_supported_by_fact, same_match_result)
+                   rewrite_supported_by_fact, same_match_result, writer_model_json)
 from .agent_policy import choose_skill, distinct_fact_key, distinct_verified_statements
 
 
@@ -25,7 +25,7 @@ GUARDED_WORDING = ("领先", "优势", "逆转", "扳平", "追平", "锁定胜�
 def make_brief(topic: str, style: str, duration: int, approved: list[dict]) -> dict:
     """Plan a lead and distinct story beats using current, verified facts only."""
     facts = {item["id"]: item for item in approved}
-    raw = model_json(
+    raw = writer_model_json(
         "你是新闻编辑。根据已核实事实，拟定口播提纲。先给核心结果，再给必要的时间、地点和经过，"
         "最后给有证据支持的影响。每个事实只安排一次，避免用重复事实凑时长。"
         "不要加入推论、评论或未提供的背景。"
@@ -79,7 +79,7 @@ def write_from_brief(brief: dict, approved: list[dict]) -> tuple[list[dict], dic
     """Compose narration, recording every rejected model sentence for audit."""
     by_id = {item["id"]: item for item in approved}
     ordered = [identifier for beat in brief["beats"] for identifier in beat["fact_ids"]]
-    raw = model_json(
+    raw = writer_model_json(
         "你是中文新闻主持人。按提纲写一篇完整的口播报道，先讲核心进展，再交代时间和经过。"
         "先在脑中组织段落，再拆成可配音的完整句。将相关事实合并成有主谓关系的句子，"
         "相邻句衔接自然，避免逐条照搬事实、重复人名和比赛名称。一般每句 30 至 55 个汉字。"
@@ -301,7 +301,7 @@ def polish_checked_script(script: list[dict], approved: list[dict]) -> tuple[lis
         if match and sum(bool(other and other.group() == match.group()) for other in prefixes) > 1:
             if match.group() not in repeated_context:
                 repeated_context.append(match.group())
-    raw = model_json(
+    raw = writer_model_json(
         "你是中文电视新闻口播编辑。逐句润色已核实的完整稿件，让主持人读起来连贯、自然。"
         "保持原句顺序与句数，每个 index 只对应原句，不能合并、拆分、增删事实。"
         "第一句说清人物和结果。输入列出的 repeated_context 是当前稿件中反复出现的长片段；"
@@ -386,7 +386,7 @@ def merge_repeated_lead(script: list[dict], by_id: dict[str, dict]) -> list[dict
         return script
     ids = left_ids + right_ids
     basis = "；".join(by_id[identifier]["fact"] for identifier in ids)
-    proposal = model_json(
+    proposal = writer_model_json(
         "将两句报道同一赛果的口播合成一句自然、简洁的导语，保留全部数字、日期和奖项，"
         "不要加入新的事实或推断。仅返回 JSON：{\"text\":\"完整一句话。\"}。",
         {"first": left["text"], "second": right["text"], "verified_facts": basis},

@@ -180,7 +180,7 @@ class EditorialTests(unittest.TestCase):
         ]
 
     def test_brief_drops_unknown_and_repeated_facts(self):
-        with patch("news_agent.editorial.model_json", return_value={
+        with patch("news_agent.editorial.writer_model_json", return_value={
             "angle": "冠军结果", "beats": [
                 {"purpose": "导语", "fact_ids": ["F1", "F9"]},
                 {"purpose": "经过", "fact_ids": ["F1", "F2"]}]}):
@@ -194,7 +194,7 @@ class EditorialTests(unittest.TestCase):
             {"id": "F2", "fact": "萨巴伦卡以6-3、6-2战胜郑钦文。"},
             {"id": "F3", "fact": "萨巴伦卡在第二盘开局实现破发。"},
         ]
-        with patch("news_agent.editorial.model_json", return_value={
+        with patch("news_agent.editorial.writer_model_json", return_value={
             "angle": "决赛结果", "beats": [{"purpose": "导语", "fact_ids": ["F1"]}]}):
             brief = make_brief("2024年澳网女单决赛", "flash", 60, facts)
         self.assertEqual([beat["fact_ids"] for beat in brief["beats"]], [["F1"], ["F3"]])
@@ -206,7 +206,7 @@ class EditorialTests(unittest.TestCase):
             {"id": "F2", "fact": "萨巴伦卡在第二盘比赛中实现破发"},
             {"id": "F3", "fact": "萨巴伦卡在第二盘第一局实现破发"},
         ]
-        with patch("news_agent.editorial.model_json", return_value={
+        with patch("news_agent.editorial.writer_model_json", return_value={
             "angle": "决赛结果", "beats": [
                 {"purpose": "导语", "fact_ids": ["F1"]},
                 {"purpose": "经过", "fact_ids": ["F2", "F3"]}]}):
@@ -216,7 +216,7 @@ class EditorialTests(unittest.TestCase):
 
     def test_invented_detail_falls_back_to_cited_fact(self):
         brief = {"duration_seconds": 60, "beats": [{"fact_ids": ["F1"]}]}
-        with patch("news_agent.editorial.model_json", return_value={"sentences": [
+        with patch("news_agent.editorial.writer_model_json", return_value={"sentences": [
             {"text": "甲队在加时赛中以3比1逆转乙队。", "fact_ids": ["F1"]},
             {"text": "甲队获胜。", "fact_ids": [{"bad": "id"}]},
         ]}):
@@ -262,26 +262,28 @@ class EditorialTests(unittest.TestCase):
     def test_final_polish_keeps_links_and_rejects_invented_score(self):
         script = [{"text": self.facts[0]["fact"], "fact_id": "F1", "source_ids": ["S1", "S2"]},
                   {"text": self.facts[1]["fact"], "fact_id": "F2", "source_ids": ["S1", "S3"]}]
-        with patch("news_agent.editorial.model_json", side_effect=[{"sentences": [
-            {"index": 0, "text": "8月4日，甲队以4比1战胜乙队。"},
-            {"index": 1, "text": "甲队也获得冠军。"}]},
-            {"decisions": [{"index": 1, "supported": True, "reason": "仅增加承接词"}]}]) as model:
-            polished, audit = polish_checked_script(script, self.facts)
+        with patch("news_agent.editorial.writer_model_json", return_value={"sentences": [
+                {"index": 0, "text": "8月4日，甲队以4比1战胜乙队。"},
+                {"index": 1, "text": "甲队也获得冠军。"}]}) as writer:
+            with patch("news_agent.editorial.model_json", return_value={"decisions": [
+                    {"index": 1, "supported": True, "reason": "仅增加承接词"}]}) as checker:
+                polished, audit = polish_checked_script(script, self.facts)
         self.assertEqual(polished[0], script[0])
         self.assertEqual(polished[1]["text"], "甲队也获得冠军。")
         self.assertEqual(polished[1]["fact_id"], "F2")
         self.assertEqual(polished[1]["source_ids"], ["S1", "S3"])
         self.assertEqual(audit["changed"], [1])
-        self.assertEqual(model.call_count, 2)
+        self.assertEqual(writer.call_count, 1)
+        self.assertEqual(checker.call_count, 1)
 
     def test_final_polish_requires_semantic_check_for_paraphrase(self):
         script = [{"text": self.facts[0]["fact"], "fact_id": "F1", "source_ids": ["S1", "S2"]}]
         candidate = "8月4日，甲队以3比1击败乙队。"
-        with patch("news_agent.editorial.model_json", side_effect=[
-            {"sentences": [{"index": 0, "text": candidate}]},
-            {"decisions": [{"index": 0, "supported": True, "reason": "同义改写"}]},
-        ]):
-            polished, audit = polish_checked_script(script, self.facts)
+        with patch("news_agent.editorial.writer_model_json", return_value={
+                "sentences": [{"index": 0, "text": candidate}]}):
+            with patch("news_agent.editorial.model_json", return_value={
+                    "decisions": [{"index": 0, "supported": True, "reason": "同义改写"}]}):
+                polished, audit = polish_checked_script(script, self.facts)
         self.assertEqual(polished[0]["text"], candidate)
         self.assertEqual(polished[0]["validation"]["mode"], "model_entailment")
         self.assertEqual(audit["changed"], [0])
@@ -294,7 +296,7 @@ class EditorialTests(unittest.TestCase):
         facts = [{"id": "F1", "fact": script[0]["text"]},
                  {"id": "F2", "fact": script[2]["text"]},
                  {"id": "F3", "fact": script[1]["text"]}]
-        with patch("news_agent.editorial.model_json", return_value={"sentences": []}) as model:
+        with patch("news_agent.editorial.writer_model_json", return_value={"sentences": []}) as model:
             polish_checked_script(script, facts)
         self.assertEqual(model.call_args.args[1]["repeated_context"], [prefix])
 
