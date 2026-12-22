@@ -22,6 +22,7 @@ from bs4 import BeautifulSoup
 from .agent_policy import choose_skill, core_result_verified, distinct_fact_key
 from .episode import explicit_quote_scope_supported, independently_supported
 from .telemetry import phase, record
+from .writer_config import writer_settings
 
 USER_AGENT = "news-agent/1.0 (research and attribution)"
 TIMEOUT = 20
@@ -79,14 +80,15 @@ def read_source(url: str, number: int) -> dict:
 def model_json(system: str, payload: dict) -> dict:
     writer = _writer_request.get()
     if writer:
-        key = os.environ.get("NEWS_AGENT_WRITER_API_KEY")
-        model = os.environ.get("NEWS_AGENT_WRITER_MODEL")
+        settings = writer_settings()
+        key = settings.get("api_key")
+        model = settings.get("model")
         if not key or not model:
             raise RuntimeError("新闻稿需设置 NEWS_AGENT_WRITER_API_KEY 和 NEWS_AGENT_WRITER_MODEL；不会回退到本地模型")
         if model == os.environ.get("OPENAI_MODEL"):
             raise RuntimeError("新闻稿模型不能与本地核查模型相同")
         timeout = float(os.environ.get("NEWS_AGENT_WRITER_TIMEOUT_SECONDS", "300"))
-        base_url = os.environ.get("NEWS_AGENT_WRITER_BASE_URL", "https://api.openai.com/v1")
+        base_url = settings.get("base_url", "https://api.openai.com/v1")
     else:
         key = os.environ.get("OPENAI_API_KEY")
         model = os.environ.get("OPENAI_MODEL")

@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from news_agent.app import verify, check_script
@@ -212,7 +213,8 @@ class VerificationTests(unittest.TestCase):
 
         local = {"OPENAI_API_KEY": "local-placeholder", "OPENAI_MODEL": "news-qwen14",
                  "OPENAI_BASE_URL": "http://127.0.0.1:28744/v1",
-                 "NEWS_AGENT_DISABLE_MODEL_THINKING": "1"}
+                 "NEWS_AGENT_DISABLE_MODEL_THINKING": "1",
+                 "NEWS_AGENT_WRITER_CONFIG_FILE": str(Path(__file__).parent / "__missing_writer_config__.json")}
         with patch.dict("os.environ", local, clear=True):
             with self.assertRaisesRegex(RuntimeError, "NEWS_AGENT_WRITER_API_KEY"):
                 writer_model_json("Return JSON", {})

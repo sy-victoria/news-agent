@@ -14,6 +14,7 @@ from .agent_policy import assess_gaps, draft_gate
 from .app import NARRATION_CHARS_PER_SECOND
 from .editorial import editorial_draft
 from .episode import EpisodeStore, file_sha256
+from .writer_config import writer_settings
 
 
 def _write_new(path: Path, value: dict) -> None:
@@ -118,7 +119,7 @@ def run_editorial_lock(lock_path: Path, output: Path) -> dict:
               "code": _git_identity(),
               "model": {"research_model": os.getenv("NEWS_AGENT_RESEARCH_MODEL"),
                         "openai_model": os.getenv("OPENAI_MODEL"),
-                        "writer_model": os.getenv("NEWS_AGENT_WRITER_MODEL")},
+                        "writer_model": writer_settings().get("model")},
               "created_utc": datetime.now(timezone.utc).isoformat(),
               "status": "writing_gate_met" if draft_gate(gaps) else "writing_gate_failed",
               "script": sentences, "research_gaps": gaps, "editorial_audit": audit}

@@ -59,7 +59,7 @@ Firefox 采集应运行在限制内网访问的独立容器。Playwright 路径�
 
 ## 正式运行
 
-真实调查需要配置模型服务。Open Deep Research 默认使用 OpenAI 模型；也可通过 `NEWS_AGENT_RESEARCH_MODEL` 指定兼容的研究模型。事实抽取与逐句检查使用兼容 OpenAI Chat Completions 的服务，需要 `OPENAI_API_KEY` 和 `OPENAI_MODEL`，可选 `OPENAI_BASE_URL`。新闻稿提纲、初稿、润色和导语合并使用**单独的 GPT 写稿配置**：`NEWS_AGENT_WRITER_API_KEY`、`NEWS_AGENT_WRITER_MODEL`，可选 `NEWS_AGENT_WRITER_BASE_URL`（默认 `https://api.openai.com/v1`）。未配置时写稿明确报错，绝不回退到本地核查模型；当前 ChatGPT 对话不能直接供无人值守程序调用。API 密钥须通过运行环境或密钥管理器注入，不写入仓库。有 `TAVILY_API_KEY` 时默认启用 Tavily 搜索；没有时研究员可用公开新闻 RSS 发现候选链接，也可直接传入新闻链接并使用 `--search-api none`。RSS 结果只是线索，必须重新抓取正文并核查。`--file` 支持 UTF-8 文本资料，并保存原文和标有“非网页截图”的预览图；单份资料不足以满足双源核查。
+真实调查需要配置模型服务。Open Deep Research 默认使用 OpenAI 模型；也可通过 `NEWS_AGENT_RESEARCH_MODEL` 指定兼容的研究模型。事实抽取与逐句检查使用兼容 OpenAI Chat Completions 的服务，需要 `OPENAI_API_KEY` 和 `OPENAI_MODEL`，可选 `OPENAI_BASE_URL`。新闻稿提纲、初稿、润色和导语合并使用**单独的 GPT 写稿配置**。在运行 Agent 的服务器上执行 `python -m news_agent.writer_config install --model GPT_MODEL_ID --base-url HTTPS_API_BASE`，程序会隐蔽提示输入密钥，并写入仓库外 `~/.config/news-agent/writer.json`；`python -m news_agent.writer_config status` 仅显示配置状态、模型和 URL，不显示密钥。也可通过服务器进程环境变量 `NEWS_AGENT_WRITER_API_KEY`、`NEWS_AGENT_WRITER_MODEL`、`NEWS_AGENT_WRITER_BASE_URL` 覆盖该文件。未配置时写稿明确报错，绝不回退到本地核查模型；当前 ChatGPT 对话不能直接供无人值守程序调用。密钥不得写入仓库。有 `TAVILY_API_KEY` 时默认启用 Tavily 搜索；没有时研究员可用公开新闻 RSS 发现候选链接，也可直接传入新闻链接并使用 `--search-api none`。RSS 结果只是线索，必须重新抓取正文并核查。`--file` 支持 UTF-8 文本资料，并保存原文和标有“非网页截图”的预览图；单份资料不足以满足双源核查。
 
 公开 PDF 链接可用 `collect --url ... --output ...` 采集；运行环境需安装 Poppler 的 `pdfinfo`、`pdftotext` 和 `pdftoppm`。采集器保存 PDF 原件、带页码的抽取段落及每页截图（最多 40 页），并在重放、审阅和最终批准时核对原件、段落及截图哈希。核查清单列出引文所在 PDF 页码和对应截图。扫描件没有可抽取文字时会拒绝入库，需另行 OCR 与人工核验。
 

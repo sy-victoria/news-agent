@@ -16,6 +16,7 @@ from pathlib import Path
 from .episode import file_sha256
 from .replay import replay_captures
 from .research_tools import validate_pdf_capture
+from .writer_config import writer_settings
 
 
 def _read_cases(path: Path) -> list[dict]:
@@ -139,7 +140,7 @@ def run_matrix(lock_path: Path, output_root: Path) -> dict:
                "code": _git_identity(),
                "model": {"research_model": os.getenv("NEWS_AGENT_RESEARCH_MODEL"),
                          "openai_model": os.getenv("OPENAI_MODEL"),
-                         "writer_model": os.getenv("NEWS_AGENT_WRITER_MODEL"),
+                         "writer_model": writer_settings().get("model"),
                          "disable_thinking": os.getenv("NEWS_AGENT_DISABLE_MODEL_THINKING"),
                          "max_tokens": os.getenv("NEWS_AGENT_MODEL_MAX_TOKENS")},
                "classification": "controlled_replay_not_unattended_acceptance", "cases": []}

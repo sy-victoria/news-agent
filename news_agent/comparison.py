@@ -11,6 +11,7 @@ from .app import NARRATION_CHARS_PER_SECOND, check_script, draft
 from .editorial import editorial_draft
 from .episode import EpisodeStore
 from .corpus import evidence_fingerprint
+from .writer_config import writer_settings
 
 
 def compare_drafts(store: EpisodeStore, revision_id: str, output: Path,
@@ -29,7 +30,7 @@ def compare_drafts(store: EpisodeStore, revision_id: str, output: Path,
     editorial, audit = editorial_draft(topic, style, duration, approved)
     result = {"topic": topic, "episode_id": episode_id, "revision_id": revision_id,
               "duration_seconds": duration, "style": style, "target_chars": target,
-              "model": os.environ.get("NEWS_AGENT_WRITER_MODEL", ""),
+              "model": writer_settings().get("model", ""),
               "evidence_sha256": evidence_fingerprint(store.connection, revision_id),
               "facts": [{"id": item["id"], "ledger_claim_id": item["ledger_claim_id"],
                          "fact": item["fact"], "evidence": item["evidence"]} for item in approved],
